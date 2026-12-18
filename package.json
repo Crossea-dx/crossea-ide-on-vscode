@@ -1,8 +1,8 @@
 {
   "name": "crossea-ide-on",
   "displayName": "Crossea IDE-ON",
-  "description": "Connect VS Code, Cursor & Windsurf to Crossea Common Platform (CUP/1 Unified MCP: Hub, Workspace, Ops, Shield, Project, DB, FTP, Editor) with live credits & 1-click billing.",
-  "version": "1.1.0",
+  "description": "Connect VS Code, Cursor & Windsurf to Crossea IDE-ON (5 Workflows: Plan, Create, Ship, Protect, Grow — CUP/1 Unified MCP, 3 Guided Courses, 1-Click OAuth & Live Credits).",
+  "version": "1.1.1",
   "publisher": "crossea",
   "license": "MIT",
   "homepage": "https://www.crossea.info/site/ide-on",

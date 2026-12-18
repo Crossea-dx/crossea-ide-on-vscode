@@ -4,8 +4,11 @@ Connect **VS Code**, **Cursor**, **Windsurf**, and **Antigravity / Open VSX** ed
 
 ## Features
 
+- **5 Unified Workflows (v1.1.1)**: **1. Plan** (Mind / Project / PM), **2. Create** (Visual / Motion / Translate / Editor), **3. Ship** (DB / FTP), **4. Protect** (Ops / Shield), and **5. Grow** (CMS / Tube / Growth) — with shared `projectId` auto-chaining across units.
+- **3 First-5-Minutes Standard Courses (`ide_run_standard_course`)**: Launch `vibe_to_commercial`, `release_to_growth_blast`, or `weekly_growth_loop` in one command from IDE chat or the Web portal.
 - **Zero-Config Remote MCP Auto-Registration**: Automatically registers `https://hub.crossea.info/v1/ide-on/mcp` via VS Code's native `mcpServerDefinitionProviders` API (OAuth 2.1 PKCE + RFC 7591 DCR). Backed by Crossea Hub (`CUP/1` Zero-Reauth) and the consolidated `crossea-workspace` Core (<1ms in-process dispatch).
-- **Optional Single-Entry Local Gateway (`crossea mcp`)**: Pair with `@crossea/local-companion` (`v1.1.0`) to unify Cloud (`Hub` + `Workspace`) and Local (`DB` + `FTP` + `Editor`) into a single stdio MCP server (`crossea`, 127 tools).
+- **1-Click OAuth Connectors, Executive ROI & CS-to-Fix Loop**: Connect Google, Stripe, and GitHub without pasting raw keys; monitor AI/Cloud/Ads vs Stripe MRR ROI (`cgr_get_executive_roi`); and route customer inquiries/unanswered chat straight into PM fix tasks (`cgr_triage_cs_loop`) with Fail-Closed HITL approval.
+- **Optional Single-Entry Local Gateway (`crossea mcp`)**: Pair with `@crossea/local-companion` (`v1.1.1`) to unify Cloud (`Hub` + `Workspace`) and Local (`DB` + `FTP` + `Editor`) into a single stdio MCP server (`crossea`, 127 tools).
 - **Live Credit Balance Status Bar**: Optionally save a Crossea API key (`tdc_live_*`) in your OS keychain (`SecretStorage`) to monitor remaining plan credits in real time, with automatic low-balance and quota alerts.
 - **1-Click Portal & Billing Actions**: Jump directly from the status bar or Command Palette to:
   - **IDE-ON Connection Hub** (`https://hub.crossea.info/ide-on`) — toggle modules ON/OFF to minimize LLM context tokens.
