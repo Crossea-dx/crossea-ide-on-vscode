@@ -1,0 +1,9 @@
+.github/**
+.vscode/**
+.vscode-test/**
+test/**
+scripts/**
+dist/**
+PUBLISH-MARKETPLACE.md
+*.vsix
+.gitignore

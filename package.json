@@ -1,0 +1,112 @@
+{
+  "name": "crossea-ide-on",
+  "displayName": "Crossea IDE-ON",
+  "description": "Connect VS Code, Cursor & Windsurf to Crossea Common Platform (CUP/1 Unified MCP: Hub, Workspace, Ops, Shield, Project, DB, FTP, Editor) with live credits & 1-click billing.",
+  "version": "1.1.0",
+  "publisher": "crossea",
+  "license": "MIT",
+  "homepage": "https://www.crossea.info/site/ide-on",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Crossea-dx/crossea-ide-on-vscode"
+  },
+  "bugs": {
+    "url": "https://www.crossea.info/site#contact"
+  },
+  "qna": "https://www.crossea.info/site/ide-on#ide-on-faq",
+  "icon": "assets/icon.png",
+  "galleryBanner": {
+    "color": "#1E4D5C",
+    "theme": "dark"
+  },
+  "categories": [
+    "AI",
+    "Other",
+    "Linters",
+    "Testing"
+  ],
+  "keywords": [
+    "crossea",
+    "crossea-ide-on",
+    "mcp",
+    "model-context-protocol",
+    "ai",
+    "copilot",
+    "security",
+    "seo",
+    "database",
+    "ftp",
+    "translate"
+  ],
+  "engines": {
+    "vscode": "^1.99.0"
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./src/extension.js",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "check": "node --check src/core.js && node --check src/extension.js",
+    "package": "node scripts/package-vsix.mjs"
+  },
+  "contributes": {
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "crossea.ide-on",
+        "label": "Crossea IDE-ON (Unified MCP Gateway)"
+      }
+    ],
+    "commands": [
+      {
+        "command": "crosseaIdeOn.openQuickMenu",
+        "title": "Crossea IDE-ON: Open Menu & Credit Balance"
+      },
+      {
+        "command": "crosseaIdeOn.openSetupHub",
+        "title": "Crossea IDE-ON: Open Connection Hub (/ide-on)"
+      },
+      {
+        "command": "crosseaIdeOn.openPricing",
+        "title": "Crossea IDE-ON: Open Pricing & Credit Top-Up (/pricing)"
+      },
+      {
+        "command": "crosseaIdeOn.openGuide",
+        "title": "Crossea IDE-ON: Open Setup & Download Guide"
+      },
+      {
+        "command": "crosseaIdeOn.configureWorkspaceMcp",
+        "title": "Crossea IDE-ON: Configure .vscode/mcp.json for Workspace"
+      },
+      {
+        "command": "crosseaIdeOn.setApiKey",
+        "title": "Crossea IDE-ON: Save API Key for Live Status Bar Balance (OS Keychain)"
+      },
+      {
+        "command": "crosseaIdeOn.clearApiKey",
+        "title": "Crossea IDE-ON: Clear Saved API Key"
+      },
+      {
+        "command": "crosseaIdeOn.refreshBalance",
+        "title": "Crossea IDE-ON: Refresh Credit Balance"
+      }
+    ],
+    "configuration": {
+      "title": "Crossea IDE-ON",
+      "properties": {
+        "crosseaIdeOn.endpointUrl": {
+          "type": "string",
+          "default": "https://hub.crossea.info/v1/ide-on/mcp",
+          "description": "Crossea IDE-ON Streamable HTTP MCP gateway URL (must be https://hub.crossea.info or trusted Crossea origin)."
+        },
+        "crosseaIdeOn.pollIntervalSeconds": {
+          "type": "integer",
+          "default": 300,
+          "minimum": 60,
+          "maximum": 3600,
+          "description": "How often (in seconds) to refresh live credit balance in the status bar when an API key is saved."
+        }
+      }
+    }
+  }
+}
