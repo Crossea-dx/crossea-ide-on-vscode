@@ -2,7 +2,7 @@
   "name": "crossea-ide-on",
   "displayName": "Crossea IDE-ON",
   "description": "Connect VS Code, Cursor & Windsurf to Crossea IDE-ON (Web, Mobile App Flutter/React Native/iOS/Android & Native/Game C++/C# — Bidirectional Cloud Sync, 1-Click Sign-In, Project Auto-Detect, Quick Actions & Inline Diagnostics).",
-  "version": "1.2.91",
+  "version": "1.2.95",
   "publisher": "crossea",
   "license": "MIT",
   "homepage": "https://www.crossea.info/site/ide-on",
@@ -59,7 +59,7 @@
   "main": "./src/extension.js",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "check": "node --check src/core.js && node --check src/i18n.js && node --check src/commandsCatalog.js && node --check src/projectDetector.js && node --check src/diagnostics.js && node --check src/sidebar.js && node --check src/extension.js",
+    "check": "node --check src/core.js && node --check src/i18n.js && node --check src/commandsCatalog.js && node --check src/projectDetector.js && node --check src/diagnostics.js && node --check src/trainingGenerator.js && node --check src/officeExporter.js && node --check src/sidebar.js && node --check src/extension.js",
     "package": "node scripts/package-vsix.mjs"
   },
   "contributes": {
@@ -150,11 +150,31 @@
       },
       {
         "command": "crosseaIdeOn.openCommandPalette",
-        "title": "Crossea IDE-ON: Open 34 Custom Slash Commands (PC-Language Annotations)"
+        "title": "Crossea IDE-ON: Open 36 Custom Slash Commands (PC-Language Annotations)"
       },
       {
         "command": "crosseaIdeOn.redeemCoupon",
         "title": "Crossea IDE-ON: Redeem Coupon Code"
+      },
+      {
+        "command": "crosseaIdeOn.toggleTrainingMode",
+        "title": "Crossea IDE-ON: Toggle Training Mode (ON / OFF)"
+      },
+      {
+        "command": "crosseaIdeOn.setTrainingLevel",
+        "title": "Crossea IDE-ON: Set Training Audience Level (Beginner / Student / New Hire)"
+      },
+      {
+        "command": "crosseaIdeOn.generateTrainingPack",
+        "title": "Crossea IDE-ON: Generate Training HTML + Motion JSON (Active File)"
+      },
+      {
+        "command": "crosseaIdeOn.exportTrainingFormat",
+        "title": "Crossea IDE-ON: Export Training Doc (Slides / Word .docx / PowerPoint .pptx / PDF / MP4 / Google Workspace)"
+      },
+      {
+        "command": "crosseaIdeOn.exportGoogleDoc",
+        "title": "Crossea IDE-ON: Export to Google Docs / Slides / Sheets"
       }
     ],
     "menus": {
@@ -162,6 +182,10 @@
         {
           "command": "crosseaIdeOn.auditActiveFile",
           "group": "crossea@1"
+        },
+        {
+          "command": "crosseaIdeOn.generateTrainingPack",
+          "group": "crossea@2"
         }
       ]
     },
@@ -184,6 +208,21 @@
             "ai_gemini4"
           ],
           "description": "Active Crossea IDE-ON mode preset (synced bidirectionally with Crossea Hub when signed in)."
+        },
+        "crosseaIdeOn.trainingMode": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable Training Mode to pair code work with beginner-friendly HTML explanation documents and Crossea Motion video JSON (synced with Crossea Hub when signed in)."
+        },
+        "crosseaIdeOn.trainingLevel": {
+          "type": "string",
+          "default": "beginner",
+          "enum": [
+            "beginner",
+            "student",
+            "new_hire"
+          ],
+          "description": "Audience level for Training Mode explanations (beginner, student, or new_hire; synced with Crossea Hub when signed in)."
         },
         "crosseaIdeOn.endpointUrl": {
           "type": "string",

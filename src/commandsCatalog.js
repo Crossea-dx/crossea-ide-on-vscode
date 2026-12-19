@@ -126,7 +126,7 @@ const COMMAND_GENRES = [
 ];
 
 const CUSTOM_COMMANDS = [
-  // ── core (7) ────────────────────────────────────────────────────────────────
+  // ── core (9) ────────────────────────────────────────────────────────────────
   {
     id: 'crossea',
     slash: '/crossea',
@@ -335,6 +335,66 @@ const CUSTOM_COMMANDS = [
       'pt-BR': 'Informe a ação e os parâmetros (código, créditos bônus, desconto, limite, validade)',
       'pt-PT': 'Indique a ação e os parâmetros (código, créditos bónus, desconto, limite, validade)',
       es: 'Indica la acción y los parámetros (código, créditos extra, descuento, límite, expiración)',
+    },
+  },
+  {
+    id: 'crossea-training',
+    slash: '/crossea-training',
+    genre: 'core',
+    adminOnly: false,
+    desc: {
+      ja: 'トレーニングモード：開いているコードの解説HTMLドキュメント＆衝突回避 Crossea Motion 動画JSONを生成する',
+      en: 'Training Mode: generate a beginner-friendly HTML code explanation doc & collision-free Crossea Motion JSON',
+      'zh-Hans': '培训模式：为当前代码生成图文并茂的 HTML 讲解文档与无碰撞 Crossea Motion 视频 JSON',
+      'zh-Hant': '培訓模式：為目前程式碼產生 HTML 教學解說文件與無碰撞 Crossea Motion 動畫 JSON',
+      ko: '트레이닝 모드: 현재 코드의 해설 HTML 문서와 충돌 회피 Crossea Motion 영상 JSON 생성',
+      fr: 'Mode Formation : générer un guide HTML explicatif du code et un JSON vidéo Crossea Motion sans collision',
+      de: 'Trainingsmodus: Einsteigerfreundliches Erklär-HTML und kollisionsfreies Crossea Motion JSON erzeugen',
+      'pt-BR': 'Modo Treinamento: gerar guia HTML explicativo do código e JSON de vídeo Crossea Motion sem colisões',
+      'pt-PT': 'Modo Formação: gerar guia HTML explicativo do código e JSON de vídeo Crossea Motion sem colisões',
+      es: 'Modo Formación: generar guía HTML explicativa del código y JSON de video Crossea Motion sin colisiones',
+    },
+    hint: {
+      ja: '対象ファイル・レベル（beginner / student / new_hire）・特に知りたい処理を入力',
+      en: 'Enter target file, audience level (beginner / student / new_hire), and focus areas',
+      'zh-Hans': '输入目标文件、受众级别（beginner / student / new_hire）及重点讲解内容',
+      'zh-Hant': '輸入目標檔案、對象層級（beginner / student / new_hire）與想深入了解的區塊',
+      ko: '대상 파일, 수준(beginner / student / new_hire) 및 집중 학습할 로직 입력',
+      fr: 'Indiquez le fichier cible, le niveau (beginner / student / new_hire) et les points à expliquer',
+      de: 'Zieldatei, Zielgruppe (beginner / student / new_hire) und gewünschte Schwerpunkte eingeben',
+      'pt-BR': 'Informe o arquivo alvo, nível (beginner / student / new_hire) e trechos de foco',
+      'pt-PT': 'Indique o ficheiro alvo, nível (beginner / student / new_hire) e pontos a explorar',
+      es: 'Indica archivo objetivo, nivel (beginner / student / new_hire) y secciones a explicar',
+    },
+  },
+  {
+    id: 'crossea-export',
+    slash: '/crossea-export',
+    genre: 'core',
+    adminOnly: false,
+    desc: {
+      ja: 'マルチ形式高速出力：コード解説・設計書を Slides / Word (.docx) / PowerPoint (.pptx) / PDF / MP4 / Google Docs・Slides・Sheets へ即時出力する',
+      en: 'Fast Multi-Format Export: export training guides & docs to Slides, Word (.docx), PowerPoint (.pptx), PDF, MP4, or Google Docs/Slides/Sheets',
+      'zh-Hans': '多格式高速导出：将代码讲解与文档一键导出为 Slides / Word (.docx) / PowerPoint (.pptx) / PDF / MP4 / Google Docs・Slides・Sheets',
+      'zh-Hant': '多格式高速匯出：將程式碼解說與文件一鍵匯出為 Slides / Word (.docx) / PowerPoint (.pptx) / PDF / MP4 / Google Docs・Slides・Sheets',
+      ko: '다중 포맷 고속 내보내기: 코드 해설·문서를 Slides / Word (.docx) / PowerPoint (.pptx) / PDF / MP4 / Google Docs·Slides·Sheets로 즉시 출력',
+      fr: 'Export multi-formats rapide : exporter guides et docs en Slides, Word (.docx), PowerPoint (.pptx), PDF, MP4 ou Google Docs/Slides/Sheets',
+      de: 'Schneller Multi-Format-Export: Leitfäden & Doku als Slides, Word (.docx), PowerPoint (.pptx), PDF, MP4 oder Google Docs/Slides/Sheets ausgeben',
+      'pt-BR': 'Exportação multiformato rápida: exportar guias e docs em Slides, Word (.docx), PowerPoint (.pptx), PDF, MP4 ou Google Docs/Slides/Sheets',
+      'pt-PT': 'Exportação multiformato rápida: exportar guias e docs em Slides, Word (.docx), PowerPoint (.pptx), PDF, MP4 ou Google Docs/Slides/Sheets',
+      es: 'Exportación multiformato rápida: exportar guías y docs a Slides, Word (.docx), PowerPoint (.pptx), PDF, MP4 o Google Docs/Slides/Sheets',
+    },
+    hint: {
+      ja: '出力形式（slides / docx / pptx / pdf / mp4 / google_docs / google_slides / google_sheets）と対象ファイルを入力',
+      en: 'Specify output format (slides / docx / pptx / pdf / mp4 / google_docs / google_slides / google_sheets) and target file',
+      'zh-Hans': '输入目标格式（slides / docx / pptx / pdf / mp4 / google_docs / google_slides / google_sheets）与文件',
+      'zh-Hant': '輸入輸出格式（slides / docx / pptx / pdf / mp4 / google_docs / google_slides / google_sheets）與目標檔案',
+      ko: '출력 형식(slides / docx / pptx / pdf / mp4 / google_docs / google_slides / google_sheets)과 대상 파일 입력',
+      fr: 'Indiquez le format (slides / docx / pptx / pdf / mp4 / google_docs / google_slides / google_sheets) et le fichier cible',
+      de: 'Ausgabeformat (slides / docx / pptx / pdf / mp4 / google_docs / google_slides / google_sheets) und Zieldatei angeben',
+      'pt-BR': 'Informe o formato (slides / docx / pptx / pdf / mp4 / google_docs / google_slides / google_sheets) e o arquivo alvo',
+      'pt-PT': 'Indique o formato (slides / docx / pptx / pdf / mp4 / google_docs / google_slides / google_sheets) e o ficheiro alvo',
+      es: 'Indica el formato (slides / docx / pptx / pdf / mp4 / google_docs / google_slides / google_sheets) y el archivo objetivo',
     },
   },
 
@@ -1207,7 +1267,7 @@ function formatAnnotatedCommand(commandIdOrObj, locale) {
 }
 
 /**
- * Return localized custom commands for a given genre (or all 34 commands if genre is 'all' or omitted).
+ * Return localized custom commands for a given genre (or all 36 commands if genre is 'all' or omitted).
  */
 function getCommandsByGenre(genre, locale) {
   const activeLocale = locale ? resolveLocale(locale) : detectSystemLocale();

@@ -4,12 +4,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 
 const {
   DEFAULT_ENDPOINT,
   DEFAULT_HUB_ORIGIN,
   VALID_PRESETS,
+  VALID_TRAINING_LEVELS,
   normalizePreset,
+  normalizeTrainingLevel,
   resolveTrustedEndpoint,
   buildPortalUrls,
   createAuthStateManager,
@@ -29,6 +32,22 @@ const {
   fetchServerQuickAudit,
   mergeDiagnostics,
 } = require('../src/diagnostics');
+const {
+  VALID_TRAINING_LEVELS: GENERATOR_TRAINING_LEVELS,
+  normalizeTrainingLevel: normalizeTrainingLevelFromGen,
+  redactSecretsZdr,
+  generateTrainingPack,
+  fetchCloudTrainingEnrichment,
+} = require('../src/trainingGenerator');
+const {
+  EXPORT_FORMATS,
+  buildDocxBuffer,
+  buildPptxBuffer,
+  buildSlidesHtml,
+  buildPdfBuffer,
+  buildExportPayloadFromTrainingPack,
+  exportToHubOfficeApi,
+} = require('../src/officeExporter');
 const {
   SUPPORTED_LOCALES,
   QUICK_ACTION_IDS,
@@ -526,7 +545,7 @@ test('formatStatusBarState renders ok, low_balance, quota_exceeded, and unauthen
   assert.match(inactive.pricingUrl, /reason=subscription_inactive/);
 });
 
-test('package-vsix.mjs generates OPC-compliant [Content_Types].xml and bundles v1.2.91 modules', () => {
+test('package-vsix.mjs generates OPC-compliant [Content_Types].xml and bundles v1.2.95 modules', () => {
   const pkgScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'package-vsix.mjs'), 'utf8');
   assert.doesNotMatch(pkgScript, /Default Extension="\./, 'OPC Default Extension attributes must not start with a dot');
   assert.match(pkgScript, /Default Extension="json"/);
@@ -534,6 +553,8 @@ test('package-vsix.mjs generates OPC-compliant [Content_Types].xml and bundles v
   assert.match(pkgScript, /src\/commandsCatalog\.js/);
   assert.match(pkgScript, /src\/projectDetector\.js/);
   assert.match(pkgScript, /src\/diagnostics\.js/);
+  assert.match(pkgScript, /src\/trainingGenerator\.js/);
+  assert.match(pkgScript, /src\/officeExporter\.js/);
 });
 
 test('mergeWorkspaceMcpConfig preserves existing MCP servers and writes zero secrets', () => {
@@ -551,29 +572,48 @@ test('mergeWorkspaceMcpConfig preserves existing MCP servers and writes zero sec
   assert.equal(merged.servers['crossea-ide-on'].headers, undefined);
 });
 
-test('package.json v1.2.91 declares all commands, editor context menu, preset config, and matches extension.js', () => {
+test('package.json v1.2.95 declares all commands, editor context menu, preset & training config, and matches extension.js', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
   const extSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'extension.js'), 'utf8');
 
   assert.equal(pkg.name, 'crossea-ide-on');
-  assert.equal(pkg.version, '1.2.91');
+  assert.equal(pkg.version, '1.2.95');
   assert.match(pkg.scripts.check, /src\/commandsCatalog\.js/);
+  assert.match(pkg.scripts.check, /src\/trainingGenerator\.js/);
+  assert.match(pkg.scripts.check, /src\/officeExporter\.js/);
   assert.equal(pkg.contributes.mcpServerDefinitionProviders[0].id, 'crossea.ide-on');
   assert.equal(pkg.contributes.viewsContainers.activitybar[0].id, 'crosseaIdeOnSidebar');
   assert.equal(pkg.contributes.views.crosseaIdeOnSidebar[0].id, 'crosseaIdeOn.controlPanel');
   assert.deepEqual(pkg.contributes.configuration.properties['crosseaIdeOn.preset'].enum, VALID_PRESETS);
+  assert.equal(pkg.contributes.configuration.properties['crosseaIdeOn.trainingMode'].type, 'boolean');
+  assert.equal(pkg.contributes.configuration.properties['crosseaIdeOn.trainingMode'].default, false);
+  assert.deepEqual(
+    pkg.contributes.configuration.properties['crosseaIdeOn.trainingLevel'].enum,
+    VALID_TRAINING_LEVELS
+  );
+  assert.equal(pkg.contributes.configuration.properties['crosseaIdeOn.trainingLevel'].default, 'beginner');
   assert.ok(
     pkg.contributes.menus['editor/context'].some((m) => m.command === 'crosseaIdeOn.auditActiveFile'),
     'editor/context menu must include crosseaIdeOn.auditActiveFile'
   );
   assert.ok(
-    pkg.contributes.commands.some((c) => c.command === 'crosseaIdeOn.openCommandPalette'),
-    'package.json must declare crosseaIdeOn.openCommandPalette'
+    pkg.contributes.menus['editor/context'].some((m) => m.command === 'crosseaIdeOn.generateTrainingPack'),
+    'editor/context menu must include crosseaIdeOn.generateTrainingPack'
   );
-  assert.ok(
-    pkg.contributes.commands.some((c) => c.command === 'crosseaIdeOn.redeemCoupon'),
-    'package.json must declare crosseaIdeOn.redeemCoupon'
-  );
+  for (const requiredCmd of [
+    'crosseaIdeOn.openCommandPalette',
+    'crosseaIdeOn.redeemCoupon',
+    'crosseaIdeOn.toggleTrainingMode',
+    'crosseaIdeOn.setTrainingLevel',
+    'crosseaIdeOn.generateTrainingPack',
+    'crosseaIdeOn.exportTrainingFormat',
+    'crosseaIdeOn.exportGoogleDoc',
+  ]) {
+    assert.ok(
+      pkg.contributes.commands.some((c) => c.command === requiredCmd),
+      `package.json must declare ${requiredCmd}`
+    );
+  }
   assert.match(extSrc, /MCP_PROVIDER_ID = 'crossea\.ide-on'/);
   assert.match(extSrc, /detectSystemLocale/);
   for (const cmd of pkg.contributes.commands) {
@@ -761,13 +801,13 @@ test('detectSystemLocale prioritizes PC/OS Intl locale -> env (LC_ALL/LC_MESSAGE
   assert.equal(getLocaleLabel('pt-BR'), 'Português (BR)');
 });
 
-test('commandsCatalog exposes all 34 custom slash commands across 8 genres with 10-language /// and *** formatting', () => {
+test('commandsCatalog exposes all 36 custom slash commands across 8 genres including /crossea-training and /crossea-export with 10-language /// and *** formatting', () => {
   const expectedGenres = ['core', 'plan', 'web', 'mobile', 'native', 'security', 'ship', 'grow'];
   assert.deepEqual(
     COMMAND_GENRES.map((g) => g.id),
     expectedGenres
   );
-  assert.equal(CUSTOM_COMMANDS.length, 34);
+  assert.equal(CUSTOM_COMMANDS.length, 36);
 
   const expectedByGenre = {
     core: [
@@ -778,6 +818,8 @@ test('commandsCatalog exposes all 34 custom slash commands across 8 genres with 
       '/crossea-billing',
       '/crossea-redeem',
       '/crossea-coupon',
+      '/crossea-training',
+      '/crossea-export',
     ],
     plan: ['/crossea-mind', '/crossea-spec', '/crossea-wbs', '/crossea-standup'],
     web: ['/crossea-design', '/crossea-web', '/crossea-ux', '/crossea-seo'],
@@ -801,7 +843,7 @@ test('commandsCatalog exposes all 34 custom slash commands across 8 genres with 
     }
   }
 
-  assert.equal(getCommandsByGenre('all', 'ja').length, 34);
+  assert.equal(getCommandsByGenre('all', 'ja').length, 36);
 
   const adminCommands = CUSTOM_COMMANDS.filter((c) => c.adminOnly);
   assert.deepEqual(
@@ -981,4 +1023,672 @@ test('renderSidebarHtml v1.2.91 renders Coupon Redemption box, 8-genre Custom Co
   assert.match(htmlEnCore, /data-copy-command="crossea-coupon"/);
   assert.match(htmlEnCore, /pill-admin">ADMIN</);
   assert.match(htmlEnCore, /coupon-feedback is-ok/);
+});
+
+test('cloud sync parses and updates trainingMode and trainingLevel safely in fetchBillingOverview & updateCloudProfile', async () => {
+  assert.deepEqual(VALID_TRAINING_LEVELS, ['beginner', 'student', 'new_hire']);
+  assert.deepEqual(GENERATOR_TRAINING_LEVELS, ['beginner', 'student', 'new_hire']);
+  assert.equal(normalizeTrainingLevel('student'), 'student');
+  assert.equal(normalizeTrainingLevel('new-hire'), 'new_hire');
+  assert.equal(normalizeTrainingLevelFromGen('invalid_level', 'beginner'), 'beginner');
+
+  const syntheticKey = ['tdc', 'live', 'training', 'sync', 'fixture'].join('_');
+
+  const overview = await fetchBillingOverview({
+    hubOrigin: DEFAULT_HUB_ORIGIN,
+    apiKey: syntheticKey,
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        tenantId: 'ten_train',
+        profile: {
+          alwaysOn: true,
+          preset: 'web_craft',
+          trainingMode: true,
+          trainingLevel: 'new_hire',
+        },
+        account: {
+          tierId: 'builder',
+          planName: 'Builder',
+          creditBalance: 380,
+          monthlyCredits: 400,
+          billingState: 'ok',
+        },
+      }),
+    }),
+  });
+  assert.equal(overview.ok, true);
+  assert.deepEqual(overview.profile, {
+    alwaysOn: true,
+    preset: 'web_craft',
+    trainingMode: true,
+    trainingLevel: 'new_hire',
+  });
+
+  // Invalid trainingLevel rejected before hitting network
+  const badLevel = await updateCloudProfile({
+    hubOrigin: DEFAULT_HUB_ORIGIN,
+    apiKey: syntheticKey,
+    patch: { trainingLevel: 'expert_only' },
+    fetchImpl: async () => {
+      throw new Error('should not call fetch on invalid trainingLevel');
+    },
+  });
+  assert.equal(badLevel.ok, false);
+  assert.equal(badLevel.error, 'invalid_training_level');
+
+  // Valid trainingMode + trainingLevel PUT
+  let captured = null;
+  const okPut = await updateCloudProfile({
+    hubOrigin: DEFAULT_HUB_ORIGIN,
+    apiKey: syntheticKey,
+    patch: { trainingMode: true, trainingLevel: 'student' },
+    fetchImpl: async (url, opts) => {
+      captured = { url: String(url), method: opts.method, body: JSON.parse(opts.body) };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          profile: {
+            alwaysOn: true,
+            preset: 'balanced',
+            trainingMode: true,
+            trainingLevel: 'student',
+          },
+        }),
+      };
+    },
+  });
+  assert.equal(okPut.ok, true);
+  assert.equal(captured.url, 'https://hub.crossea.info/api/v1/ide-on/profile');
+  assert.equal(captured.method, 'PUT');
+  assert.deepEqual(captured.body, { trainingMode: true, trainingLevel: 'student' });
+  assert.equal(okPut.profile.trainingMode, true);
+  assert.equal(okPut.profile.trainingLevel, 'student');
+});
+
+test('generateTrainingPack creates valid Motion DSL v2.0 (0 connector-block overlaps) and XSS-safe localized HTML across all 3 levels', () => {
+  const sampleTs = [
+    'import express from "express";',
+    'const app = express();',
+    'export async function loadOrders(userId: string) {',
+    '  if (!userId) {',
+    '    throw new Error("missing userId");',
+    '  }',
+    '  try {',
+    '    const res = await fetch("/api/orders/" + userId);',
+    '    return await res.json();',
+    '  } catch (err) {',
+    '    return [];',
+    '  }',
+    '}',
+    'app.get("/orders/:id", async (req, res) => {',
+    '  const items = await loadOrders(req.params.id);',
+    '  res.json(items.map((x) => x.id));',
+    '});',
+  ].join('\n');
+
+  for (const level of VALID_TRAINING_LEVELS) {
+    const pack = generateTrainingPack({
+      filename: 'src/orderService.ts',
+      code: sampleTs,
+      language: 'typescript',
+      level,
+      locale: 'ja',
+      projectName: 'Crossea Shop',
+      nonce: 'trainnonce1295',
+    });
+
+    assert.equal(pack.slug, 'orderservice-ts');
+    assert.equal(pack.htmlFilename, 'orderservice-ts.training.html');
+    assert.equal(pack.motionJsonFilename, 'orderservice-ts.motion.json');
+    assert.equal(pack.motionJson.schemaVersion, '2.0');
+    assert.deepEqual(pack.motionJson.layoutPolicy, {
+      collisionFreeCorridors: true,
+      layerOrder: ['guides', 'inactive_edges', 'nodes', 'active_edges', 'pills'],
+      calloutZone: 'dedicated_bottom_band',
+    });
+    assert.ok(pack.motionJson.graph.nodes.length >= 4);
+    assert.ok(pack.motionJson.graph.edges.length >= 4);
+    assert.ok(pack.motionJson.scenes.length >= 4);
+    assert.equal(pack.summary.level, level);
+    assert.equal(pack.summary.quizCount, 3);
+    assert.ok(pack.summary.importCount >= 1);
+    assert.ok(pack.summary.symbolCount >= 2);
+    assert.ok(pack.summary.controlFlowCount >= 2);
+    assert.ok(pack.summary.ioCallCount >= 1);
+
+    // Geometric verification: 0 connector segment interiors overlap any node rectangle
+    const nodes = pack.motionJson.graph.nodes;
+    const callout = pack.motionJson.canvas.calloutBand;
+    for (const node of nodes) {
+      assert.ok(
+        node.y + node.height < callout.y,
+        `Node ${node.id} must stay strictly above dedicated bottom callout band`
+      );
+    }
+    for (const edge of pack.motionJson.graph.edges) {
+      assert.ok(edge.points.length >= 2);
+      for (let i = 0; i < edge.points.length - 1; i += 1) {
+        const p1 = edge.points[i];
+        const p2 = edge.points[i + 1];
+        const isHoriz = p1.y === p2.y;
+        const isVert = p1.x === p2.x;
+        assert.ok(isHoriz || isVert, `Edge ${edge.id} segment ${i} must be strictly orthogonal`);
+        const minX = Math.min(p1.x, p2.x);
+        const maxX = Math.max(p1.x, p2.x);
+        const minY = Math.min(p1.y, p2.y);
+        const maxY = Math.max(p1.y, p2.y);
+        for (const node of nodes) {
+          const overlapsInterior =
+            maxX > node.x &&
+            minX < node.x + node.width &&
+            maxY > node.y &&
+            minY < node.y + node.height;
+          assert.equal(
+            overlapsInterior,
+            false,
+            `Edge ${edge.id} segment ${i} must not cross interior of node ${node.id}`
+          );
+        }
+      }
+    }
+
+    // HTML quality, strict CSP, Warm Paper + Deep Sea Teal, 5-layer SVG order, controls, quiz
+    assert.match(pack.htmlContent, /script-src 'nonce-trainnonce1295'/);
+    assert.match(pack.htmlContent, /#FAF9F6/);
+    assert.match(pack.htmlContent, /#1E4D5C/);
+    assert.doesNotMatch(pack.htmlContent, /https?:\/\/cdn\./i);
+    assert.match(pack.htmlContent, new RegExp(`data-training-level="${level}"`));
+    assert.match(pack.htmlContent, /id="download-motion-btn"/);
+    assert.match(pack.htmlContent, /id="motion-play-btn"/);
+    assert.match(pack.htmlContent, /id="multi-format-export-bar"/);
+    assert.match(pack.htmlContent, /id="toggle-slide-mode-btn"/);
+    assert.match(pack.htmlContent, /id="print-pdf-btn"/);
+    assert.match(pack.htmlContent, /id="record-video-btn"/);
+    assert.match(pack.htmlContent, /id="copy-export-cmd-btn"/);
+    assert.match(pack.htmlContent, /\/crossea-export/);
+    assert.match(pack.htmlContent, /data-quiz-check="0"/);
+    assert.match(pack.htmlContent, /data-quiz-check="2"/);
+    const idxGuides = pack.htmlContent.indexOf('data-layer="guides"');
+    const idxInactive = pack.htmlContent.indexOf('data-layer="inactive_edges"');
+    const idxNodes = pack.htmlContent.indexOf('data-layer="nodes"');
+    const idxActive = pack.htmlContent.indexOf('data-layer="active_edges"');
+    const idxPills = pack.htmlContent.indexOf('data-layer="pills"');
+    assert.ok(
+      idxGuides > 0 &&
+        idxGuides < idxInactive &&
+        idxInactive < idxNodes &&
+        idxNodes < idxActive &&
+        idxActive < idxPills,
+      'SVG must enforce exact 5-layer z-order: guides -> inactive_edges -> nodes -> active_edges -> pills'
+    );
+  }
+
+  // XSS escaping & multi-language smoke test (Python, Dart, Swift, Kotlin, C#, Go, Rust)
+  const xssPack = generateTrainingPack({
+    filename: 'evil<img src=x onerror=alert(1)>.py',
+    code: 'import os\ndef greet(name):\n    return "</script><img src=x onerror=alert(1)>"\n',
+    language: 'python',
+    level: 'beginner',
+    locale: 'en',
+    projectName: 'Proj<b>bold</b>',
+    nonce: 'xssnonce99',
+  });
+  assert.doesNotMatch(xssPack.htmlContent, /<img src=x onerror=alert\(1\)>/);
+  assert.doesNotMatch(xssPack.htmlContent, /<\/script><img src=x/);
+  assert.match(xssPack.htmlContent, /evil&lt;img src=x onerror=alert\(1\)&gt;\.py/);
+  assert.match(xssPack.htmlContent, /Proj&lt;b&gt;bold&lt;\/b&gt;/);
+  assert.match(xssPack.htmlContent, /Beginner/);
+
+  for (const [fname, snippet, expectedLang] of [
+    ['main.dart', 'import "package:flutter/material.dart";\nclass Home extends StatelessWidget {}\n', 'dart'],
+    ['App.swift', 'import SwiftUI\nstruct AppView: View { func load() {} }\n', 'swift'],
+    ['Main.kt', 'package demo\nfun main() { if (true) println("ok") }\n', 'kotlin'],
+    ['Program.cs', 'using System;\nclass App { void Run() {} }\n', 'csharp'],
+    ['main.go', 'package main\nimport "net/http"\nfunc handle() {}\n', 'go'],
+    ['lib.rs', 'use std::fs;\npub fn process() -> Result<(), ()> { Ok(()) }\n', 'rust'],
+  ]) {
+    const p = generateTrainingPack({ filename: fname, code: snippet, level: 'student', locale: 'fr' });
+    assert.equal(p.summary.language, expectedLang);
+    assert.equal(p.motionJson.schemaVersion, '2.0');
+  }
+});
+
+test('renderSidebarHtml v1.2.95 renders Training Mode Card with ON/OFF switch, 3 audience level buttons, 1-click Generate button, and 5 Multi-Format Export buttons', () => {
+  const htmlJaTrainingOn = renderSidebarHtml({
+    nonce: 'v1295nonce',
+    locale: 'ja',
+    alwaysOn: true,
+    preset: 'web_craft',
+    trainingMode: true,
+    trainingLevel: 'new_hire',
+    activeGenre: 'core',
+    version: '1.2.95',
+  });
+
+  assert.match(htmlJaTrainingOn, /script-src 'nonce-v1295nonce'/);
+  assert.match(htmlJaTrainingOn, /v1\.2\.95/);
+  assert.match(htmlJaTrainingOn, /id="training-toggle-btn"/);
+  assert.match(htmlJaTrainingOn, /id="training-toggle-btn"[^<>]*aria-checked="true"/);
+  assert.match(htmlJaTrainingOn, /data-training-level="beginner"/);
+  assert.match(htmlJaTrainingOn, /data-training-level="student"/);
+  assert.match(htmlJaTrainingOn, /data-training-level="new_hire" aria-pressed="true"/);
+  assert.match(htmlJaTrainingOn, /id="generate-training-btn"[^<>]*>解説HTML＋Motion JSONを作成</);
+  assert.match(htmlJaTrainingOn, /data-export-format="slides"[^<>]*>スライド</);
+  assert.match(htmlJaTrainingOn, /data-export-format="docx"[^<>]*>Word \(\.docx\)</);
+  assert.match(htmlJaTrainingOn, /data-export-format="pdf"[^<>]*>PDF</);
+  assert.match(htmlJaTrainingOn, /data-export-format="mp4"[^<>]*>MP4動画</);
+  assert.match(htmlJaTrainingOn, /data-export-format="google_docs"[^<>]*>Google Docs</);
+  assert.match(htmlJaTrainingOn, /data-copy-command="crossea-training"/);
+  assert.match(htmlJaTrainingOn, /data-copy-command="crossea-export"/);
+
+  const htmlEnTrainingOff = renderSidebarHtml({
+    nonce: 'v1295en',
+    locale: 'en',
+    alwaysOn: false,
+    trainingMode: false,
+    trainingLevel: 'beginner',
+    version: '1.2.95',
+  });
+  assert.match(htmlEnTrainingOff, /id="training-toggle-btn"[^<>]*aria-checked="false"/);
+  assert.match(htmlEnTrainingOff, /data-training-level="beginner" aria-pressed="true"/);
+  assert.match(htmlEnTrainingOff, /id="generate-training-btn"[^<>]*>Generate HTML \+ Motion JSON</);
+  assert.match(htmlEnTrainingOff, /data-export-format="slides"[^<>]*>Slides</);
+  assert.match(htmlEnTrainingOff, /data-export-format="mp4"[^<>]*>MP4 Video</);
+});
+
+function parseZipEntries(zipBuf) {
+  const entries = new Map();
+  let offset = 0;
+  while (offset + 30 <= zipBuf.length && zipBuf.readUInt32LE(offset) === 0x04034b50) {
+    const compressionMethod = zipBuf.readUInt16LE(offset + 8);
+    const compressedSize = zipBuf.readUInt32LE(offset + 18);
+    const nameLen = zipBuf.readUInt16LE(offset + 26);
+    const extraLen = zipBuf.readUInt16LE(offset + 28);
+    const nameStart = offset + 30;
+    const name = zipBuf.subarray(nameStart, nameStart + nameLen).toString('utf8');
+    const dataStart = nameStart + nameLen + extraLen;
+    const compData = zipBuf.subarray(dataStart, dataStart + compressedSize);
+    const rawData = compressionMethod === 8 ? zlib.inflateRawSync(compData) : compData;
+    entries.set(name, rawData.toString('utf8'));
+    offset = dataStart + compressedSize;
+  }
+  return entries;
+}
+
+test('officeExporter generates valid OOXML .docx and .pptx ZIP archives, 16:9 HTML slides, valid PDF 1.4, and calls Hub Office API safely', async () => {
+  assert.deepEqual(EXPORT_FORMATS, [
+    'html',
+    'slides_html',
+    'docx',
+    'pptx',
+    'pdf',
+    'motion_json',
+    'mp4',
+    'google_docs',
+    'google_slides',
+    'google_sheets',
+  ]);
+
+  const pack = generateTrainingPack({
+    filename: 'src/checkout.ts',
+    code: 'import { pay } from "./stripe";\nexport async function runCheckout(id: string) {\n  if (!id) throw new Error("missing");\n  return await pay(id);\n}\n',
+    language: 'typescript',
+    level: 'beginner',
+    locale: 'ja',
+    projectName: 'ShopApp',
+  });
+  const payload = buildExportPayloadFromTrainingPack(pack);
+
+  // 1. Valid OOXML .docx ZIP
+  const tDocx0 = performance.now();
+  const docxBuf = buildDocxBuffer({
+    title: `${payload.title} <script> & "test"`,
+    subtitle: payload.subtitle,
+    sections: payload.sections,
+    glossary: payload.glossary,
+    quiz: payload.quiz,
+    codeSnippet: payload.codeSnippet,
+    locale: 'ja',
+  });
+  const docxElapsedMs = performance.now() - tDocx0;
+  assert.ok(Buffer.isBuffer(docxBuf) && docxBuf.length > 500);
+  assert.equal(docxBuf.readUInt32LE(0), 0x04034b50, '.docx must start with PK ZIP local header');
+  assert.ok(docxElapsedMs < 150, `.docx generation should be super fast, took ${docxElapsedMs.toFixed(2)}ms`);
+
+  const docxEntries = parseZipEntries(docxBuf);
+  for (const requiredPart of [
+    '[Content_Types].xml',
+    '_rels/.rels',
+    'word/document.xml',
+    'word/styles.xml',
+    'word/_rels/document.xml.rels',
+  ]) {
+    assert.ok(docxEntries.has(requiredPart), `.docx ZIP must contain ${requiredPart}`);
+  }
+  const wordDocXml = docxEntries.get('word/document.xml');
+  assert.match(wordDocXml, /<w:document/);
+  assert.match(wordDocXml, /checkout\.ts/);
+  assert.match(wordDocXml, /&lt;script&gt; &amp; &quot;test&quot;/);
+  assert.doesNotMatch(wordDocXml, /<script>/);
+  assert.match(wordDocXml, /runCheckout/);
+  assert.match(docxEntries.get('word/styles.xml'), /1E4D5C/);
+
+  // 2. Valid OOXML 16:9 .pptx ZIP
+  const tPptx0 = performance.now();
+  const pptxBuf = buildPptxBuffer({
+    title: payload.title,
+    subtitle: payload.subtitle,
+    slides: payload.slides,
+    locale: 'ja',
+  });
+  const pptxElapsedMs = performance.now() - tPptx0;
+  assert.ok(Buffer.isBuffer(pptxBuf) && pptxBuf.length > 800);
+  assert.equal(pptxBuf.readUInt32LE(0), 0x04034b50, '.pptx must start with PK ZIP local header');
+  assert.ok(pptxElapsedMs < 150, `.pptx generation should be super fast, took ${pptxElapsedMs.toFixed(2)}ms`);
+
+  const pptxEntries = parseZipEntries(pptxBuf);
+  for (const requiredPart of [
+    '[Content_Types].xml',
+    '_rels/.rels',
+    'ppt/presentation.xml',
+    'ppt/_rels/presentation.xml.rels',
+    'ppt/slides/slide1.xml',
+    'ppt/slides/slide2.xml',
+  ]) {
+    assert.ok(pptxEntries.has(requiredPart), `.pptx ZIP must contain ${requiredPart}`);
+  }
+  assert.match(pptxEntries.get('ppt/presentation.xml'), /cx="12192000" cy="6858000"/);
+  assert.match(pptxEntries.get('ppt/slides/slide1.xml'), /checkout\.ts/);
+
+  // 3. Self-contained 16:9 HTML Slides Deck
+  const slidesHtml = buildSlidesHtml({
+    title: 'Deck <img src=x onerror=alert(1)>',
+    subtitle: payload.subtitle,
+    slides: payload.slides,
+    motionJson: pack.motionJson,
+    locale: 'ja',
+    nonce: 'slidesnonce99',
+  });
+  assert.match(slidesHtml, /script-src 'nonce-slidesnonce99'/);
+  assert.doesNotMatch(slidesHtml, /https?:\/\/cdn\./i);
+  assert.doesNotMatch(slidesHtml, /<img src=x onerror=alert\(1\)>/);
+  assert.match(slidesHtml, /aspect-ratio: 16 \/ 9/);
+  assert.match(slidesHtml, /@media print/);
+  assert.match(slidesHtml, /ArrowRight/);
+  assert.match(slidesHtml, /<svg class="flow-svg"/);
+
+  // 4. Valid PDF 1.4 binary buffer with exact xref byte offsets & multi-page support
+  const manySections = Array.from({ length: 18 }, (_, i) => ({
+    heading: `Section ${i + 1}: 解説ブロック`,
+    body: `Detailed walkthrough paragraph ${i + 1} covering checkout.ts flow, error handling, and onboarding tips.`,
+    bullets: ['Verify inputs and types', 'Handle async errors safely'],
+  }));
+  const pdfBuf = buildPdfBuffer({
+    title: 'checkout.ts — Crossea Training',
+    subtitle: 'Beginner Guide',
+    sections: manySections,
+    locale: 'ja',
+  });
+  assert.ok(Buffer.isBuffer(pdfBuf) && pdfBuf.length > 1000);
+  const pdfText = pdfBuf.toString('latin1');
+  assert.ok(pdfText.startsWith('%PDF-1.4\n'), 'PDF must start with %PDF-1.4');
+  assert.ok(pdfText.trimEnd().endsWith('%%EOF'), 'PDF must end with %%EOF');
+  assert.match(pdfText, /\/Type \/Catalog/);
+  assert.match(pdfText, /\/Type \/Pages/);
+  assert.match(pdfText, /\/Count [2-9]/, 'Many sections should automatically paginate into multiple PDF pages');
+  const startxrefMatch = pdfText.match(/startxref\n(\d+)\n%%EOF/);
+  assert.ok(startxrefMatch, 'PDF must include valid startxref offset');
+  const xrefPos = Number(startxrefMatch[1]);
+  assert.equal(pdfBuf.subarray(xrefPos, xrefPos + 4).toString('latin1'), 'xref', 'startxref must point exactly to xref');
+
+  // 5. exportToHubOfficeApi validation, Google Docs success, and Google OAuth required handling
+  const syntheticKey = ['tdc', 'live', 'office', 'export', '123456'].join('_');
+  const badKey = await exportToHubOfficeApi({
+    hubOrigin: DEFAULT_HUB_ORIGIN,
+    apiKey: 'not_valid',
+    payload: { format: 'google_docs' },
+    fetchFn: async () => {
+      throw new Error('should not fetch');
+    },
+  });
+  assert.equal(badKey.ok, false);
+  assert.equal(badKey.error, 'invalid_api_key');
+
+  const badFmt = await exportToHubOfficeApi({
+    hubOrigin: DEFAULT_HUB_ORIGIN,
+    apiKey: syntheticKey,
+    payload: { format: 'exe_malware' },
+    fetchFn: async () => {
+      throw new Error('should not fetch');
+    },
+  });
+  assert.equal(badFmt.ok, false);
+  assert.equal(badFmt.error, 'invalid_export_format');
+
+  let capturedReq = null;
+  const gdocOk = await exportToHubOfficeApi({
+    hubOrigin: 'https://untrusted.attacker.test',
+    apiKey: syntheticKey,
+    payload: { ...payload, format: 'google_docs' },
+    fetchFn: async (url, opts) => {
+      capturedReq = { url: String(url), method: opts.method, auth: opts.headers.Authorization, body: JSON.parse(opts.body) };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          format: 'google_docs',
+          fileId: 'gdoc_abc123',
+          webViewLink: 'https://docs.google.com/document/d/gdoc_abc123/edit',
+        }),
+      };
+    },
+  });
+  assert.equal(capturedReq.url, 'https://hub.crossea.info/api/v1/ide-on/export/office');
+  assert.equal(capturedReq.method, 'POST');
+  assert.equal(capturedReq.auth, `Bearer ${syntheticKey}`);
+  assert.equal(capturedReq.body.format, 'google_docs');
+  assert.equal(gdocOk.ok, true);
+  assert.equal(gdocOk.webViewLink, 'https://docs.google.com/document/d/gdoc_abc123/edit');
+
+  const oauthNeeded = await exportToHubOfficeApi({
+    hubOrigin: DEFAULT_HUB_ORIGIN,
+    apiKey: syntheticKey,
+    payload: { ...payload, format: 'google_slides' },
+    fetchFn: async () => ({
+      ok: false,
+      status: 412,
+      json: async () => ({
+        error: 'google_oauth_required',
+        connectUrl: 'https://hub.crossea.info/ide-on?connect=google',
+        message: 'Connect Google Workspace first',
+      }),
+    }),
+  });
+  assert.equal(oauthNeeded.ok, false);
+  assert.equal(oauthNeeded.needsOAuth, true);
+  assert.equal(oauthNeeded.connectUrl, 'https://hub.crossea.info/ide-on?connect=google');
+
+  // (a) Hub HTTP 200 nested googleWorkspace oauth_required_or_ready_payload
+  const http200OAuth = await exportToHubOfficeApi({
+    hubOrigin: DEFAULT_HUB_ORIGIN,
+    apiKey: syntheticKey,
+    payload: { ...payload, format: 'google_docs' },
+    fetchFn: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ok: true,
+        format: 'google_docs',
+        googleWorkspace: {
+          mode: 'oauth_required_or_ready_payload',
+          authConnectUrl: 'https://hub.crossea.info/ide-on#oauth-connectors-heading',
+        },
+      }),
+    }),
+  });
+  assert.equal(http200OAuth.ok, false);
+  assert.equal(http200OAuth.needsOAuth, true);
+  assert.equal(http200OAuth.error, 'oauth_required');
+  assert.equal(http200OAuth.connectUrl, 'https://hub.crossea.info/ide-on#oauth-connectors-heading');
+
+  // (b) Nested googleWorkspace success with webViewLink, fileId, exportUrls + failure payload ok:false
+  const nestedGwOk = await exportToHubOfficeApi({
+    hubOrigin: DEFAULT_HUB_ORIGIN,
+    apiKey: syntheticKey,
+    payload: { ...payload, format: 'google_slides' },
+    fetchFn: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ok: true,
+        format: 'google_slides',
+        googleWorkspace: {
+          webViewLink: 'https://docs.google.com/presentation/d/slide_xyz/edit',
+          fileId: 'slide_xyz',
+          exportUrls: { pdf: 'https://docs.google.com/presentation/d/slide_xyz/export/pdf' },
+        },
+      }),
+    }),
+  });
+  assert.equal(nestedGwOk.ok, true);
+  assert.equal(nestedGwOk.webViewLink, 'https://docs.google.com/presentation/d/slide_xyz/edit');
+  assert.equal(nestedGwOk.fileId, 'slide_xyz');
+  assert.deepEqual(nestedGwOk.exportUrls, { pdf: 'https://docs.google.com/presentation/d/slide_xyz/export/pdf' });
+
+  const nestedFail = await exportToHubOfficeApi({
+    hubOrigin: DEFAULT_HUB_ORIGIN,
+    apiKey: syntheticKey,
+    payload: { ...payload, format: 'google_docs' },
+    fetchFn: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ok: true,
+        googleWorkspace: { ok: false, error: 'drive_quota_exceeded' },
+      }),
+    }),
+  });
+  assert.equal(nestedFail.ok, false);
+  assert.equal(nestedFail.error, 'drive_quota_exceeded');
+
+  // (c) contentBase64 & contentText preserved for MP4/office payloads
+  const sampleB64 = Buffer.from('fake-mp4-bytes').toString('base64');
+  const mp4Res = await exportToHubOfficeApi({
+    hubOrigin: DEFAULT_HUB_ORIGIN,
+    apiKey: syntheticKey,
+    payload: { ...payload, format: 'mp4' },
+    fetchFn: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ok: true,
+        format: 'mp4',
+        contentBase64: sampleB64,
+        contentText: '',
+        mimeType: 'video/mp4',
+      }),
+    }),
+  });
+  assert.equal(mp4Res.ok, true);
+  assert.equal(mp4Res.contentBase64, sampleB64);
+  assert.equal(mp4Res.contentText, '');
+
+  // (d) buildExportPayloadFromTrainingPack emits Hub contract fields
+  assert.deepEqual(payload.slidesData, payload.slides);
+  assert.equal(payload.code, payload.codeSnippet);
+  assert.equal(payload.htmlContent, pack.htmlContent);
+  assert.ok(payload.glossary.length > 0);
+  for (const g of payload.glossary) {
+    assert.ok(typeof g.explanation === 'string' && g.explanation.length > 0);
+    assert.equal(g.explanation, g.definition);
+  }
+  assert.ok(payload.quiz.length === 3);
+  for (const q of payload.quiz) {
+    assert.ok(Number.isInteger(q.answerIndex));
+    assert.equal(q.answerIndex, q.correctIndex);
+  }
+});
+
+test('trainingGenerator redacts secrets (ZDR) from HTML/codeSnippet and calls /api/v1/ide-on/training/generate', async () => {
+  const synthGoogle = ['AIza', 'SyA1234567890abcdefghijklmnoPQRST'].join('');
+  const synthStripeLive = ['sk', 'live', '51AbCdEfGhIjKlMnOpQrStUv'].join('_');
+  const synthStripeTest = ['sk', 'test', '51ZyXwVuTsRqPoNmLkJiHgFe'].join('_');
+  const synthGhp = ['ghp', '1234567890abcdefghijKLMNOPQRST'].join('_');
+  const synthGhPat = ['github', 'pat', '11ABCDEF0123456789_xyz987654321'].join('_');
+  const synthAws = ['AKIA', 'IOSFODNN7EXAMPLE'].join('');
+  const synthCrossea = ['tdc', 'live', 'secret_fixture_998877'].join('_');
+  const synthPem = [
+    ['-----BEGIN', 'RSA', 'PRIVATE', 'KEY-----'].join(' '),
+    'MIIEowIBAAKCAQEAsyntheticSecretLine123456',
+    ['-----END', 'RSA', 'PRIVATE', 'KEY-----'].join(' '),
+  ].join('\n');
+  const synthPass = ['Super', 'Secret', 'Pass', '99!'].join('');
+  const synthInlineToken = ['my', 'Private', 'Auth', 'Tok99'].join('');
+
+  const leakyCode = [
+    `const g = "${synthGoogle}";`,
+    `const s1 = "${synthStripeLive}";`,
+    `const s2 = "${synthStripeTest}";`,
+    `const gh1 = "${synthGhp}";`,
+    `const gh2 = "${synthGhPat}";`,
+    `const aws = "${synthAws}";`,
+    `const cKey = "${synthCrossea}";`,
+    `const pem = \`${synthPem}\`;`,
+    `const db_password = "${synthPass}";`,
+    `const api_token = '${synthInlineToken}';`,
+    'export function connect() { return true; }',
+  ].join('\n');
+
+  const pack = generateTrainingPack({
+    filename: 'src/secretsDemo.ts',
+    code: leakyCode,
+    language: 'typescript',
+    level: 'new_hire',
+    locale: 'en',
+  });
+
+  for (const leak of [
+    synthGoogle,
+    synthStripeLive,
+    synthStripeTest,
+    synthGhp,
+    synthGhPat,
+    synthAws,
+    synthCrossea,
+    'MIIEowIBAAKCAQEAsyntheticSecretLine123456',
+    synthPass,
+    synthInlineToken,
+  ]) {
+    assert.ok(!pack.codeSnippet.includes(leak), `codeSnippet must redact ${leak.slice(0, 8)}...`);
+    assert.ok(!pack.htmlContent.includes(leak), `htmlContent must redact ${leak.slice(0, 8)}...`);
+  }
+  assert.match(pack.codeSnippet, /\[REDACTED\]/);
+  assert.match(pack.htmlContent, /\[REDACTED\]/);
+  assert.equal(redactSecretsZdr('const ok = 42;'), 'const ok = 42;');
+
+  // Verify fetchCloudTrainingEnrichment calls /api/v1/ide-on/training/generate with redacted code
+  let calledUrl = '';
+  let sentBody = null;
+  const enriched = await fetchCloudTrainingEnrichment({
+    hubOrigin: DEFAULT_HUB_ORIGIN,
+    apiKey: synthCrossea,
+    filename: 'src/secretsDemo.ts',
+    code: leakyCode,
+    language: 'typescript',
+    level: 'student',
+    locale: 'ja',
+    fetchImpl: async (url, opts) => {
+      calledUrl = String(url);
+      sentBody = JSON.parse(opts.body);
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    },
+  });
+  assert.equal(calledUrl, 'https://hub.crossea.info/api/v1/ide-on/training/generate');
+  assert.deepEqual(enriched, { ok: true });
+  assert.ok(!sentBody.code.includes(synthGoogle));
+  assert.ok(sentBody.code.includes('[REDACTED]'));
 });

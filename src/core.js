@@ -10,6 +10,8 @@ const AUTH_STATE_TTL_MS = 10 * 60 * 1000;
 
 const VALID_PRESETS = ['balanced', 'web_craft', 'mobile_app', 'native_game', 'ai_gemini4'];
 const VALID_PRESET_SET = new Set(VALID_PRESETS);
+const VALID_TRAINING_LEVELS = ['beginner', 'student', 'new_hire'];
+const VALID_TRAINING_LEVEL_SET = new Set(VALID_TRAINING_LEVELS);
 const COUPON_CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]{2,39}$/;
 
 const TRUSTED_HOSTS = new Set([
@@ -30,6 +32,21 @@ function normalizePreset(rawPreset, fallback = 'balanced') {
   const raw = String(rawPreset || '').trim().toLowerCase();
   const clean = raw === 'native_systems' ? 'native_game' : raw;
   if (VALID_PRESET_SET.has(clean)) {
+    return clean;
+  }
+  return fallback;
+}
+
+/**
+ * Normalize a training audience level identifier against the supported allowlist.
+ * @param {string | undefined | null} rawLevel
+ * @param {string | null} [fallback]
+ * @returns {string | null}
+ */
+function normalizeTrainingLevel(rawLevel, fallback = 'beginner') {
+  const raw = String(rawLevel || '').trim().toLowerCase();
+  const clean = raw === 'new-hire' || raw === 'newhire' ? 'new_hire' : raw;
+  if (VALID_TRAINING_LEVEL_SET.has(clean)) {
     return clean;
   }
   return fallback;
@@ -238,11 +255,27 @@ async function fetchBillingOverview({ hubOrigin, apiKey, fetchImpl = globalThis.
       typeof rawProfile.alwaysOn === 'boolean' ? rawProfile.alwaysOn : undefined;
     const parsedPreset =
       rawProfile.preset !== undefined ? normalizePreset(rawProfile.preset, null) : undefined;
+    const parsedTrainingMode =
+      typeof rawProfile.trainingMode === 'boolean' ? rawProfile.trainingMode : undefined;
+    const parsedTrainingLevel =
+      rawProfile.trainingLevel !== undefined
+        ? normalizeTrainingLevel(rawProfile.trainingLevel, null)
+        : undefined;
     const recentActivity = normalizeRecentActivity(
       Array.isArray(data?.recentActivity) ? data.recentActivity : account.recentActivity
     );
 
     const rawTopUp = account.topUpBalance ?? account.topupCreditBalance ?? 0;
+    const parsedProfile = {
+      alwaysOn: parsedAlwaysOn,
+      preset: parsedPreset || undefined,
+    };
+    if (parsedTrainingMode !== undefined) {
+      parsedProfile.trainingMode = parsedTrainingMode;
+    }
+    if (parsedTrainingLevel) {
+      parsedProfile.trainingLevel = parsedTrainingLevel;
+    }
 
     return {
       ok: true,
@@ -256,10 +289,7 @@ async function fetchBillingOverview({ hubOrigin, apiKey, fetchImpl = globalThis.
       pricingUrl: String(account.pricingUrl || buildPortalUrls(safeOrigin).pricingUrl),
       lowBalanceWarning: account.lowBalanceWarning ? String(account.lowBalanceWarning) : null,
       activeToolCount: Number(data?.activeToolCount || 0),
-      profile: {
-        alwaysOn: parsedAlwaysOn,
-        preset: parsedPreset || undefined,
-      },
+      profile: parsedProfile,
       recentActivity,
     };
   } catch {
@@ -270,11 +300,11 @@ async function fetchBillingOverview({ hubOrigin, apiKey, fetchImpl = globalThis.
 }
 
 /**
- * Push profile updates (`alwaysOn` and/or `preset`) bidirectionally to Crossea Hub (`PUT /api/v1/ide-on/profile`).
+ * Push profile updates (`alwaysOn`, `preset`, `trainingMode`, `trainingLevel`) bidirectionally to Crossea Hub (`PUT /api/v1/ide-on/profile`).
  * @param {object} params
  * @param {string} params.hubOrigin
  * @param {string} params.apiKey
- * @param {{ alwaysOn?: boolean, preset?: string }} params.patch
+ * @param {{ alwaysOn?: boolean, preset?: string, trainingMode?: boolean, trainingLevel?: string }} params.patch
  * @param {typeof fetch} [params.fetchImpl]
  */
 async function updateCloudProfile({ hubOrigin, apiKey, patch = {}, fetchImpl = globalThis.fetch }) {
@@ -297,6 +327,16 @@ async function updateCloudProfile({ hubOrigin, apiKey, patch = {}, fetchImpl = g
       return { ok: false, error: 'invalid_preset' };
     }
     body.preset = validPreset;
+  }
+  if (typeof patch?.trainingMode === 'boolean') {
+    body.trainingMode = patch.trainingMode;
+  }
+  if (patch?.trainingLevel !== undefined) {
+    const validLevel = normalizeTrainingLevel(patch.trainingLevel, null);
+    if (!validLevel) {
+      return { ok: false, error: 'invalid_training_level' };
+    }
+    body.trainingLevel = validLevel;
   }
   if (Object.keys(body).length === 0) {
     return { ok: false, error: 'empty_patch' };
@@ -323,12 +363,22 @@ async function updateCloudProfile({ hubOrigin, apiKey, patch = {}, fetchImpl = g
     }
     const data = await res.json().catch(() => ({}));
     const prof = data && typeof data.profile === 'object' ? data.profile : data || {};
+    const outProfile = {
+      alwaysOn: typeof prof.alwaysOn === 'boolean' ? prof.alwaysOn : body.alwaysOn,
+      preset: normalizePreset(prof.preset, body.preset || null) || undefined,
+    };
+    const outTrainingMode =
+      typeof prof.trainingMode === 'boolean' ? prof.trainingMode : body.trainingMode;
+    const outTrainingLevel = normalizeTrainingLevel(prof.trainingLevel, body.trainingLevel || null);
+    if (typeof outTrainingMode === 'boolean') {
+      outProfile.trainingMode = outTrainingMode;
+    }
+    if (outTrainingLevel) {
+      outProfile.trainingLevel = outTrainingLevel;
+    }
     return {
       ok: true,
-      profile: {
-        alwaysOn: typeof prof.alwaysOn === 'boolean' ? prof.alwaysOn : body.alwaysOn,
-        preset: normalizePreset(prof.preset, body.preset || null) || undefined,
-      },
+      profile: outProfile,
     };
   } catch {
     return { ok: false, error: 'network_error' };
@@ -627,8 +677,10 @@ module.exports = {
   SECRET_STORAGE_KEY,
   AUTH_STATE_TTL_MS,
   VALID_PRESETS,
+  VALID_TRAINING_LEVELS,
   COUPON_CODE_PATTERN,
   normalizePreset,
+  normalizeTrainingLevel,
   normalizeRecentActivity,
   resolveTrustedEndpoint,
   buildPortalUrls,

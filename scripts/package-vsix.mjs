@@ -114,6 +114,8 @@ const INCLUDED_FILES = [
   'src/commandsCatalog.js',
   'src/projectDetector.js',
   'src/diagnostics.js',
+  'src/trainingGenerator.js',
+  'src/officeExporter.js',
   'src/sidebar.js',
   'src/extension.js',
   'assets/icon.png',

@@ -1,7 +1,12 @@
 'use strict';
 
 const { SUPPORTED_LOCALES, getMessages, getQuickActions, getLocaleLabel } = require('./i18n');
-const { VALID_PRESETS, normalizePreset } = require('./core');
+const {
+  VALID_PRESETS,
+  VALID_TRAINING_LEVELS,
+  normalizePreset,
+  normalizeTrainingLevel,
+} = require('./core');
 const {
   COMMAND_GENRES,
   COMMAND_GENRE_IDS,
@@ -35,6 +40,19 @@ function getPresetLabel(presetId, t) {
   }
 }
 
+function getTrainingLevelLabel(levelId, t) {
+  switch (levelId) {
+    case 'beginner':
+      return t.trainingLevelBeginner;
+    case 'student':
+      return t.trainingLevelStudent;
+    case 'new_hire':
+      return t.trainingLevelNewHire;
+    default:
+      return levelId;
+  }
+}
+
 function formatShortTimestamp(raw) {
   const s = String(raw || '').trim();
   if (!s) return '—';
@@ -55,16 +73,20 @@ function renderSidebarHtml({
   locale,
   alwaysOn = true,
   preset = 'balanced',
+  trainingMode = false,
+  trainingLevel = 'beginner',
   detectedProject = null,
   overview = null,
   recentActivity = null,
   hasApiKey = false,
   activeGenre = 'core',
   couponFeedback = null,
-  version = '1.2.91',
+  version = '1.2.95',
 }) {
   const { locale: activeLocale, dict: t } = getMessages(locale);
   const activePreset = normalizePreset(preset, 'balanced');
+  const activeTrainingLevel = normalizeTrainingLevel(trainingLevel, 'beginner');
+  const isTrainingOn = Boolean(trainingMode);
   const quickActions = getQuickActions(activeLocale);
   const safeGenre = COMMAND_GENRE_IDS.has(String(activeGenre || '').trim().toLowerCase())
     ? String(activeGenre).trim().toLowerCase()
@@ -99,6 +121,11 @@ function renderSidebarHtml({
   const presetButtons = VALID_PRESETS.map((id) => {
     const isActive = id === activePreset;
     return `<button type="button" class="preset-btn ${isActive ? 'is-active' : ''}" data-preset="${escapeHtml(id)}" aria-pressed="${isActive ? 'true' : 'false'}">${escapeHtml(getPresetLabel(id, t))}</button>`;
+  }).join('');
+
+  const trainingLevelButtons = VALID_TRAINING_LEVELS.map((id) => {
+    const isActive = id === activeTrainingLevel;
+    return `<button type="button" class="preset-btn ${isActive ? 'is-active' : ''}" data-training-level="${escapeHtml(id)}" aria-pressed="${isActive ? 'true' : 'false'}">${escapeHtml(getTrainingLevelLabel(id, t))}</button>`;
   }).join('');
 
   const quickActionButtons = quickActions
@@ -328,6 +355,31 @@ function renderSidebarHtml({
       background: var(--accent);
       border-color: var(--accent);
       color: var(--btn-fg);
+    }
+    .training-card {
+      border-left: 3px solid var(--accent);
+    }
+    .training-card.is-active {
+      background: rgba(30, 77, 92, 0.14);
+    }
+    .export-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .export-chip-btn {
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .export-chip-btn:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
     }
     .notice {
       border-left: 3px solid var(--accent);
@@ -650,6 +702,45 @@ function renderSidebarHtml({
       </div>
     </section>
 
+    <section class="card training-card ${isTrainingOn ? 'is-active' : ''}" aria-label="${escapeHtml(t.trainingTitle)}">
+      <div class="row">
+        <div>
+          <div class="title">${escapeHtml(t.trainingTitle)}</div>
+          <div class="pill ${isTrainingOn ? 'pill-on' : 'pill-off'}">
+            ${escapeHtml(isTrainingOn ? t.trainingStateOn : t.trainingStateOff)}
+          </div>
+        </div>
+        <button
+          id="training-toggle-btn"
+          type="button"
+          role="switch"
+          aria-checked="${isTrainingOn ? 'true' : 'false'}"
+          class="switch ${isTrainingOn ? 'is-on' : ''}"
+          aria-label="${escapeHtml(t.trainingTitle)}"
+        >
+          <span class="thumb"></span>
+        </button>
+      </div>
+      <p class="muted">${escapeHtml(isTrainingOn ? t.trainingDescOn : t.trainingDescOff)}</p>
+      <div class="row">
+        <span class="eyebrow">${escapeHtml(t.trainingLevelLabel)}</span>
+      </div>
+      <div class="preset-grid" role="group" aria-label="${escapeHtml(t.trainingLevelLabel)}">
+        ${trainingLevelButtons}
+      </div>
+      <button id="generate-training-btn" type="button" class="btn btn-primary">${escapeHtml(t.trainingGenerateBtn)}</button>
+      <div class="row">
+        <span class="eyebrow">${escapeHtml(t.exportSectionLabel)}</span>
+      </div>
+      <div class="export-grid" role="group" aria-label="${escapeHtml(t.exportSectionLabel)}">
+        <button type="button" class="export-chip-btn" data-export-format="slides">${escapeHtml(t.exportSlidesBtn)}</button>
+        <button type="button" class="export-chip-btn" data-export-format="docx">${escapeHtml(t.exportDocxBtn)}</button>
+        <button type="button" class="export-chip-btn" data-export-format="pdf">${escapeHtml(t.exportPdfBtn)}</button>
+        <button type="button" class="export-chip-btn" data-export-format="mp4">${escapeHtml(t.exportMp4Btn)}</button>
+        <button type="button" class="export-chip-btn" data-export-format="google_docs">${escapeHtml(t.exportGoogleDocsBtn)}</button>
+      </div>
+    </section>
+
     <section class="card notice ${alwaysOn ? '' : 'notice-off'}">
       <p class="notice-title">${escapeHtml(t.slashNoticeTitle)}</p>
       <p class="muted" style="color: var(--fg);">${escapeHtml(t.slashNoticeBody)}</p>
@@ -751,6 +842,14 @@ function renderSidebarHtml({
     const vscode = acquireVsCodeApi();
     const send = (type, payload) => vscode.postMessage({ type, ...(payload || {}) });
     document.getElementById('toggle-btn')?.addEventListener('click', () => send('toggleAlwaysOn'));
+    document.getElementById('training-toggle-btn')?.addEventListener('click', () => send('toggleTrainingMode'));
+    document.getElementById('generate-training-btn')?.addEventListener('click', () => send('generateTrainingPack'));
+    document.querySelectorAll('[data-export-format]').forEach((el) => {
+      el.addEventListener('click', () => send('exportTrainingFormat', { format: el.getAttribute('data-export-format') }));
+    });
+    document.querySelectorAll('[data-training-level]').forEach((el) => {
+      el.addEventListener('click', () => send('setTrainingLevel', { level: el.getAttribute('data-training-level') }));
+    });
     document.getElementById('apply-recommended-btn')?.addEventListener('click', () => send('applyRecommendedPreset'));
     document.getElementById('audit-file-btn')?.addEventListener('click', () => send('auditActiveFile'));
     document.getElementById('signin-browser-btn')?.addEventListener('click', () => send('signInBrowser'));
@@ -808,5 +907,6 @@ function renderSidebarHtml({
 module.exports = {
   renderSidebarHtml,
   getPresetLabel,
+  getTrainingLevelLabel,
   formatShortTimestamp,
 };
