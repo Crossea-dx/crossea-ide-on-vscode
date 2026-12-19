@@ -61,8 +61,10 @@ function buildPortalUrls(hubOrigin, opts = {}) {
   return {
     setupHubUrl: `${origin}/ide-on`,
     pricingUrl: `${origin}/pricing?${params.toString()}`,
+    topUpUrl: `${origin}/pricing?${params.toString()}#topup`,
     billingPortalUrl: `${origin}/`,
     guideUrl: GUIDE_URL,
+    commandsUrl: `${GUIDE_URL}#commands`,
   };
 }
 
@@ -109,6 +111,7 @@ async function fetchBillingOverview({ hubOrigin, apiKey, fetchImpl = globalThis.
       planName: String(account.planName || ''),
       creditBalance: Number.isFinite(Number(account.creditBalance)) ? Number(account.creditBalance) : 0,
       monthlyCredits: Number.isFinite(Number(account.monthlyCredits)) ? Number(account.monthlyCredits) : 50,
+      topUpBalance: Number.isFinite(Number(account.topUpBalance)) ? Number(account.topUpBalance) : 0,
       billingState: String(account.billingState || 'ok'),
       pricingUrl: String(account.pricingUrl || buildPortalUrls(safeOrigin).pricingUrl),
       lowBalanceWarning: account.lowBalanceWarning ? String(account.lowBalanceWarning) : null,
@@ -126,8 +129,17 @@ async function fetchBillingOverview({ hubOrigin, apiKey, fetchImpl = globalThis.
  * @param {object | null} overview
  * @param {string} hubOrigin
  */
-function formatStatusBarState(overview, hubOrigin = DEFAULT_HUB_ORIGIN) {
+function formatStatusBarState(overview, hubOrigin = DEFAULT_HUB_ORIGIN, opts = {}) {
   const urls = buildPortalUrls(hubOrigin);
+  if (opts && opts.alwaysOn === false) {
+    return {
+      text: '$(circle-slash) Crossea: OFF (/crossea)',
+      tooltip:
+        'Crossea IDE-ON 常時接続は OFF（スタンバイ）です。\nチャットで /crossea と入力すればいつでも会話形式で作業できます。',
+      tone: 'default',
+      pricingUrl: urls.pricingUrl,
+    };
+  }
   if (!overview) {
     return {
       text: '$(cloud) Crossea IDE-ON',

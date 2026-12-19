@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const vscode = require('vscode');
 const {
   SECRET_STORAGE_KEY,
@@ -9,25 +10,46 @@ const {
   formatStatusBarState,
   mergeWorkspaceMcpConfig,
 } = require('./core');
+const { resolveLocale } = require('./i18n');
+const { renderSidebarHtml } = require('./sidebar');
 
 const MCP_PROVIDER_ID = 'crossea.ide-on';
+const SIDEBAR_VIEW_ID = 'crosseaIdeOn.controlPanel';
 
 /**
  * @param {import('vscode').ExtensionContext} context
  */
 function activate(context) {
-  const extensionVersion = String(context.extension?.packageJSON?.version || '1.0.0');
+  const extensionVersion = String(context.extension?.packageJSON?.version || '1.2.1');
   let latestOverview = null;
   let lastNotifiedBillingState = 'ok';
   let pollTimer = null;
+  let activeSidebarView = null;
+  let selectedLocale = resolveLocale(vscode.env && vscode.env.language ? vscode.env.language : 'en');
 
   const getConfig = () => {
     const cfg = vscode.workspace.getConfiguration('crosseaIdeOn');
+    const alwaysOn = Boolean(cfg.get('alwaysOn', true));
     const { endpointUrl, hubOrigin } = resolveTrustedEndpoint(cfg.get('endpointUrl'));
     const rawPoll = Number(cfg.get('pollIntervalSeconds', 300));
     const pollIntervalMs = Math.max(60, Math.min(3600, Number.isFinite(rawPoll) ? rawPoll : 300)) * 1000;
-    return { endpointUrl, hubOrigin, pollIntervalMs };
+    return { alwaysOn, endpointUrl, hubOrigin, pollIntervalMs };
   };
+
+  async function renderSidebar() {
+    if (!activeSidebarView) return;
+    const { alwaysOn } = getConfig();
+    const hasApiKey = Boolean(await context.secrets.get(SECRET_STORAGE_KEY));
+    const nonce = crypto.randomBytes(16).toString('hex');
+    activeSidebarView.webview.html = renderSidebarHtml({
+      nonce,
+      locale: selectedLocale,
+      alwaysOn,
+      overview: latestOverview,
+      hasApiKey,
+      version: extensionVersion,
+    });
+  }
 
   // 1. Register Remote MCP Server Definition Provider (VS Code 1.99+ / Copilot MCP auto-discovery)
   const didChangeEmitter = new vscode.EventEmitter();
@@ -37,7 +59,10 @@ function activate(context) {
     const providerReg = vscode.lm.registerMcpServerDefinitionProvider(MCP_PROVIDER_ID, {
       onDidChangeMcpServerDefinitions: didChangeEmitter.event,
       provideMcpServerDefinitions: async () => {
-        const { endpointUrl } = getConfig();
+        const { alwaysOn, endpointUrl } = getConfig();
+        if (!alwaysOn) {
+          return [];
+        }
         const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
         const headers = savedKey ? { Authorization: `Bearer ${savedKey}` } : undefined;
         if (typeof vscode.McpHttpServerDefinition === 'function') {
@@ -66,14 +91,70 @@ function activate(context) {
     context.subscriptions.push(providerReg);
   }
 
+  // 1b. Left Activity Bar WebviewView Provider (Always-ON/OFF toggle, /crossea guide, Commands & Credits)
+  if (vscode.window && typeof vscode.window.registerWebviewViewProvider === 'function') {
+    context.subscriptions.push(
+      vscode.window.registerWebviewViewProvider(SIDEBAR_VIEW_ID, {
+        resolveWebviewView(webviewView) {
+          activeSidebarView = webviewView;
+          webviewView.webview.options = { enableScripts: true };
+          webviewView.onDidDispose(() => {
+            if (activeSidebarView === webviewView) activeSidebarView = null;
+          });
+          webviewView.webview.onDidReceiveMessage(async (msg) => {
+            if (!msg || typeof msg !== 'object') return;
+            const { hubOrigin } = getConfig();
+            const urls = buildPortalUrls(hubOrigin);
+            switch (msg.type) {
+              case 'toggleAlwaysOn':
+                await vscode.commands.executeCommand('crosseaIdeOn.toggleAlwaysOn');
+                break;
+              case 'refreshBalance':
+                await vscode.commands.executeCommand('crosseaIdeOn.refreshBalance');
+                break;
+              case 'openTopUp':
+                await vscode.env.openExternal(vscode.Uri.parse(urls.topUpUrl));
+                break;
+              case 'openPricing':
+                await vscode.commands.executeCommand('crosseaIdeOn.openPricing');
+                break;
+              case 'openCommands':
+                await vscode.commands.executeCommand('crosseaIdeOn.openCommands');
+                break;
+              case 'openSetupHub':
+                await vscode.commands.executeCommand('crosseaIdeOn.openSetupHub');
+                break;
+              case 'configureWorkspaceMcp':
+                await vscode.commands.executeCommand('crosseaIdeOn.configureWorkspaceMcp');
+                break;
+              case 'setApiKey':
+                await vscode.commands.executeCommand('crosseaIdeOn.setApiKey');
+                break;
+              case 'clearApiKey':
+                await vscode.commands.executeCommand('crosseaIdeOn.clearApiKey');
+                break;
+              case 'setLocale':
+                selectedLocale = resolveLocale(msg.locale);
+                await renderSidebar();
+                break;
+              default:
+                break;
+            }
+          });
+          renderSidebar().catch(() => {});
+        },
+      })
+    );
+  }
+
   // 2. Status Bar Item (Live Plan & Credit Balance + 1-click Quick Menu)
   const statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
   statusBarItem.command = 'crosseaIdeOn.openQuickMenu';
   context.subscriptions.push(statusBarItem);
 
   function applyStatusBar() {
-    const { hubOrigin } = getConfig();
-    const view = formatStatusBarState(latestOverview, hubOrigin);
+    const { alwaysOn, hubOrigin } = getConfig();
+    const view = formatStatusBarState(latestOverview, hubOrigin, { alwaysOn });
     statusBarItem.text = view.text;
     statusBarItem.tooltip = view.tooltip;
     if (view.tone === 'error') {
@@ -84,6 +165,7 @@ function activate(context) {
       statusBarItem.backgroundColor = undefined;
     }
     statusBarItem.show();
+    renderSidebar().catch(() => {});
   }
 
   async function refreshBalance({ notifyOnLow = true } = {}) {
@@ -170,6 +252,20 @@ function activate(context) {
     vscode.commands.registerCommand('crosseaIdeOn.openGuide', async () => {
       const { hubOrigin } = getConfig();
       await vscode.env.openExternal(vscode.Uri.parse(buildPortalUrls(hubOrigin).guideUrl));
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.openCommands', async () => {
+      const { hubOrigin } = getConfig();
+      await vscode.env.openExternal(vscode.Uri.parse(buildPortalUrls(hubOrigin).commandsUrl));
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.toggleAlwaysOn', async () => {
+      const cfg = vscode.workspace.getConfiguration('crosseaIdeOn');
+      const nextVal = !Boolean(cfg.get('alwaysOn', true));
+      await cfg.update('alwaysOn', nextVal, vscode.ConfigurationTarget.Global);
+      didChangeEmitter.fire();
+      applyStatusBar();
+      await renderSidebar();
     }),
 
     vscode.commands.registerCommand('crosseaIdeOn.refreshBalance', async () => {

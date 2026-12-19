@@ -2,7 +2,7 @@
   "name": "crossea-ide-on",
   "displayName": "Crossea IDE-ON",
   "description": "Connect VS Code, Cursor & Windsurf to Crossea IDE-ON (5 Workflows + Native & Game Systems for .NET/C++/Unity/Unreal/Embedded — CUP/1 Unified MCP, 4 Guided Courses, 1-Click OAuth & Live Credits).",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "publisher": "crossea",
   "license": "MIT",
   "homepage": "https://www.crossea.info/site/ide-on",
@@ -53,10 +53,28 @@
   "main": "./src/extension.js",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "check": "node --check src/core.js && node --check src/extension.js",
+    "check": "node --check src/core.js && node --check src/i18n.js && node --check src/sidebar.js && node --check src/extension.js",
     "package": "node scripts/package-vsix.mjs"
   },
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "crosseaIdeOnSidebar",
+          "title": "Crossea IDE-ON",
+          "icon": "assets/sidebar-crossea.svg"
+        }
+      ]
+    },
+    "views": {
+      "crosseaIdeOnSidebar": [
+        {
+          "type": "webview",
+          "id": "crosseaIdeOn.controlPanel",
+          "name": "Control Panel"
+        }
+      ]
+    },
     "mcpServerDefinitionProviders": [
       {
         "id": "crossea.ide-on",
@@ -95,11 +113,24 @@
       {
         "command": "crosseaIdeOn.refreshBalance",
         "title": "Crossea IDE-ON: Refresh Credit Balance"
+      },
+      {
+        "command": "crosseaIdeOn.toggleAlwaysOn",
+        "title": "Crossea IDE-ON: Toggle Always-ON / OFF"
+      },
+      {
+        "command": "crosseaIdeOn.openCommands",
+        "title": "Crossea IDE-ON: Open Command Table"
       }
     ],
     "configuration": {
       "title": "Crossea IDE-ON",
       "properties": {
+        "crosseaIdeOn.alwaysOn": {
+          "type": "boolean",
+          "default": true,
+          "description": "Always keep Crossea IDE-ON active. Even when OFF, type /crossea in chat to work conversationally."
+        },
         "crosseaIdeOn.endpointUrl": {
           "type": "string",
           "default": "https://hub.crossea.info/v1/ide-on/mcp",

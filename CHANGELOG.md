@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1
+- Added Left Activity Bar sidebar icon & interactive Control Panel (`Crossea IDE-ON`) with Always-ON / OFF toggle switch (`crosseaIdeOn.alwaysOn`).
+- Added prominent localized `/crossea` conversational-mode guidance when Always-ON is OFF.
+- Added 10-language auto-translation matching the user's IDE locale (`ja`, `en`, `zh-Hans`, `zh-Hant`, `ko`, `fr`, `de`, `pt-BR`, `pt-PT`, `es`) plus manual selector.
+- Added live Credit Balance & Plan display, 1-click Credit Top-Up / Pricing buttons, and Command Table link (`https://www.crossea.info/site/ide-on#commands`).
+
 ## 1.2.0
 
 - Added **Crossea Native & Game Systems** support across **.NET / C#**, **ISO C++17/20/23**, **Unity C#**, **Unreal Engine C++**, and **High-Performance / Embedded RTOS C++**.

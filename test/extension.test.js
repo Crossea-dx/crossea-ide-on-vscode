@@ -184,6 +184,8 @@ test('package.json declares mcpServerDefinitionProviders and valid commands matc
 
   assert.equal(pkg.name, 'crossea-ide-on');
   assert.equal(pkg.contributes.mcpServerDefinitionProviders[0].id, 'crossea.ide-on');
+  assert.equal(pkg.contributes.viewsContainers.activitybar[0].id, 'crosseaIdeOnSidebar');
+  assert.equal(pkg.contributes.views.crosseaIdeOnSidebar[0].id, 'crosseaIdeOn.controlPanel');
   assert.match(extSrc, /MCP_PROVIDER_ID = 'crossea\.ide-on'/);
   for (const cmd of pkg.contributes.commands) {
     assert.ok(
@@ -191,4 +193,60 @@ test('package.json declares mcpServerDefinitionProviders and valid commands matc
       `Command ${cmd.command} declared in package.json must be registered in src/extension.js`
     );
   }
+});
+
+test('sidebar i18n translates across 10 languages and renders Always-ON toggle, /crossea notice, balance & charge buttons', () => {
+  const { resolveLocale, SUPPORTED_LOCALES } = require('../src/i18n');
+  const { renderSidebarHtml } = require('../src/sidebar');
+
+  assert.equal(SUPPORTED_LOCALES.length, 10);
+  assert.equal(resolveLocale('ja-JP'), 'ja');
+  assert.equal(resolveLocale('zh-TW'), 'zh-Hant');
+  assert.equal(resolveLocale('zh-CN'), 'zh-Hans');
+  assert.equal(resolveLocale('pt-BR'), 'pt-BR');
+  assert.equal(resolveLocale('pt-PT'), 'pt-PT');
+  assert.equal(resolveLocale('fr-FR'), 'fr');
+  assert.equal(resolveLocale('de-DE'), 'de');
+  assert.equal(resolveLocale('ko-KR'), 'ko');
+  assert.equal(resolveLocale('es-ES'), 'es');
+  assert.equal(resolveLocale('unknown-xx'), 'en');
+
+  const htmlJaOff = renderSidebarHtml({
+    nonce: 'testnonce123',
+    locale: 'ja',
+    alwaysOn: false,
+    hasApiKey: true,
+    overview: {
+      ok: true,
+      tierId: 'builder',
+      planName: 'Builder',
+      creditBalance: 320,
+      monthlyCredits: 400,
+      topUpBalance: 200,
+    },
+    version: '1.2.1',
+  });
+  assert.match(htmlJaOff, /script-src 'nonce-testnonce123'/);
+  assert.match(htmlJaOff, /aria-checked="false"/);
+  assert.match(htmlJaOff, /\/crossea/);
+  assert.match(htmlJaOff, /クレジットをチャージ/);
+  assert.match(htmlJaOff, /コマンド表を開く/);
+  assert.match(htmlJaOff, /320 \/ 400 cr/);
+
+  const htmlFrOn = renderSidebarHtml({
+    nonce: 'frnonce456',
+    locale: 'fr',
+    alwaysOn: true,
+    hasApiKey: false,
+    overview: null,
+    version: '1.2.1',
+  });
+  assert.match(htmlFrOn, /aria-checked="true"/);
+  assert.match(htmlFrOn, /Toujours utiliser Crossea IDE-ON/);
+  assert.match(htmlFrOn, /Recharger des crédits/);
+  assert.match(htmlFrOn, /Ouvrir le tableau des commandes/);
+
+  const statusOff = formatStatusBarState(null, DEFAULT_HUB_ORIGIN, { alwaysOn: false });
+  assert.match(statusOff.text, /OFF/);
+  assert.match(statusOff.text, /\/crossea/);
 });
