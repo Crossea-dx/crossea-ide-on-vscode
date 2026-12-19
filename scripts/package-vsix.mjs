@@ -136,6 +136,9 @@ const contentTypesXml = `<?xml version="1.0" encoding="utf-8"?>
 `;
 
 const tags = [...(pkg.keywords || []), ...(pkg.categories || [])].join(',');
+const repoGitUrl = String(pkg.repository?.url || '').endsWith('.git')
+  ? String(pkg.repository.url)
+  : `${String(pkg.repository?.url || '').replace(/\/+$/, '')}.git`;
 const vsixManifestXml = `<?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
   <Metadata>
@@ -150,9 +153,12 @@ const vsixManifestXml = `<?xml version="1.0" encoding="utf-8"?>
       <Property Id="Microsoft.VisualStudio.Code.ExtensionDependencies" Value=""/>
       <Property Id="Microsoft.VisualStudio.Code.ExtensionPack" Value=""/>
       <Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="ui,workspace"/>
-      <Property Id="Microsoft.VisualStudio.Services.Links.Source" Value="${xmlEscape(pkg.repository.url)}"/>
-      <Property Id="Microsoft.VisualStudio.Services.Links.Getstarted" Value="${xmlEscape(pkg.homepage)}"/>
+      <Property Id="Microsoft.VisualStudio.Services.Links.Source" Value="${xmlEscape(repoGitUrl)}"/>
+      <Property Id="Microsoft.VisualStudio.Services.Links.Getstarted" Value="${xmlEscape(repoGitUrl)}"/>
+      <Property Id="Microsoft.VisualStudio.Services.Links.GitHub" Value="${xmlEscape(repoGitUrl)}"/>
+      <Property Id="Microsoft.VisualStudio.Services.Links.Learn" Value="${xmlEscape(pkg.homepage)}"/>
       <Property Id="Microsoft.VisualStudio.Services.Links.Support" Value="${xmlEscape(pkg.bugs.url)}"/>
+      <Property Id="Microsoft.VisualStudio.Services.GitHubFlavoredMarkdown" Value="true"/>
       <Property Id="Microsoft.VisualStudio.Services.Branding.Color" Value="${xmlEscape(pkg.galleryBanner.color)}"/>
       <Property Id="Microsoft.VisualStudio.Services.Branding.Theme" Value="${xmlEscape(pkg.galleryBanner.theme)}"/>
     </Properties>

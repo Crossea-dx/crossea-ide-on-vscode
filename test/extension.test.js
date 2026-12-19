@@ -554,8 +554,13 @@ test('package-vsix.mjs generates OPC-compliant [Content_Types].xml and bundles v
   assert.match(pkgScript, /src\/commandsCatalog\.js/);
   assert.match(pkgScript, /src\/projectDetector\.js/);
   assert.match(pkgScript, /src\/diagnostics\.js/);
+  assert.match(pkgScript, /src\/trainingCurriculum\.js/);
   assert.match(pkgScript, /src\/trainingGenerator\.js/);
   assert.match(pkgScript, /src\/officeExporter\.js/);
+  assert.match(pkgScript, /Microsoft\.VisualStudio\.Services\.Links\.GitHub" Value="\$\{xmlEscape\(repoGitUrl\)\}"/);
+  assert.match(pkgScript, /Microsoft\.VisualStudio\.Services\.Links\.Getstarted" Value="\$\{xmlEscape\(repoGitUrl\)\}"/);
+  assert.match(pkgScript, /Microsoft\.VisualStudio\.Services\.Links\.Source" Value="\$\{xmlEscape\(repoGitUrl\)\}"/);
+  assert.match(pkgScript, /Microsoft\.VisualStudio\.Services\.Links\.Learn" Value="\$\{xmlEscape\(pkg\.homepage\)\}"/);
 });
 
 test('mergeWorkspaceMcpConfig preserves existing MCP servers and writes zero secrets', () => {
