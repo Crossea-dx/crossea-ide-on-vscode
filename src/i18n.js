@@ -78,6 +78,21 @@ const MESSAGES = {
     cmdCourse: '定番コース（商用化・拡販・スマホアプリ・C++/C#）を実行',
     cmdSearch: '利用可能な全モジュール・ツールを検索',
     statusOffText: 'Crossea: OFF (/crossea で利用可)',
+    couponTitle: 'クーポン適用',
+    couponApplyBtn: '適用',
+    couponNeedKeyError: 'クーポンを適用するには、先にサインインまたは API キーを登録してください。',
+    couponInvalidCodeError: 'クーポンコードの形式が正しくありません（英数字・ハイフン・アンダースコア 3〜40文字）。',
+    couponSuccessPrefix: 'クーポンを適用しました',
+    couponErrorPrefix: 'クーポン適用に失敗しました',
+    couponPromptTitle: 'Crossea IDE-ON クーポンコードを適用',
+    couponPromptPlaceholder: 'クーポンコードを入力（例: WELCOME500）',
+    customCommandsTitle: 'カスタムコマンド（34種 / 8ジャンル）',
+    annotationLangBadge: '註釈言語 (///, ***)',
+    copyCommandBtn: 'コピー',
+    commandCopiedToast: '註釈付きコマンドをコピーしました（チャットに貼り付けて実行）: ',
+    openCommandPaletteBtn: '全34コマンド検索',
+    commandPaletteTitle: 'Crossea IDE-ON: 全34カスタムコマンド（PC言語 註釈コピー）',
+    commandPalettePlaceholder: 'コマンドを選択すると /// と *** 註釈付きでクリップボードへコピーします',
   },
   en: {
     subtitle: 'Control Panel',
@@ -135,6 +150,21 @@ const MESSAGES = {
     cmdCourse: 'Run Guided Courses (Commercialize / Mobile App / Growth / C++&C#)',
     cmdSearch: 'Search all authorized Crossea tools & modules',
     statusOffText: 'Crossea: OFF (type /crossea)',
+    couponTitle: 'Redeem Coupon',
+    couponApplyBtn: 'Apply',
+    couponNeedKeyError: 'Please sign in or save an API key before redeeming a coupon.',
+    couponInvalidCodeError: 'Invalid coupon code format (3–40 letters, digits, hyphens, or underscores).',
+    couponSuccessPrefix: 'Coupon redeemed',
+    couponErrorPrefix: 'Coupon redemption failed',
+    couponPromptTitle: 'Redeem Crossea IDE-ON Coupon Code',
+    couponPromptPlaceholder: 'Enter coupon code (e.g. WELCOME500)',
+    customCommandsTitle: 'Custom Slash Commands (34 / 8 Genres)',
+    annotationLangBadge: 'Annotation Language (///, ***)',
+    copyCommandBtn: 'Copy',
+    commandCopiedToast: 'Annotated command copied (paste in chat to run): ',
+    openCommandPaletteBtn: 'Search All 34 Commands',
+    commandPaletteTitle: 'Crossea IDE-ON: All 34 Custom Commands (PC-Language Annotations)',
+    commandPalettePlaceholder: 'Pick a command to copy with /// & *** annotations in your PC language',
   },
   'zh-Hans': {
     subtitle: '控制面板',
@@ -192,6 +222,21 @@ const MESSAGES = {
     cmdCourse: '运行标准工作流（商用化/移动应用/增长/C++&C#）',
     cmdSearch: '搜索所有已授权的工具与模块',
     statusOffText: 'Crossea: OFF (输入 /crossea 可用)',
+    couponTitle: '兑换优惠码',
+    couponApplyBtn: '应用',
+    couponNeedKeyError: '兑换优惠码前，请先登录或保存 API 密钥。',
+    couponInvalidCodeError: '优惠码格式无效（需为 3–40 位字母、数字、连字符或下划线）。',
+    couponSuccessPrefix: '优惠码兑换成功',
+    couponErrorPrefix: '优惠码兑换失败',
+    couponPromptTitle: '兑换 Crossea IDE-ON 优惠码',
+    couponPromptPlaceholder: '输入优惠码（例如: WELCOME500）',
+    customCommandsTitle: '自定义命令（34项 / 8大分类）',
+    annotationLangBadge: '注释语言 (///, ***)',
+    copyCommandBtn: '复制',
+    commandCopiedToast: '已复制带注释命令（粘贴到聊天窗口运行）：',
+    openCommandPaletteBtn: '搜索全部 34 个命令',
+    commandPaletteTitle: 'Crossea IDE-ON：全部 34 个自定义命令（系统语言注释）',
+    commandPalettePlaceholder: '选择命令即可复制带 /// 与 *** 系统语言注释的模板',
   },
   'zh-Hant': {
     subtitle: '控制面板',
@@ -249,6 +294,21 @@ const MESSAGES = {
     cmdCourse: '執行標準流程（商用化/行動應用/週次成長/C++&C#）',
     cmdSearch: '搜尋所有已授權的工具與模組',
     statusOffText: 'Crossea: OFF (輸入 /crossea 可用)',
+    couponTitle: '套用優惠碼',
+    couponApplyBtn: '套用',
+    couponNeedKeyError: '套用優惠碼前，請先登入或儲存 API 金鑰。',
+    couponInvalidCodeError: '優惠碼格式無效（需為 3–40 個英數字、連字號或底線）。',
+    couponSuccessPrefix: '已套用優惠碼',
+    couponErrorPrefix: '優惠碼套用失敗',
+    couponPromptTitle: '套用 Crossea IDE-ON 優惠碼',
+    couponPromptPlaceholder: '輸入優惠碼（例：WELCOME500）',
+    customCommandsTitle: '自訂指令（34項 / 8大分類）',
+    annotationLangBadge: '註釋語言 (///, ***)',
+    copyCommandBtn: '複製',
+    commandCopiedToast: '已複製含註釋指令（貼到聊天視窗執行）：',
+    openCommandPaletteBtn: '搜尋全部 34 個指令',
+    commandPaletteTitle: 'Crossea IDE-ON：全部 34 個自訂指令（系統語言註釋）',
+    commandPalettePlaceholder: '選擇指令即複製含 /// 與 *** 系統語言註釋的範本',
   },
   ko: {
     subtitle: '제어 패널',
@@ -306,6 +366,21 @@ const MESSAGES = {
     cmdCourse: '표준 코스 실행 (상용화/모바일 앱/주간 개선/C++&C#)',
     cmdSearch: '사용 가능한 모든 도구와 모듈 검색',
     statusOffText: 'Crossea: OFF (/crossea 로 호출)',
+    couponTitle: '쿠폰 적용',
+    couponApplyBtn: '적용',
+    couponNeedKeyError: '쿠폰을 적용하려면 먼저 로그인하거나 API 키를 등록해 주세요.',
+    couponInvalidCodeError: '쿠폰 코드 형식이 올바르지 않습니다 (영문/숫자/하이픈/언더스코어 3~40자).',
+    couponSuccessPrefix: '쿠폰이 적용되었습니다',
+    couponErrorPrefix: '쿠폰 적용에 실패했습니다',
+    couponPromptTitle: 'Crossea IDE-ON 쿠폰 코드 적용',
+    couponPromptPlaceholder: '쿠폰 코드 입력 (예: WELCOME500)',
+    customCommandsTitle: '커스텀 명령어 (34종 / 8장르)',
+    annotationLangBadge: '주석 언어 (///, ***)',
+    copyCommandBtn: '복사',
+    commandCopiedToast: '주석 포함 명령어를 복사했습니다 (채팅에 붙여넣어 실행): ',
+    openCommandPaletteBtn: '전체 34개 명령어 검색',
+    commandPaletteTitle: 'Crossea IDE-ON: 전체 34개 커스텀 명령어 (PC 언어 주석 복사)',
+    commandPalettePlaceholder: '명령어를 선택하면 /// 및 *** 주석과 함께 클립보드에 복사됩니다',
   },
   fr: {
     subtitle: 'Panneau de contrôle',
@@ -363,6 +438,21 @@ const MESSAGES = {
     cmdCourse: 'Lancer les parcours guidés (Lancement / Mobile / Growth / C++&C#)',
     cmdSearch: 'Rechercher tous les outils et modules Crossea',
     statusOffText: 'Crossea: OFF (tapez /crossea)',
+    couponTitle: 'Utiliser un coupon',
+    couponApplyBtn: 'Appliquer',
+    couponNeedKeyError: 'Connectez-vous ou enregistrez une clé API avant d’appliquer un coupon.',
+    couponInvalidCodeError: 'Format de coupon invalide (3 à 40 lettres, chiffres, tirets ou underscores).',
+    couponSuccessPrefix: 'Coupon appliqué',
+    couponErrorPrefix: 'Échec de l’application du coupon',
+    couponPromptTitle: 'Appliquer un code coupon Crossea IDE-ON',
+    couponPromptPlaceholder: 'Saisissez le code coupon (ex. WELCOME500)',
+    customCommandsTitle: 'Commandes personnalisées (34 / 8 catégories)',
+    annotationLangBadge: 'Langue d’annotation (///, ***)',
+    copyCommandBtn: 'Copier',
+    commandCopiedToast: 'Commande annotée copiée (collez-la dans le chat) : ',
+    openCommandPaletteBtn: 'Rechercher les 34 commandes',
+    commandPaletteTitle: 'Crossea IDE-ON : Les 34 commandes personnalisées (annotations langue PC)',
+    commandPalettePlaceholder: 'Choisissez une commande à copier avec annotations /// et ***',
   },
   de: {
     subtitle: 'Steuerzentrale',
@@ -420,6 +510,21 @@ const MESSAGES = {
     cmdCourse: 'Standard-Workflows ausführen (Launch / Mobile / Growth / C++&C#)',
     cmdSearch: 'Alle autorisierten Crossea-Tools durchsuchen',
     statusOffText: 'Crossea: OFF (/crossea nutzen)',
+    couponTitle: 'Gutschein einlösen',
+    couponApplyBtn: 'Einlösen',
+    couponNeedKeyError: 'Bitte zuerst anmelden oder einen API-Schlüssel speichern, um einen Gutschein einzulösen.',
+    couponInvalidCodeError: 'Ungültiges Gutscheincode-Format (3–40 Buchstaben, Ziffern, Bindestriche oder Unterstriche).',
+    couponSuccessPrefix: 'Gutschein eingelöst',
+    couponErrorPrefix: 'Gutschein konnte nicht eingelöst werden',
+    couponPromptTitle: 'Crossea IDE-ON Gutscheincode einlösen',
+    couponPromptPlaceholder: 'Gutscheincode eingeben (z. B. WELCOME500)',
+    customCommandsTitle: 'Eigene Slash-Befehle (34 / 8 Kategorien)',
+    annotationLangBadge: 'Kommentarsprache (///, ***)',
+    copyCommandBtn: 'Kopieren',
+    commandCopiedToast: 'Befehl mit Kommentaren kopiert (im Chat einfügen): ',
+    openCommandPaletteBtn: 'Alle 34 Befehle durchsuchen',
+    commandPaletteTitle: 'Crossea IDE-ON: Alle 34 Befehle (Kommentare in PC-Sprache)',
+    commandPalettePlaceholder: 'Befehl wählen, um ihn mit ///- & ***-Hinweisen zu kopieren',
   },
   'pt-BR': {
     subtitle: 'Painel de Controle',
@@ -477,6 +582,21 @@ const MESSAGES = {
     cmdCourse: 'Executar fluxos guiados (Lançamento / Mobile / Growth / C++&C#)',
     cmdSearch: 'Pesquisar todas as ferramentas e módulos Crossea',
     statusOffText: 'Crossea: OFF (digite /crossea)',
+    couponTitle: 'Resgatar cupom',
+    couponApplyBtn: 'Aplicar',
+    couponNeedKeyError: 'Entre ou salve uma chave de API antes de resgatar um cupom.',
+    couponInvalidCodeError: 'Formato de cupom inválido (3–40 letras, números, hífens ou sublinhados).',
+    couponSuccessPrefix: 'Cupom aplicado',
+    couponErrorPrefix: 'Falha ao resgatar cupom',
+    couponPromptTitle: 'Resgatar código de cupom Crossea IDE-ON',
+    couponPromptPlaceholder: 'Digite o código do cupom (ex.: WELCOME500)',
+    customCommandsTitle: 'Comandos personalizados (34 / 8 categorias)',
+    annotationLangBadge: 'Idioma das anotações (///, ***)',
+    copyCommandBtn: 'Copiar',
+    commandCopiedToast: 'Comando anotado copiado (cole no chat para executar): ',
+    openCommandPaletteBtn: 'Buscar todos os 34 comandos',
+    commandPaletteTitle: 'Crossea IDE-ON: Todos os 34 comandos (anotações no idioma do PC)',
+    commandPalettePlaceholder: 'Escolha um comando para copiar com anotações /// e ***',
   },
   'pt-PT': {
     subtitle: 'Painel de Controlo',
@@ -534,6 +654,21 @@ const MESSAGES = {
     cmdCourse: 'Executar percursos guiados (Lançamento / Mobile / Growth / C++&C#)',
     cmdSearch: 'Pesquisar todas as ferramentas e módulos Crossea',
     statusOffText: 'Crossea: OFF (escreva /crossea)',
+    couponTitle: 'Resgatar cupão',
+    couponApplyBtn: 'Aplicar',
+    couponNeedKeyError: 'Inicie sessão ou guarde uma chave de API antes de resgatar um cupão.',
+    couponInvalidCodeError: 'Formato de cupão inválido (3–40 letras, números, hífenes ou sublinhados).',
+    couponSuccessPrefix: 'Cupão aplicado',
+    couponErrorPrefix: 'Falha ao resgatar cupão',
+    couponPromptTitle: 'Resgatar código de cupão Crossea IDE-ON',
+    couponPromptPlaceholder: 'Introduza o código do cupão (ex.: WELCOME500)',
+    customCommandsTitle: 'Comandos personalizados (34 / 8 categorias)',
+    annotationLangBadge: 'Idioma das anotações (///, ***)',
+    copyCommandBtn: 'Copiar',
+    commandCopiedToast: 'Comando anotado copiado (cole no chat para executar): ',
+    openCommandPaletteBtn: 'Pesquisar todos os 34 comandos',
+    commandPaletteTitle: 'Crossea IDE-ON: Todos os 34 comandos (anotações no idioma do PC)',
+    commandPalettePlaceholder: 'Escolha um comando para copiar com anotações /// e ***',
   },
   es: {
     subtitle: 'Panel de control',
@@ -591,11 +726,50 @@ const MESSAGES = {
     cmdCourse: 'Ejecutar flujos guiados (Lanzamiento / Móvil / Growth / C++&C#)',
     cmdSearch: 'Buscar todas las herramientas y módulos autorizados',
     statusOffText: 'Crossea: OFF (usa /crossea)',
+    couponTitle: 'Canjear cupón',
+    couponApplyBtn: 'Aplicar',
+    couponNeedKeyError: 'Inicia sesión o guarda una clave API antes de canjear un cupón.',
+    couponInvalidCodeError: 'Formato de cupón inválido (3–40 letras, números, guiones o guiones bajos).',
+    couponSuccessPrefix: 'Cupón canjeado',
+    couponErrorPrefix: 'Error al canjear el cupón',
+    couponPromptTitle: 'Canjear código de cupón Crossea IDE-ON',
+    couponPromptPlaceholder: 'Introduce el código del cupón (ej. WELCOME500)',
+    customCommandsTitle: 'Comandos personalizados (34 / 8 géneros)',
+    annotationLangBadge: 'Idioma de anotación (///, ***)',
+    copyCommandBtn: 'Copiar',
+    commandCopiedToast: 'Comando anotado copiado (pégalo en el chat para ejecutarlo): ',
+    openCommandPaletteBtn: 'Buscar los 34 comandos',
+    commandPaletteTitle: 'Crossea IDE-ON: Los 34 comandos personalizados (anotaciones idioma PC)',
+    commandPalettePlaceholder: 'Selecciona un comando para copiarlo con anotaciones /// y ***',
   },
 };
 
+function cleanRawLocaleCandidate(raw) {
+  const base = String(raw || '')
+    .trim()
+    .split('.')[0]
+    .split('@')[0]
+    .trim();
+  if (!base) return '';
+  const lower = base.toLowerCase();
+  if (lower === 'c' || lower === 'posix' || lower === 'und') return '';
+  return base;
+}
+
+function getRuntimeIntlLocale() {
+  try {
+    if (typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
+      return Intl.DateTimeFormat().resolvedOptions().locale || '';
+    }
+  } catch {
+    // Ignore Intl errors in restricted runtimes
+  }
+  return '';
+}
+
 function resolveLocale(rawLocale) {
-  const s = String(rawLocale || '').trim().toLowerCase().replaceAll('_', '-');
+  const cleaned = cleanRawLocaleCandidate(rawLocale);
+  const s = cleaned.toLowerCase().replaceAll('_', '-');
   if (!s) return 'en';
   if (s.startsWith('ja')) return 'ja';
   if (s.startsWith('ko')) return 'ko';
@@ -607,6 +781,47 @@ function resolveLocale(rawLocale) {
   if (s.includes('hant') || s.endsWith('-tw') || s.endsWith('-hk') || s.endsWith('-mo')) return 'zh-Hant';
   if (s.startsWith('zh')) return 'zh-Hans';
   return 'en';
+}
+
+/**
+ * Resolve the user's PC/OS primary language first:
+ * Intl.DateTimeFormat().resolvedOptions().locale -> env (LC_ALL / LC_MESSAGES / LANG) -> vscodeLanguage -> 'en'.
+ * Normalized cleanly to one of the 10 supported locales.
+ */
+function detectSystemLocale({ env, intlLocale, vscodeLanguage } = {}) {
+  const intlCandidate =
+    intlLocale !== undefined
+      ? cleanRawLocaleCandidate(intlLocale)
+      : cleanRawLocaleCandidate(getRuntimeIntlLocale());
+  if (intlCandidate) {
+    return resolveLocale(intlCandidate);
+  }
+
+  const envObj =
+    env !== undefined
+      ? env || {}
+      : typeof process !== 'undefined' && process.env
+        ? process.env
+        : {};
+  for (const envRaw of [envObj.LC_ALL, envObj.LC_MESSAGES, envObj.LANG]) {
+    const envCandidate = cleanRawLocaleCandidate(envRaw);
+    if (envCandidate) {
+      return resolveLocale(envCandidate);
+    }
+  }
+
+  const vscodeCandidate = cleanRawLocaleCandidate(vscodeLanguage);
+  if (vscodeCandidate) {
+    return resolveLocale(vscodeCandidate);
+  }
+
+  return 'en';
+}
+
+function getLocaleLabel(rawLocale) {
+  const id = resolveLocale(rawLocale);
+  const found = SUPPORTED_LOCALES.find((l) => l.id === id);
+  return found ? found.label : 'English';
 }
 
 function getMessages(rawLocale) {
@@ -630,6 +845,8 @@ module.exports = {
   QUICK_ACTION_IDS,
   MESSAGES,
   resolveLocale,
+  detectSystemLocale,
+  getLocaleLabel,
   getMessages,
   getQuickActions,
 };

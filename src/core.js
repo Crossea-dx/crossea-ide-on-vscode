@@ -10,6 +10,7 @@ const AUTH_STATE_TTL_MS = 10 * 60 * 1000;
 
 const VALID_PRESETS = ['balanced', 'web_craft', 'mobile_app', 'native_game', 'ai_gemini4'];
 const VALID_PRESET_SET = new Set(VALID_PRESETS);
+const COUPON_CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]{2,39}$/;
 
 const TRUSTED_HOSTS = new Set([
   'hub.crossea.info',
@@ -44,13 +45,22 @@ function normalizeRecentActivity(rawList) {
   return rawList
     .filter((item) => item && typeof item === 'object')
     .slice(0, 5)
-    .map((item, idx) => ({
-      id: String(item.id || `act_${idx + 1}`),
-      toolName: String(item.toolName || item.tool || 'crossea_tool'),
-      credits: Number.isFinite(Number(item.credits)) ? Number(item.credits) : 0,
-      timestamp: String(item.timestamp || item.createdAt || ''),
-      status: String(item.status || 'ok'),
-    }));
+    .map((item, idx) => {
+      const credits = Number.isFinite(Number(item.credits)) ? Number(item.credits) : 0;
+      const bonusCredits = Number.isFinite(Number(item.bonusCredits))
+        ? Math.max(0, Number(item.bonusCredits))
+        : credits < 0
+          ? Math.abs(credits)
+          : 0;
+      return {
+        id: String(item.id || `act_${idx + 1}`),
+        toolName: String(item.toolName || item.tool || 'crossea_tool'),
+        credits,
+        bonusCredits,
+        timestamp: String(item.timestamp || item.createdAt || ''),
+        status: String(item.status || 'ok'),
+      };
+    });
 }
 
 /**
@@ -328,6 +338,172 @@ async function updateCloudProfile({ hubOrigin, apiKey, patch = {}, fetchImpl = g
 }
 
 /**
+ * Redeem a Crossea IDE-ON promotional coupon code (`POST /api/v1/ide-on/coupons/redeem`).
+ * Validates coupon code format, trusted origin, and API key before sending Bearer auth.
+ * @param {object} params
+ * @param {string} [params.hubOrigin]
+ * @param {string} params.apiKey
+ * @param {string} params.code
+ * @param {typeof fetch} [params.fetchFn]
+ * @param {typeof fetch} [params.fetchImpl]
+ */
+async function redeemCoupon({
+  hubOrigin = DEFAULT_HUB_ORIGIN,
+  apiKey,
+  code,
+  fetchFn,
+  fetchImpl,
+} = {}) {
+  const normalizedCode = String(code || '').trim().toUpperCase();
+  if (!COUPON_CODE_PATTERN.test(normalizedCode)) {
+    return {
+      ok: false,
+      code: normalizedCode,
+      bonusCredits: 0,
+      percentOff: 0,
+      creditBalance: null,
+      topUpBalance: null,
+      message: '',
+      error: 'invalid_coupon_code',
+    };
+  }
+
+  const { hubOrigin: safeOrigin } = resolveTrustedEndpoint(`${hubOrigin || DEFAULT_HUB_ORIGIN}/v1/ide-on/mcp`);
+  const token = String(apiKey || '').trim();
+  if (!token || !token.startsWith('tdc_live_')) {
+    return {
+      ok: false,
+      code: normalizedCode,
+      bonusCredits: 0,
+      percentOff: 0,
+      creditBalance: null,
+      topUpBalance: null,
+      message: '',
+      error: 'invalid_api_key',
+    };
+  }
+
+  const doFetch = fetchFn || fetchImpl || globalThis.fetch;
+  if (typeof doFetch !== 'function') {
+    return {
+      ok: false,
+      code: normalizedCode,
+      bonusCredits: 0,
+      percentOff: 0,
+      creditBalance: null,
+      topUpBalance: null,
+      message: '',
+      error: 'fetch_unavailable',
+    };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await doFetch(`${safeOrigin}/api/v1/ide-on/coupons/redeem`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ code: normalizedCode }),
+      signal: controller.signal,
+    });
+    const data = await res.json().catch(() => ({}));
+
+    if (res.status === 401 || res.status === 403) {
+      return {
+        ok: false,
+        code: normalizedCode,
+        bonusCredits: 0,
+        percentOff: 0,
+        creditBalance: null,
+        topUpBalance: null,
+        message: String(data?.message || data?.detail || ''),
+        error: 'unauthorized',
+        status: res.status,
+      };
+    }
+
+    if (!res.ok) {
+      const errCode = String(data?.error || data?.code || `http_${res.status}`);
+      const errMsg = String(data?.message || data?.detail || '');
+      return {
+        ok: false,
+        code: normalizedCode,
+        bonusCredits: 0,
+        percentOff: 0,
+        creditBalance: null,
+        topUpBalance: null,
+        message: errMsg,
+        error: errCode,
+        status: res.status,
+      };
+    }
+
+    const account = data && typeof data.account === 'object' ? data.account : {};
+    const coupon = data && typeof data.coupon === 'object' ? data.coupon : {};
+    const rawBonus =
+      data?.bonusCredits ??
+      data?.bonus_credits ??
+      data?.creditsAdded ??
+      coupon.bonusCredits ??
+      coupon.bonus_credits ??
+      0;
+    const rawPercent =
+      data?.percentOff ??
+      data?.percent_off ??
+      coupon.percentOff ??
+      coupon.percent_off ??
+      0;
+    const rawBalance =
+      data?.creditBalance ??
+      data?.credit_balance ??
+      account.creditBalance ??
+      account.credit_balance ??
+      null;
+    const rawTopUp =
+      data?.topUpBalance ??
+      data?.topupCreditBalance ??
+      data?.top_up_balance ??
+      account.topUpBalance ??
+      account.topupCreditBalance ??
+      null;
+
+    return {
+      ok: true,
+      code: String(data?.code || coupon.code || normalizedCode),
+      bonusCredits: Number.isFinite(Number(rawBonus)) ? Number(rawBonus) : 0,
+      percentOff: Number.isFinite(Number(rawPercent)) ? Number(rawPercent) : 0,
+      creditBalance:
+        rawBalance !== null && rawBalance !== undefined && Number.isFinite(Number(rawBalance))
+          ? Number(rawBalance)
+          : null,
+      topUpBalance:
+        rawTopUp !== null && rawTopUp !== undefined && Number.isFinite(Number(rawTopUp))
+          ? Number(rawTopUp)
+          : null,
+      message: String(data?.message || ''),
+      error: null,
+    };
+  } catch {
+    return {
+      ok: false,
+      code: normalizedCode,
+      bonusCredits: 0,
+      percentOff: 0,
+      creditBalance: null,
+      topUpBalance: null,
+      message: '',
+      error: 'network_error',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Format VS Code status bar text, tooltip, and severity tone from billing overview.
  * @param {object | null} overview
  * @param {string} hubOrigin
@@ -451,6 +627,7 @@ module.exports = {
   SECRET_STORAGE_KEY,
   AUTH_STATE_TTL_MS,
   VALID_PRESETS,
+  COUPON_CODE_PATTERN,
   normalizePreset,
   normalizeRecentActivity,
   resolveTrustedEndpoint,
@@ -460,6 +637,7 @@ module.exports = {
   parseAuthCallbackUri,
   fetchBillingOverview,
   updateCloudProfile,
+  redeemCoupon,
   formatStatusBarState,
   mergeWorkspaceMcpConfig,
 };

@@ -17,6 +17,7 @@ const {
   parseAuthCallbackUri,
   fetchBillingOverview,
   updateCloudProfile,
+  redeemCoupon,
   formatStatusBarState,
   mergeWorkspaceMcpConfig,
 } = require('../src/core');
@@ -33,8 +34,17 @@ const {
   QUICK_ACTION_IDS,
   MESSAGES,
   resolveLocale,
+  detectSystemLocale,
+  getLocaleLabel,
   getQuickActions,
 } = require('../src/i18n');
+const {
+  COMMAND_GENRES,
+  CUSTOM_COMMANDS,
+  getGenreLabel,
+  formatAnnotatedCommand,
+  getCommandsByGenre,
+} = require('../src/commandsCatalog');
 const { renderSidebarHtml } = require('../src/sidebar');
 
 test('resolveTrustedEndpoint accepts trusted Crossea HTTPS origins & local dev, and rejects untrusted hosts', () => {
@@ -516,11 +526,12 @@ test('formatStatusBarState renders ok, low_balance, quota_exceeded, and unauthen
   assert.match(inactive.pricingUrl, /reason=subscription_inactive/);
 });
 
-test('package-vsix.mjs generates OPC-compliant [Content_Types].xml and bundles v1.2.9 modules', () => {
+test('package-vsix.mjs generates OPC-compliant [Content_Types].xml and bundles v1.2.91 modules', () => {
   const pkgScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'package-vsix.mjs'), 'utf8');
   assert.doesNotMatch(pkgScript, /Default Extension="\./, 'OPC Default Extension attributes must not start with a dot');
   assert.match(pkgScript, /Default Extension="json"/);
   assert.match(pkgScript, /Default Extension="vsixmanifest"/);
+  assert.match(pkgScript, /src\/commandsCatalog\.js/);
   assert.match(pkgScript, /src\/projectDetector\.js/);
   assert.match(pkgScript, /src\/diagnostics\.js/);
 });
@@ -540,12 +551,13 @@ test('mergeWorkspaceMcpConfig preserves existing MCP servers and writes zero sec
   assert.equal(merged.servers['crossea-ide-on'].headers, undefined);
 });
 
-test('package.json v1.2.9 declares all commands, editor context menu, preset config, and matches extension.js', () => {
+test('package.json v1.2.91 declares all commands, editor context menu, preset config, and matches extension.js', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
   const extSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'extension.js'), 'utf8');
 
   assert.equal(pkg.name, 'crossea-ide-on');
-  assert.equal(pkg.version, '1.2.9');
+  assert.equal(pkg.version, '1.2.91');
+  assert.match(pkg.scripts.check, /src\/commandsCatalog\.js/);
   assert.equal(pkg.contributes.mcpServerDefinitionProviders[0].id, 'crossea.ide-on');
   assert.equal(pkg.contributes.viewsContainers.activitybar[0].id, 'crosseaIdeOnSidebar');
   assert.equal(pkg.contributes.views.crosseaIdeOnSidebar[0].id, 'crosseaIdeOn.controlPanel');
@@ -554,7 +566,16 @@ test('package.json v1.2.9 declares all commands, editor context menu, preset con
     pkg.contributes.menus['editor/context'].some((m) => m.command === 'crosseaIdeOn.auditActiveFile'),
     'editor/context menu must include crosseaIdeOn.auditActiveFile'
   );
+  assert.ok(
+    pkg.contributes.commands.some((c) => c.command === 'crosseaIdeOn.openCommandPalette'),
+    'package.json must declare crosseaIdeOn.openCommandPalette'
+  );
+  assert.ok(
+    pkg.contributes.commands.some((c) => c.command === 'crosseaIdeOn.redeemCoupon'),
+    'package.json must declare crosseaIdeOn.redeemCoupon'
+  );
   assert.match(extSrc, /MCP_PROVIDER_ID = 'crossea\.ide-on'/);
+  assert.match(extSrc, /detectSystemLocale/);
   for (const cmd of pkg.contributes.commands) {
     assert.ok(
       extSrc.includes(`'${cmd.command}'`),
@@ -684,4 +705,280 @@ test('renderSidebarHtml renders all 6 v1.2.9 UX components with strict CSP and s
   const statusOff = formatStatusBarState(null, DEFAULT_HUB_ORIGIN, { alwaysOn: false });
   assert.match(statusOff.text, /OFF/);
   assert.match(statusOff.text, /\/crossea/);
+});
+
+test('detectSystemLocale prioritizes PC/OS Intl locale -> env (LC_ALL/LC_MESSAGES/LANG) -> vscodeLanguage -> en', () => {
+  assert.equal(
+    detectSystemLocale({
+      intlLocale: 'ja-JP',
+      env: { LC_ALL: 'fr_FR.UTF-8', LANG: 'de_DE.UTF-8' },
+      vscodeLanguage: 'en',
+    }),
+    'ja'
+  );
+  assert.equal(
+    detectSystemLocale({
+      intlLocale: '',
+      env: { LC_ALL: 'zh_TW.UTF-8', LANG: 'en_US.UTF-8' },
+      vscodeLanguage: 'ko',
+    }),
+    'zh-Hant'
+  );
+  assert.equal(
+    detectSystemLocale({
+      intlLocale: '',
+      env: { LC_ALL: 'C.UTF-8', LC_MESSAGES: 'ko_KR.UTF-8', LANG: 'de_DE.UTF-8' },
+      vscodeLanguage: 'en',
+    }),
+    'ko'
+  );
+  assert.equal(
+    detectSystemLocale({
+      intlLocale: null,
+      env: { LC_ALL: 'POSIX', LANG: 'pt_BR.UTF-8' },
+      vscodeLanguage: 'es',
+    }),
+    'pt-BR'
+  );
+  assert.equal(
+    detectSystemLocale({
+      intlLocale: '',
+      env: { LANG: 'C' },
+      vscodeLanguage: 'fr-FR',
+    }),
+    'fr'
+  );
+  assert.equal(
+    detectSystemLocale({
+      intlLocale: '',
+      env: {},
+      vscodeLanguage: '',
+    }),
+    'en'
+  );
+  assert.equal(getLocaleLabel('ja-JP'), '日本語');
+  assert.equal(getLocaleLabel('zh-Hant'), '繁體中文');
+  assert.equal(getLocaleLabel('pt-BR'), 'Português (BR)');
+});
+
+test('commandsCatalog exposes all 34 custom slash commands across 8 genres with 10-language /// and *** formatting', () => {
+  const expectedGenres = ['core', 'plan', 'web', 'mobile', 'native', 'security', 'ship', 'grow'];
+  assert.deepEqual(
+    COMMAND_GENRES.map((g) => g.id),
+    expectedGenres
+  );
+  assert.equal(CUSTOM_COMMANDS.length, 34);
+
+  const expectedByGenre = {
+    core: [
+      '/crossea',
+      '/crossea-panel',
+      '/crossea-preset',
+      '/crossea-course',
+      '/crossea-billing',
+      '/crossea-redeem',
+      '/crossea-coupon',
+    ],
+    plan: ['/crossea-mind', '/crossea-spec', '/crossea-wbs', '/crossea-standup'],
+    web: ['/crossea-design', '/crossea-web', '/crossea-ux', '/crossea-seo'],
+    mobile: ['/crossea-mobile', '/crossea-mobile-audit', '/crossea-mobile-cve', '/crossea-mobile-ci'],
+    native: ['/crossea-native', '/crossea-game', '/crossea-native-ci'],
+    security: ['/crossea-audit', '/crossea-cve', '/crossea-patch', '/crossea-qa'],
+    ship: ['/crossea-db', '/crossea-ftp', '/crossea-deploy', '/crossea-health'],
+    grow: ['/crossea-translate', '/crossea-motion', '/crossea-tube', '/crossea-growth'],
+  };
+
+  for (const genreId of expectedGenres) {
+    const list = getCommandsByGenre(genreId, 'en');
+    assert.deepEqual(
+      list.map((c) => c.slash),
+      expectedByGenre[genreId],
+      `Genre ${genreId} must match exact Hub slash commands`
+    );
+    for (const loc of SUPPORTED_LOCALES) {
+      const label = getGenreLabel(genreId, loc.id);
+      assert.ok(typeof label === 'string' && label.trim().length > 0, `Genre ${genreId} missing label for ${loc.id}`);
+    }
+  }
+
+  assert.equal(getCommandsByGenre('all', 'ja').length, 34);
+
+  const adminCommands = CUSTOM_COMMANDS.filter((c) => c.adminOnly);
+  assert.deepEqual(
+    adminCommands.map((c) => c.slash),
+    ['/crossea-coupon']
+  );
+
+  // Verify formatAnnotatedCommand produces clean 2-line `/// ... \n /slash *** ... ***` across all 10 locales
+  for (const loc of SUPPORTED_LOCALES) {
+    for (const cmd of CUSTOM_COMMANDS) {
+      const formatted = formatAnnotatedCommand(cmd.id, loc.id);
+      const lines = formatted.split('\n');
+      assert.equal(lines.length, 2, `${cmd.slash} (${loc.id}) must format to exactly 2 lines`);
+      assert.ok(lines[0].startsWith('/// ') && lines[0].length > 6, `${cmd.slash} (${loc.id}) line 1 must start with /// `);
+      assert.ok(
+        lines[1].startsWith(`${cmd.slash} *** `) && lines[1].endsWith(' ***'),
+        `${cmd.slash} (${loc.id}) line 2 must match "${cmd.slash} *** <hint> ***"`
+      );
+    }
+  }
+
+  // Accepts both slash form and object form, and safely returns empty string on unknown IDs
+  assert.equal(formatAnnotatedCommand('/crossea-audit', 'ja'), formatAnnotatedCommand('crossea-audit', 'ja'));
+  assert.equal(formatAnnotatedCommand('nonexistent-cmd', 'en'), '');
+});
+
+test('redeemCoupon validates coupon format, API key, trusted origin, and parses Hub responses cleanly', async () => {
+  const syntheticKey = ['tdc', 'live', 'coupon', 'fixture', '987654'].join('_');
+
+  // Invalid coupon codes rejected without hitting network
+  for (const badCode of ['', 'AB', '-WELCOME', 'BAD CODE!', 'A'.repeat(41)]) {
+    const res = await redeemCoupon({
+      hubOrigin: DEFAULT_HUB_ORIGIN,
+      apiKey: syntheticKey,
+      code: badCode,
+      fetchFn: async () => {
+        throw new Error('should not call fetch on invalid coupon');
+      },
+    });
+    assert.equal(res.ok, false);
+    assert.equal(res.error, 'invalid_coupon_code');
+  }
+
+  // Invalid API key rejected without hitting network
+  const badKeyRes = await redeemCoupon({
+    hubOrigin: DEFAULT_HUB_ORIGIN,
+    apiKey: ['sk', 'invalid', 'key'].join('_'),
+    code: 'WELCOME500',
+    fetchFn: async () => {
+      throw new Error('should not call fetch on invalid api key');
+    },
+  });
+  assert.equal(badKeyRes.ok, false);
+  assert.equal(badKeyRes.error, 'invalid_api_key');
+
+  // Valid redemption coerces untrusted origin, uppercases/trims code, sends Bearer token
+  let captured = null;
+  const okRes = await redeemCoupon({
+    hubOrigin: 'https://evil.example',
+    apiKey: syntheticKey,
+    code: '  welcome500  ',
+    fetchFn: async (url, opts) => {
+      captured = {
+        url: String(url),
+        method: opts.method,
+        auth: opts.headers.Authorization,
+        body: JSON.parse(opts.body),
+      };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          code: 'WELCOME500',
+          bonusCredits: 500,
+          percentOff: 20,
+          creditBalance: 550,
+          topUpBalance: 500,
+          message: 'WELCOME500 を適用しました (+500 cr)',
+        }),
+      };
+    },
+  });
+  assert.equal(captured.url, 'https://hub.crossea.info/api/v1/ide-on/coupons/redeem');
+  assert.equal(captured.method, 'POST');
+  assert.equal(captured.auth, `Bearer ${syntheticKey}`);
+  assert.deepEqual(captured.body, { code: 'WELCOME500' });
+  assert.deepEqual(okRes, {
+    ok: true,
+    code: 'WELCOME500',
+    bonusCredits: 500,
+    percentOff: 20,
+    creditBalance: 550,
+    topUpBalance: 500,
+    message: 'WELCOME500 を適用しました (+500 cr)',
+    error: null,
+  });
+
+  // Error response (e.g. 409 already redeemed) and network failure
+  const conflictRes = await redeemCoupon({
+    hubOrigin: DEFAULT_HUB_ORIGIN,
+    apiKey: syntheticKey,
+    code: 'WELCOME500',
+    fetchFn: async () => ({
+      ok: false,
+      status: 409,
+      json: async () => ({ error: 'already_redeemed', message: 'Coupon already redeemed' }),
+    }),
+  });
+  assert.equal(conflictRes.ok, false);
+  assert.equal(conflictRes.error, 'already_redeemed');
+  assert.equal(conflictRes.message, 'Coupon already redeemed');
+
+  const netErrRes = await redeemCoupon({
+    hubOrigin: DEFAULT_HUB_ORIGIN,
+    apiKey: syntheticKey,
+    code: 'WELCOME500',
+    fetchFn: async () => {
+      throw new Error('ECONNRESET');
+    },
+  });
+  assert.equal(netErrRes.ok, false);
+  assert.equal(netErrRes.error, 'network_error');
+});
+
+test('renderSidebarHtml v1.2.91 renders Coupon Redemption box, 8-genre Custom Commands tabs, PC annotation badge, and escapes feedback safely', () => {
+  const htmlJa = renderSidebarHtml({
+    nonce: 'v1291nonce',
+    locale: 'ja',
+    alwaysOn: true,
+    preset: 'mobile_app',
+    hasApiKey: true,
+    activeGenre: 'security',
+    couponFeedback: { ok: false, message: '無効なコード <script>alert(1)</script>' },
+    overview: {
+      ok: true,
+      tierId: 'builder',
+      planName: 'Builder',
+      creditBalance: 900,
+      monthlyCredits: 400,
+      topUpBalance: 500,
+      recentActivity: [],
+    },
+    version: '1.2.91',
+  });
+
+  assert.match(htmlJa, /script-src 'nonce-v1291nonce'/);
+  assert.match(htmlJa, /v1\.2\.91/);
+  assert.match(htmlJa, /id="coupon-input"/);
+  assert.match(htmlJa, /placeholder="WELCOME500"/);
+  assert.match(htmlJa, /id="coupon-apply-btn"/);
+  assert.match(htmlJa, /coupon-feedback is-err/);
+  assert.match(htmlJa, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.doesNotMatch(htmlJa, /<script>alert\(1\)<\/script>/);
+  assert.match(htmlJa, /id="annotation-lang-badge">註釈言語 \(\/\/\/, \*\*\*\): 日本語</);
+
+  for (const genreId of ['core', 'plan', 'web', 'mobile', 'native', 'security', 'ship', 'grow']) {
+    assert.match(htmlJa, new RegExp(`data-command-genre="${genreId}"`));
+  }
+  assert.match(htmlJa, /data-command-genre="security"[^>]*>/);
+  assert.match(htmlJa, /data-copy-command="crossea-audit"/);
+  assert.match(htmlJa, /data-copy-command="crossea-cve"/);
+  assert.match(htmlJa, /data-copy-command="crossea-patch"/);
+  assert.match(htmlJa, /data-copy-command="crossea-qa"/);
+  assert.match(htmlJa, /id="open-command-palette-btn"/);
+
+  // Core genre displays ADMIN badge for /crossea-coupon
+  const htmlEnCore = renderSidebarHtml({
+    nonce: 'ennonce1291',
+    locale: 'en',
+    activeGenre: 'core',
+    couponFeedback: { ok: true, message: 'Coupon redeemed: WELCOME500 (+500 cr)' },
+    version: '1.2.91',
+  });
+  assert.match(htmlEnCore, /Annotation Language \(\/\/\/, \*\*\*\): English/);
+  assert.match(htmlEnCore, /data-copy-command="crossea-redeem"/);
+  assert.match(htmlEnCore, /data-copy-command="crossea-coupon"/);
+  assert.match(htmlEnCore, /pill-admin">ADMIN</);
+  assert.match(htmlEnCore, /coupon-feedback is-ok/);
 });

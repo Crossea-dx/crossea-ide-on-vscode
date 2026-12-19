@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.91
+- **34 Custom Slash Commands across 8 Genres (`src/commandsCatalog.js`)**: Added a Genre-Tabbed Custom Commands palette (`core`, `plan`, `web`, `mobile`, `native`, `security`, `ship`, `grow` — 33 user-facing + 1 admin `/crossea-coupon`) inside the Left Sidebar plus the VS Code QuickPick command `crosseaIdeOn.openCommandPalette` (`Crossea IDE-ON: Open 34 Custom Slash Commands`).
+- **PC/OS Primary Language Auto-Detection for `///` & `***` Annotations (`detectSystemLocale`)**: Automatically detects the user's PC/OS primary language (`Intl.DateTimeFormat().resolvedOptions().locale` -> `LC_ALL` / `LC_MESSAGES` / `LANG` -> `vscode.env.language` -> `en`) across all 10 supported locales (`ja`, `en`, `zh-Hans`, `zh-Hant`, `ko`, `fr`, `de`, `pt-BR`, `pt-PT`, `es`), displaying an explicit **"Annotation Language (///, ***)"** badge and copying clean 2-line `/// <description>\n<command> *** <instruction> ***` templates on 1 click.
+- **In-Sidebar Coupon Code Redemption (`POST /api/v1/ide-on/coupons/redeem`)**: Added a coupon input (`WELCOME500`) + Apply button with inline feedback inside the Credit Balance card, backed by `redeemCoupon()` with strict code/origin/API-key validation, plus the `crosseaIdeOn.redeemCoupon` command and automatic live balance & activity ledger refresh on redemption.
+
 ## 1.2.9
 - **Bidirectional Cloud Sync + 1-Click Preset Switcher**: Added 1-click preset switching (`balanced`, `web_craft`, `mobile_app`, `native_game`, `ai_gemini4`) and `PUT /api/v1/ide-on/profile` bidirectional sync with Crossea Hub for both `alwaysOn` and `preset`, plus pulling synced profile and recent activity on balance refresh.
 - **Zero-Config Workspace Project Auto-Detector (`src/projectDetector.js`)**: Automatically detects Flutter, React Native / Expo, Android (Kotlin / Compose), iOS (Swift / SwiftUI), C++ / C# / Game, and Web / SaaS workspaces and displays a **"Detected Project"** banner with a 1-click **"Apply Recommended Mode"** button.

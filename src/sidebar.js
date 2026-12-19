@@ -1,7 +1,13 @@
 'use strict';
 
-const { SUPPORTED_LOCALES, getMessages, getQuickActions } = require('./i18n');
+const { SUPPORTED_LOCALES, getMessages, getQuickActions, getLocaleLabel } = require('./i18n');
 const { VALID_PRESETS, normalizePreset } = require('./core');
+const {
+  COMMAND_GENRES,
+  COMMAND_GENRE_IDS,
+  getGenreLabel,
+  getCommandsByGenre,
+} = require('./commandsCatalog');
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -53,11 +59,18 @@ function renderSidebarHtml({
   overview = null,
   recentActivity = null,
   hasApiKey = false,
-  version = '1.2.9',
+  activeGenre = 'core',
+  couponFeedback = null,
+  version = '1.2.91',
 }) {
   const { locale: activeLocale, dict: t } = getMessages(locale);
   const activePreset = normalizePreset(preset, 'balanced');
   const quickActions = getQuickActions(activeLocale);
+  const safeGenre = COMMAND_GENRE_IDS.has(String(activeGenre || '').trim().toLowerCase())
+    ? String(activeGenre).trim().toLowerCase()
+    : 'core';
+  const genreCommands = getCommandsByGenre(safeGenre, activeLocale);
+  const annotationLangLabel = getLocaleLabel(activeLocale);
 
   const planText =
     overview && overview.ok
@@ -95,6 +108,37 @@ function renderSidebarHtml({
     )
     .join('');
 
+  const genreTabsHtml = COMMAND_GENRES.map((g) => {
+    const isActive = g.id === safeGenre;
+    return `<button type="button" role="tab" aria-selected="${isActive ? 'true' : 'false'}" class="genre-tab ${isActive ? 'is-active' : ''}" data-command-genre="${escapeHtml(g.id)}">${escapeHtml(getGenreLabel(g.id, activeLocale))}</button>`;
+  }).join('');
+
+  const customCommandsHtml = genreCommands
+    .map(
+      (cmd) => `<li class="cc-item">
+        <div class="cc-head">
+          <div class="cc-code-wrap">
+            <code class="cc-slash">${escapeHtml(cmd.slash)}</code>
+            ${cmd.adminOnly ? '<span class="pill pill-admin">ADMIN</span>' : ''}
+          </div>
+          <button type="button" class="cc-copy-btn" data-copy-command="${escapeHtml(cmd.id)}" title="${escapeHtml(cmd.annotated)}">${escapeHtml(t.copyCommandBtn)}</button>
+        </div>
+        <div class="cc-desc">${escapeHtml(cmd.description)}</div>
+        <div class="cc-hint">*** ${escapeHtml(cmd.hint)} ***</div>
+      </li>`
+    )
+    .join('');
+
+  const feedbackMessage =
+    couponFeedback && typeof couponFeedback === 'object' && couponFeedback.message
+      ? String(couponFeedback.message)
+      : '';
+  const feedbackClass = feedbackMessage
+    ? couponFeedback.ok
+      ? 'coupon-feedback is-ok'
+      : 'coupon-feedback is-err'
+    : 'coupon-feedback is-hidden';
+
   const needsRecommendedPreset = Boolean(
     detectedProject &&
       detectedProject.recommendedPreset &&
@@ -128,7 +172,13 @@ function renderSidebarHtml({
       ? `<ul class="ledger-list">${activityItems
           .map((item) => {
             const creditsNum = Number(item.credits || 0);
-            const creditLabel = creditsNum > 0 ? `-${creditsNum} cr` : '0 cr';
+            const bonusNum = Number(item.bonusCredits || (creditsNum < 0 ? Math.abs(creditsNum) : 0));
+            const creditLabel =
+              bonusNum > 0
+                ? `+${bonusNum.toLocaleString()} cr`
+                : creditsNum > 0
+                  ? `-${creditsNum.toLocaleString()} cr`
+                  : '0 cr';
             const statusClass = String(item.status || 'ok').toLowerCase() === 'ok' ? 'status-ok' : 'status-warn';
             return `<li class="ledger-item">
               <div class="ledger-main">
@@ -167,6 +217,7 @@ function renderSidebarHtml({
       --on-color: #1f8a5b;
       --off-color: #7c8590;
       --warn-color: #d99026;
+      --err-color: #d9534f;
     }
     * { box-sizing: border-box; }
     body {
@@ -385,6 +436,167 @@ function renderSidebarHtml({
       color: var(--vscode-textLink-foreground, #4ea8c3);
     }
     .cmd-list span { font-size: 11px; color: var(--muted); }
+    .coupon-box {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding-top: 4px;
+      border-top: 1px solid var(--border);
+    }
+    .coupon-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .coupon-row {
+      display: flex;
+      gap: 6px;
+      align-items: stretch;
+    }
+    .coupon-input {
+      flex: 1;
+      min-width: 0;
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-family: var(--vscode-editor-font-family, monospace);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .coupon-input:focus {
+      outline: 1px solid var(--accent);
+      border-color: var(--accent);
+    }
+    .coupon-btn {
+      width: auto;
+      flex-shrink: 0;
+      padding: 5px 11px;
+      font-size: 11.5px;
+    }
+    .coupon-feedback {
+      margin: 0;
+      font-size: 11px;
+      padding: 5px 7px;
+      border-radius: 5px;
+      line-height: 1.4;
+    }
+    .coupon-feedback.is-hidden { display: none; }
+    .coupon-feedback.is-ok {
+      background: rgba(31, 138, 91, 0.16);
+      color: var(--on-color);
+      border: 1px solid rgba(31, 138, 91, 0.4);
+    }
+    .coupon-feedback.is-err {
+      background: rgba(217, 83, 79, 0.16);
+      color: var(--err-color);
+      border: 1px solid rgba(217, 83, 79, 0.4);
+    }
+    .annot-badge {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--fg);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      padding: 3px 7px;
+      width: fit-content;
+    }
+    .genre-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .genre-tab {
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 3px 7px;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .genre-tab:hover { border-color: var(--accent); }
+    .genre-tab.is-active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--btn-fg);
+    }
+    .cc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .cc-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .cc-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .cc-code-wrap {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+    .cc-slash {
+      font-family: var(--vscode-editor-font-family, monospace);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--vscode-textLink-foreground, #4ea8c3);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .pill-admin {
+      background: rgba(217, 144, 38, 0.2);
+      color: var(--warn-color);
+      font-size: 9.5px;
+      padding: 1px 5px;
+    }
+    .cc-copy-btn {
+      background: var(--btn-sec-bg);
+      color: var(--btn-sec-fg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 2px 7px;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .cc-copy-btn:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--btn-fg);
+    }
+    .cc-desc {
+      font-size: 11px;
+      color: var(--fg);
+      line-height: 1.4;
+    }
+    .cc-hint {
+      font-family: var(--vscode-editor-font-family, monospace);
+      font-size: 10px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
   </style>
 </head>
 <body>
@@ -485,11 +697,40 @@ function renderSidebarHtml({
       <button id="key-btn" type="button" class="btn btn-sec">
         ${escapeHtml(hasApiKey ? t.clearKeyBtn : t.manualKeyBtn)}
       </button>
+      <div class="coupon-box">
+        <label for="coupon-input" class="coupon-label">${escapeHtml(t.couponTitle)}</label>
+        <div class="coupon-row">
+          <input
+            id="coupon-input"
+            type="text"
+            class="coupon-input"
+            placeholder="WELCOME500"
+            maxlength="40"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="${escapeHtml(t.couponTitle)}"
+          />
+          <button id="coupon-apply-btn" type="button" class="btn btn-primary coupon-btn">${escapeHtml(t.couponApplyBtn)}</button>
+        </div>
+        <p id="coupon-feedback" class="${feedbackClass}" role="status" aria-live="polite">${escapeHtml(feedbackMessage)}</p>
+      </div>
     </section>
 
     <section class="card">
       <h2 class="title">${escapeHtml(t.recentActivityTitle)}</h2>
       ${activityListHtml}
+    </section>
+
+    <section class="card" aria-label="${escapeHtml(t.customCommandsTitle)}">
+      <h2 class="title">${escapeHtml(t.customCommandsTitle)}</h2>
+      <div class="annot-badge" id="annotation-lang-badge">${escapeHtml(t.annotationLangBadge)}: ${escapeHtml(annotationLangLabel)}</div>
+      <div class="genre-tabs" role="tablist" aria-label="${escapeHtml(t.customCommandsTitle)}">
+        ${genreTabsHtml}
+      </div>
+      <ul class="cc-list">
+        ${customCommandsHtml}
+      </ul>
+      <button id="open-command-palette-btn" type="button" class="btn btn-sec">${escapeHtml(t.openCommandPaletteBtn)}</button>
     </section>
 
     <section class="card">
@@ -526,6 +767,38 @@ function renderSidebarHtml({
     });
     document.querySelectorAll('[data-quick-action]').forEach((el) => {
       el.addEventListener('click', () => send('runQuickAction', { actionId: el.getAttribute('data-quick-action') }));
+    });
+    const couponInput = document.getElementById('coupon-input');
+    const submitCoupon = () => {
+      if (!couponInput) return;
+      send('redeemCoupon', { code: couponInput.value });
+    };
+    document.getElementById('coupon-apply-btn')?.addEventListener('click', submitCoupon);
+    couponInput?.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        submitCoupon();
+      }
+    });
+    document.querySelectorAll('[data-command-genre]').forEach((el) => {
+      el.addEventListener('click', () => send('selectCommandGenre', { genre: el.getAttribute('data-command-genre') }));
+    });
+    document.querySelectorAll('[data-copy-command]').forEach((el) => {
+      el.addEventListener('click', () => send('copyCustomCommand', { commandId: el.getAttribute('data-copy-command') }));
+    });
+    document.getElementById('open-command-palette-btn')?.addEventListener('click', () => send('openCommandPalette'));
+    window.addEventListener('message', (ev) => {
+      const msg = ev.data;
+      if (msg && msg.type === 'couponFeedback') {
+        const fb = document.getElementById('coupon-feedback');
+        if (fb) {
+          fb.textContent = String(msg.message || '');
+          fb.className = msg.message ? (msg.ok ? 'coupon-feedback is-ok' : 'coupon-feedback is-err') : 'coupon-feedback is-hidden';
+        }
+        if (msg.ok && couponInput) {
+          couponInput.value = '';
+        }
+      }
     });
   </script>
 </body>

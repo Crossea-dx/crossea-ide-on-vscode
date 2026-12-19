@@ -14,10 +14,18 @@ const {
   parseAuthCallbackUri,
   fetchBillingOverview,
   updateCloudProfile,
+  redeemCoupon,
   formatStatusBarState,
   mergeWorkspaceMcpConfig,
 } = require('./core');
-const { resolveLocale, getMessages, getQuickActions } = require('./i18n');
+const { resolveLocale, detectSystemLocale, getMessages, getQuickActions } = require('./i18n');
+const {
+  COMMAND_GENRE_IDS,
+  CUSTOM_COMMANDS,
+  findCustomCommand,
+  getGenreLabel,
+  formatAnnotatedCommand,
+} = require('./commandsCatalog');
 const { renderSidebarHtml, getPresetLabel } = require('./sidebar');
 const { detectWorkspaceProjectStack } = require('./projectDetector');
 const {
@@ -34,14 +42,18 @@ const SIDEBAR_VIEW_ID = 'crosseaIdeOn.controlPanel';
  * @param {import('vscode').ExtensionContext} context
  */
 function activate(context) {
-  const extensionVersion = String(context.extension?.packageJSON?.version || '1.2.9');
+  const extensionVersion = String(context.extension?.packageJSON?.version || '1.2.91');
   let latestOverview = null;
   let detectedProject = null;
   let lastNotifiedBillingState = 'ok';
   let pollTimer = null;
   let activeSidebarView = null;
   let isApplyingCloudProfile = false;
-  let selectedLocale = resolveLocale(vscode.env && vscode.env.language ? vscode.env.language : 'en');
+  let selectedLocale = detectSystemLocale({
+    vscodeLanguage: vscode.env && vscode.env.language ? vscode.env.language : undefined,
+  });
+  let activeCommandGenre = 'core';
+  let couponFeedback = null;
   const authStateManager = createAuthStateManager();
   const findingsByUri = new Map();
 
@@ -83,6 +95,8 @@ function activate(context) {
       overview: latestOverview,
       recentActivity: latestOverview && latestOverview.ok ? latestOverview.recentActivity : [],
       hasApiKey,
+      activeGenre: activeCommandGenre,
+      couponFeedback,
       version: extensionVersion,
     });
   }
@@ -127,6 +141,62 @@ function activate(context) {
       }
     }
     vscode.window.showInformationMessage(`${t.quickActionCopiedToast}${cleanPrompt}`);
+  }
+
+  async function copyAnnotatedCustomCommand(commandId) {
+    const cmd = findCustomCommand(commandId);
+    if (!cmd) return;
+    const formatted = formatAnnotatedCommand(cmd, selectedLocale);
+    if (!formatted) return;
+    const { dict: t } = getMessages(selectedLocale);
+    if (vscode.env && vscode.env.clipboard && typeof vscode.env.clipboard.writeText === 'function') {
+      await vscode.env.clipboard.writeText(formatted);
+    }
+    try {
+      await vscode.commands.executeCommand('workbench.action.chat.open', { query: formatted });
+    } catch {
+      try {
+        await vscode.commands.executeCommand('workbench.action.chat.open');
+      } catch {
+        // Gracefully ignore when host IDE does not expose workbench.action.chat.open
+      }
+    }
+    vscode.window.showInformationMessage(`${t.commandCopiedToast}${cmd.slash}`);
+  }
+
+  async function handleRedeemCoupon(rawCode) {
+    const { dict: t } = getMessages(selectedLocale);
+    const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
+    if (!savedKey) {
+      couponFeedback = { ok: false, message: t.couponNeedKeyError };
+      await renderSidebar();
+      vscode.window.showWarningMessage(t.couponNeedKeyError);
+      return { ok: false, error: 'missing_api_key' };
+    }
+
+    const { hubOrigin } = getConfig();
+    const res = await redeemCoupon({ hubOrigin, apiKey: savedKey, code: rawCode });
+    if (!res.ok) {
+      const detail =
+        res.error === 'invalid_coupon_code'
+          ? t.couponInvalidCodeError
+          : res.message || `${t.couponErrorPrefix} (${res.error || 'error'})`;
+      couponFeedback = { ok: false, message: detail };
+      await renderSidebar();
+      vscode.window.showErrorMessage(detail);
+      return res;
+    }
+
+    const perks = [];
+    if (res.bonusCredits > 0) perks.push(`+${res.bonusCredits} cr`);
+    if (res.percentOff > 0) perks.push(`${res.percentOff}% OFF`);
+    const summary =
+      res.message ||
+      `${t.couponSuccessPrefix}: ${res.code}${perks.length > 0 ? ` (${perks.join(', ')})` : ''}`;
+    couponFeedback = { ok: true, message: summary };
+    await refreshBalance({ notifyOnLow: false });
+    vscode.window.showInformationMessage(summary);
+    return res;
   }
 
   // 1. Register Remote MCP Server Definition Provider (VS Code 1.99+ / Copilot MCP auto-discovery)
@@ -229,6 +299,23 @@ function activate(context) {
               case 'setLocale':
                 selectedLocale = resolveLocale(msg.locale);
                 await renderSidebar();
+                break;
+              case 'redeemCoupon':
+                await handleRedeemCoupon(msg.code);
+                break;
+              case 'copyCustomCommand':
+                await copyAnnotatedCustomCommand(msg.commandId);
+                break;
+              case 'selectCommandGenre': {
+                const candidateGenre = String(msg.genre || '').trim().toLowerCase();
+                if (COMMAND_GENRE_IDS.has(candidateGenre)) {
+                  activeCommandGenre = candidateGenre;
+                  await renderSidebar();
+                }
+                break;
+              }
+              case 'openCommandPalette':
+                await vscode.commands.executeCommand('crosseaIdeOn.openCommandPalette');
                 break;
               default:
                 break;
@@ -522,6 +609,46 @@ function activate(context) {
       await vscode.env.openExternal(vscode.Uri.parse(buildPortalUrls(hubOrigin).commandsUrl));
     }),
 
+    vscode.commands.registerCommand('crosseaIdeOn.redeemCoupon', async (codeArg) => {
+      if (typeof codeArg === 'string' && codeArg.trim()) {
+        await handleRedeemCoupon(codeArg.trim());
+        return;
+      }
+      const { dict: t } = getMessages(selectedLocale);
+      const entered = await vscode.window.showInputBox({
+        title: t.couponPromptTitle,
+        prompt: t.couponPromptPlaceholder,
+        placeHolder: 'WELCOME500',
+        ignoreFocusOut: true,
+      });
+      if (!entered) return;
+      await handleRedeemCoupon(entered);
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.openCommandPalette', async () => {
+      const { dict: t } = getMessages(selectedLocale);
+      const items = CUSTOM_COMMANDS.map((cmd) => {
+        const genreLabel = getGenreLabel(cmd.genre, selectedLocale);
+        const desc = cmd.desc[selectedLocale] || cmd.desc.en;
+        const hint = cmd.hint[selectedLocale] || cmd.hint.en;
+        return {
+          label: cmd.adminOnly ? `${cmd.slash} [ADMIN]` : cmd.slash,
+          description: `[${genreLabel}] ${desc}`,
+          detail: `*** ${hint} ***`,
+          commandId: cmd.id,
+        };
+      });
+      const picked = await vscode.window.showQuickPick(items, {
+        title: t.commandPaletteTitle,
+        placeHolder: t.commandPalettePlaceholder,
+        matchOnDescription: true,
+        matchOnDetail: true,
+      });
+      if (picked) {
+        await copyAnnotatedCustomCommand(picked.commandId);
+      }
+    }),
+
     vscode.commands.registerCommand('crosseaIdeOn.toggleAlwaysOn', async () => {
       const cfg = vscode.workspace.getConfiguration('crosseaIdeOn');
       const nextVal = !Boolean(cfg.get('alwaysOn', true));
@@ -710,6 +837,16 @@ function activate(context) {
           label: '$(zap) クイックアクションを実行（セキュリティ / UI・スマホUX / QA / WBS / アプリ雛形）',
           description: '1クリックで /crossea コマンドをコピー＆チャット起動',
           action: () => vscode.commands.executeCommand('crosseaIdeOn.runQuickAction'),
+        },
+        {
+          label: '$(terminal) 全34カスタムコマンド検索（PC言語 ///・*** 註釈コピー）',
+          description: '8ジャンル34コマンドを QuickPick から1クリックコピー',
+          action: () => vscode.commands.executeCommand('crosseaIdeOn.openCommandPalette'),
+        },
+        {
+          label: '$(tag) クーポンコードを適用（クレジット付与・割引反映）',
+          description: 'POST /api/v1/ide-on/coupons/redeem + 残高即時更新',
+          action: () => vscode.commands.executeCommand('crosseaIdeOn.redeemCoupon'),
         },
         {
           label: '$(sliders) モード・プリセットを切り替え（クラウド双方向同期）',
