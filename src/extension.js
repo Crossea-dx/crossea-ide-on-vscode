@@ -263,12 +263,12 @@ function activate(context) {
       const hasKey = Boolean(await context.secrets.get(SECRET_STORAGE_KEY));
       const items = [
         {
-          label: '$(globe) IDE-ON 接続ハブを開く（5工程トグル・定番コース3選・組織設定）',
+          label: '$(globe) IDE-ON 接続ハブを開く（5工程トグル・定番コース4選・Native/Game対応）',
           description: urls.setupHubUrl,
           action: () => vscode.commands.executeCommand('crosseaIdeOn.openSetupHub'),
         },
         {
-          label: '$(rocket) 初回5分・定番コース3選を開く（商用化 / 即拡販 / 週次グロース）',
+          label: '$(rocket) 初回5分・定番コース4選を開く（商用化 / 即拡販 / 週次グロース / Native＆Game）',
           description: `${urls.setupHubUrl}#courses-heading`,
           action: () => vscode.env.openExternal(vscode.Uri.parse(`${urls.setupHubUrl}#courses-heading`)),
         },

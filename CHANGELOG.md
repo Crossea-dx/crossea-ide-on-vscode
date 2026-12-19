@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0
+
+- Added **Crossea Native & Game Systems** support across **.NET / C#**, **ISO C++17/20/23**, **Unity C#**, **Unreal Engine C++**, and **High-Performance / Embedded RTOS C++**.
+- Added progressive **`native_systems`** IDE-ON module (`0 extra context tokens` for Web developers until loaded via `ide_load_modules`):
+  - `cop_search_native_reference` & `cop_fetch_official_doc` (strict official allowlist + SSRF IP-pinning + Google SAIF prompt-injection sanitization + TTL cache).
+  - `cop_audit_native_code` (Zero-Data-Retention static analysis for C++/Embedded, .NET/EF Core/WPF/WinUI, Unity `Update()` GC & `PlayerPrefs`, Unreal `UPROPERTY` GC & Server RPC `WithValidation`).
+  - `cop_audit_dependencies_cve` extended for `.csproj` / `Directory.Packages.props` / `packages.lock.json` (`NuGet`), `vcpkg.json`, `conanfile.txt` / `conan.lock`, and unpinned `CMakeLists.txt` `FetchContent`.
+  - `cop_generate_native_ci_workflow` (.NET Roslyn Analyzers, CMake + `clang-tidy` + ASan/UBSan, Unity, Unreal CI templates).
+- Added 4 domain-specific `targetProfile` design blueprints & PM QA gates (`dotnet-enterprise`, `unity-csharp`, `unreal-cpp`, `cpp-perf-embedded`) in `crossea-workspace`.
+- Added 4th Standard Course **`native_systems_release`** to `ide_run_standard_course`.
+- Updated Official MCP Registry manifest (`info.crossea/ide-on`) to `v1.2.0`.
+
 ## 1.1.1
 
 - Unified presentation into **5 Workflows**: **Plan** (Mind / Project / PM), **Create** (Visual / Motion / Translate / Editor), **Ship** (DB / FTP), **Protect** (Ops / Shield), and **Grow** (CMS / Tube / Growth).
