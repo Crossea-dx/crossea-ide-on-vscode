@@ -8,6 +8,13 @@ const {
   resolveTrustedEndpoint,
 } = require('./core');
 const { resolveLocale } = require('./i18n');
+const {
+  buildProgramTheoryAndPractice,
+  buildFunctionDeepDives,
+  buildLifecyclePlaybook,
+  buildExtraCurriculumQuizzes,
+  buildTrainingResponseProtocol,
+} = require('./trainingCurriculum');
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -104,7 +111,7 @@ const DOC_I18N = {
       walkthrough: 'ブロック別コード解説',
       source: '行番号付きアノテーションソースコード',
       glossary: '用語集（このコードに登場する重要概念）',
-      quiz: '理解度チェック（3問インタラクティブクイズ）',
+      quiz: '理解度チェック（5問インタラクティブクイズ）',
     },
     controls: {
       play: '再生',
@@ -208,7 +215,7 @@ const DOC_I18N = {
       walkthrough: 'Block-by-Block Code Walkthrough',
       source: 'Line-Numbered Annotated Source Code',
       glossary: 'Key Concepts & Terminology Glossary',
-      quiz: 'Check Your Understanding (3-Question Interactive Quiz)',
+      quiz: 'Check Your Understanding (5-Question Interactive Quiz)',
     },
     controls: {
       play: 'Play',
@@ -302,7 +309,7 @@ const DOC_I18N = {
       walkthrough: '分模块代码讲解',
       source: '带行号注释源码',
       glossary: '关键概念术语表',
-      quiz: '理解度自测（3 题互动问答）',
+      quiz: '理解度自测（5 题互动问答）',
     },
     controls: {
       play: '播放', pause: '暂停', prev: '上一步', next: '下一步',
@@ -371,7 +378,7 @@ const DOC_I18N = {
       walkthrough: '分區塊程式碼解說',
       source: '附行號註記原始碼',
       glossary: '關鍵概念術語表',
-      quiz: '理解度測驗（3 題互動問答）',
+      quiz: '理解度測驗（5 題互動問答）',
     },
     controls: {
       play: '播放', pause: '暫停', prev: '上一步', next: '下一步',
@@ -440,7 +447,7 @@ const DOC_I18N = {
       walkthrough: '블록별 코드 해설',
       source: '줄 번호 주석 소스 코드',
       glossary: '핵심 용어집',
-      quiz: '이해도 확인 (3문항 인터랙티브 퀴즈)',
+      quiz: '이해도 확인 (5문항 인터랙티브 퀴즈)',
     },
     controls: {
       play: '재생', pause: '일시정지', prev: '이전', next: '다음',
@@ -509,7 +516,7 @@ const DOC_I18N = {
       walkthrough: 'Analyse bloc par bloc',
       source: 'Code source annoté et numéroté',
       glossary: 'Glossaire des concepts clés',
-      quiz: 'Quiz interactif (3 questions)',
+      quiz: 'Quiz interactif (5 questions)',
     },
     controls: {
       play: 'Lire', pause: 'Pause', prev: 'Préc.', next: 'Suiv.',
@@ -578,7 +585,7 @@ const DOC_I18N = {
       walkthrough: 'Block-für-Block-Erklärung',
       source: 'Zeilennummerierter annotierter Quellcode',
       glossary: 'Glossar wichtiger Begriffe',
-      quiz: 'Verständnis-Check (3 interaktive Fragen)',
+      quiz: 'Verständnis-Check (5 interaktive Fragen)',
     },
     controls: {
       play: 'Abspielen', pause: 'Pause', prev: 'Zurück', next: 'Weiter',
@@ -647,7 +654,7 @@ const DOC_I18N = {
       walkthrough: 'Explicação Bloco por Bloco',
       source: 'Código-Fonte Anotado com Números de Linha',
       glossary: 'Glossário de Conceitos-Chave',
-      quiz: 'Teste seu Entendimento (Quiz Interativo de 3 Perguntas)',
+      quiz: 'Teste seu Entendimento (Quiz Interativo de 5 Perguntas)',
     },
     controls: {
       play: 'Reproduzir', pause: 'Pausar', prev: 'Anterior', next: 'Próximo',
@@ -716,7 +723,7 @@ const DOC_I18N = {
       walkthrough: 'Explicação Bloco a Bloco',
       source: 'Código-Fonte Anotado com Números de Linha',
       glossary: 'Glossário de Conceitos-Chave',
-      quiz: 'Verifique a Compreensão (Quiz Interativo de 3 Perguntas)',
+      quiz: 'Verifique a Compreensão (Quiz Interativo de 5 Perguntas)',
     },
     controls: {
       play: 'Reproduzir', pause: 'Pausa', prev: 'Anterior', next: 'Seguinte',
@@ -785,7 +792,7 @@ const DOC_I18N = {
       walkthrough: 'Recorrido Bloque por Bloque',
       source: 'Código Fuente Anotado con Números de Línea',
       glossary: 'Glosario de Conceptos Clave',
-      quiz: 'Comprueba tu Comprensión (Quiz Interactivo de 3 Preguntas)',
+      quiz: 'Comprueba tu Comprensión (Quiz Interactivo de 5 Preguntas)',
     },
     controls: {
       play: 'Reproducir', pause: 'Pausar', prev: 'Anterior', next: 'Siguiente',
@@ -1371,7 +1378,7 @@ function buildCollisionFreeMotionDsl({ analysis, level, locale, projectName, str
 
   return {
     schemaVersion: '2.0',
-    generator: 'crossea-ide-on-training/1.2.95',
+    generator: 'crossea-ide-on-training/1.2.97',
     layoutPolicy: {
       collisionFreeCorridors: true,
       layerOrder: ['guides', 'inactive_edges', 'nodes', 'active_edges', 'pills'],
@@ -1507,7 +1514,7 @@ function buildGlossaryItems(analysis, strings) {
   return items;
 }
 
-function buildQuizItems(analysis, strings) {
+function buildQuizItems(analysis, strings, locale = 'ja') {
   const s = strings;
   const qt = s.quizText;
   const mainSym = analysis.symbols[0]?.name || analysis.filename;
@@ -1538,6 +1545,7 @@ function buildQuizItems(analysis, strings) {
       correctIndex: 2,
       explanation: qt.exp3,
     },
+    ...buildExtraCurriculumQuizzes({ analysis, locale }),
   ];
 }
 
@@ -1547,6 +1555,9 @@ function renderTrainingHtml({
   walkthroughBlocks,
   glossaryItems,
   quizItems,
+  programTheory,
+  functionDeepDives,
+  lifecyclePlaybook,
   level,
   locale,
   projectName,
@@ -1628,6 +1639,105 @@ function renderTrainingHtml({
     .join('');
 
   const isJa = locale === 'ja';
+  const curLabels = isJa
+    ? {
+        theoryHeading: 'なぜこのプログラムが成り立つのか（理論と実践の 4 原理）',
+        theorySub: '構文の丸暗記ではなく、入出力契約・実行モデル・責務分離・異常系設計の理論と現場実践を整理します。',
+        theoryLbl: '理論（なぜ成り立つか）',
+        practiceLbl: '実践（現場での見方・書き方）',
+        diveHeading: 'なぜその関数・構文を使うのか（理論・仕組み・実践・代替案）',
+        diveSub: 'コード内の関数・クラス・API ごとに「選定理由・内部動作・落とし穴・代替案との比較」を深掘りします。',
+        diveWhy: 'なぜ使うのか（理論・理由）',
+        diveHow: 'どう動くのか（成立メカニズム）',
+        divePractice: '実践ポイント・落とし穴',
+        diveAlt: '代替案とトレードオフ',
+        lcHeading: '開発全 6 工程の仕組みと思考法（想像→企画→PM→開発→QA→セキュリティ→運用）',
+        lcSub: 'プロの開発現場で各工程にどんな仕組みがあり、何を考えて決めなければならないかを体系的に学べます（印刷時は全工程を展開）。',
+        lcGoal: 'この工程の目的',
+        lcDecisions: '考えて決めなければならないこと',
+        lcMechanisms: '具体的な仕組み・フレームワーク',
+        lcDeliverables: '主要成果物',
+        lcMindset: '現場で持つべき考え方（鉄則）',
+        lcCodeConn: 'このソースコードとの繋がり',
+      }
+    : {
+        theoryHeading: 'Why This Program Works (4 Core Theory & Practice Pillars)',
+        theorySub: 'Understand contracts, execution model, modularity theory, and failure boundaries behind this code.',
+        theoryLbl: 'Theory',
+        practiceLbl: 'Practice',
+        diveHeading: 'Why Each Function & Construct Is Used (Theory, Mechanics, Pitfalls & Trade-offs)',
+        diveSub: 'Rationale, internal execution steps, production pitfalls, and trade-offs vs alternatives.',
+        diveWhy: 'Why Used (Theory)',
+        diveHow: 'How It Works',
+        divePractice: 'Practice & Pitfalls',
+        diveAlt: 'Alternatives & Trade-offs',
+        lcHeading: 'Full 6-Phase Software Engineering Lifecycle (Planning -> PM -> Dev -> QA -> Security -> Ops)',
+        lcSub: 'Decisions, mechanisms, deliverables, and mindset from ideation to secure release (all phases expand on print).',
+        lcGoal: 'Phase Goal',
+        lcDecisions: 'Key Decisions',
+        lcMechanisms: 'Concrete Mechanisms',
+        lcDeliverables: 'Deliverables',
+        lcMindset: 'Engineering Mindset',
+        lcCodeConn: 'Connection to This File',
+      };
+
+  const theoryPillars = Array.isArray(programTheory?.pillars) ? programTheory.pillars : [];
+  const theoryCardsHtml = theoryPillars
+    .map(
+      (p) => `<article class="theory-card">
+        <span class="chip">${escapeHtml(p.badge)}</span>
+        <h3>${escapeHtml(p.title)}</h3>
+        <p class="theory-line"><strong>${escapeHtml(curLabels.theoryLbl)}:</strong> ${escapeHtml(p.theory)}</p>
+        <p class="practice-line"><strong>${escapeHtml(curLabels.practiceLbl)}:</strong> ${escapeHtml(p.practice)}</p>
+      </article>`
+    )
+    .join('');
+
+  const diveList = Array.isArray(functionDeepDives) ? functionDeepDives : [];
+  const deepDiveHtml = diveList
+    .map(
+      (d) => `<article class="dive-card">
+        <div class="walk-head">
+          <h3>${escapeHtml(d.name)}</h3>
+          <span class="chip">${escapeHtml(d.kindLabel)} · ${escapeHtml(d.lineRange)}</span>
+        </div>
+        <div class="dive-grid">
+          <div class="dive-cell"><h4>${escapeHtml(curLabels.diveWhy)}</h4><p>${escapeHtml(d.whyTheory)}</p></div>
+          <div class="dive-cell"><h4>${escapeHtml(curLabels.diveHow)}</h4><p>${escapeHtml(d.howItWorks)}</p></div>
+          <div class="dive-cell"><h4>${escapeHtml(curLabels.divePractice)}</h4><p>${escapeHtml(d.practiceAndPitfalls)}</p></div>
+          <div class="dive-cell"><h4>${escapeHtml(curLabels.diveAlt)}</h4><p>${escapeHtml(d.alternatives)}</p></div>
+        </div>
+      </article>`
+    )
+    .join('');
+
+  const lcList = Array.isArray(lifecyclePlaybook) ? lifecyclePlaybook : [];
+  const lcTabsHtml = lcList
+    .map(
+      (ph, idx) =>
+        `<button type="button" class="lc-tab${idx === 0 ? ' is-active' : ''}" role="tab" aria-selected="${idx === 0 ? 'true' : 'false'}" data-lc-tab="${escapeHtml(ph.phaseId)}">${escapeHtml(ph.stepNumber)}. ${escapeHtml(String(ph.title || '').split('（')[0].split('(')[0].trim())}</button>`
+    )
+    .join('');
+  const lcPanelsHtml = lcList
+    .map(
+      (ph, idx) => `<article class="lc-panel${idx === 0 ? ' is-active' : ''}" data-lc-panel="${escapeHtml(ph.phaseId)}">
+        <div class="lc-head">
+          <span class="chip">PHASE ${escapeHtml(ph.stepNumber)}</span>
+          <h3>${escapeHtml(ph.title)}</h3>
+        </div>
+        <p class="lc-goal"><strong>${escapeHtml(curLabels.lcGoal)}:</strong> ${escapeHtml(ph.goal)}</p>
+        <div class="lc-cols">
+          <div class="lc-box"><h4>${escapeHtml(curLabels.lcDecisions)}</h4><ul>${(ph.decisions || []).map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul></div>
+          <div class="lc-box"><h4>${escapeHtml(curLabels.lcMechanisms)}</h4><ul>${(ph.mechanisms || []).map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul></div>
+        </div>
+        <div class="lc-cols">
+          <div class="lc-box"><h4>${escapeHtml(curLabels.lcDeliverables)}</h4><ul>${(ph.deliverables || []).map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul></div>
+          <div class="lc-box"><h4>${escapeHtml(curLabels.lcMindset)}</h4><p>${escapeHtml(ph.mindset)}</p><p class="lc-conn"><strong>${escapeHtml(curLabels.lcCodeConn)}:</strong> ${escapeHtml(ph.codeConnection)}</p></div>
+        </div>
+      </article>`
+    )
+    .join('');
+
   const exportLabels = isJa
     ? {
         barTitle: 'マルチ形式エクスポート',
@@ -1673,6 +1783,21 @@ function renderTrainingHtml({
       title: blk.title,
       badge: `${blk.badge} · ${blk.lines}`,
       body: `${blk.summary} — ${blk.tip}`,
+    })),
+    ...theoryPillars.slice(0, 2).map((p) => ({
+      title: p.title,
+      badge: p.badge,
+      body: `${p.theory} / ${p.practice}`,
+    })),
+    ...diveList.slice(0, 2).map((d) => ({
+      title: `${d.name} (${d.lineRange})`,
+      badge: d.kindLabel,
+      body: `${d.whyTheory} — ${d.practiceAndPitfalls}`,
+    })),
+    ...lcList.map((ph) => ({
+      title: `${ph.stepNumber}. ${ph.title}`,
+      badge: `PHASE ${ph.stepNumber}`,
+      body: `${ph.goal} — ${ph.mindset}`,
     })),
   ];
 
@@ -2177,6 +2302,33 @@ function renderTrainingHtml({
       line-height: 1.65;
       color: var(--ink);
     }
+    .theory-intro { margin: 0 0 12px; font-size: 14px; background: var(--teal-soft); border-left: 3px solid var(--teal); padding: 10px 14px; border-radius: 6px; }
+    .theory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .theory-card { background: var(--paper); border: 1px solid var(--border); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+    .theory-card h3 { margin: 0; font-size: 14.5px; color: var(--ink); }
+    .theory-line, .practice-line { margin: 0; font-size: 13px; line-height: 1.6; }
+    .practice-line { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+    .dive-stack { display: flex; flex-direction: column; gap: 12px; }
+    .dive-card { background: var(--paper); border: 1px solid var(--border); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .dive-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+    .dive-cell { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; }
+    .dive-cell h4 { margin: 0 0 4px; font-size: 12px; color: var(--teal); }
+    .dive-cell p { margin: 0; font-size: 12.5px; line-height: 1.6; }
+    .lc-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .lc-tab { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--paper); color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
+    .lc-tab.is-active { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .lc-panel { display: none; flex-direction: column; gap: 10px; background: var(--paper); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+    .lc-panel.is-active { display: flex; }
+    .lc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .lc-head h3 { margin: 0; font-size: 15.5px; color: var(--ink); }
+    .lc-goal { margin: 0; font-size: 13.5px; background: var(--teal-soft); border-left: 3px solid var(--teal); padding: 8px 12px; border-radius: 6px; }
+    .lc-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
+    .lc-box { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; }
+    .lc-box h4 { margin: 0 0 6px; font-size: 12px; color: var(--teal); }
+    .lc-box ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
+    .lc-box p { margin: 0 0 6px; font-size: 13px; line-height: 1.6; }
+    .lc-conn { background: var(--teal-soft); padding: 6px 8px; border-radius: 5px; margin-bottom: 0 !important; }
+    @media print { .lc-tabs { display: none !important; } .lc-panel { display: flex !important; margin-bottom: 12px; break-inside: avoid; } }
     .slide-overlay-bar {
       width: min(1040px, 95vw);
       display: flex;
@@ -2286,12 +2438,52 @@ function renderTrainingHtml({
       </div>
     </section>
 
+    <section class="panel" id="theory-section" aria-label="${escapeHtml(curLabels.theoryHeading)}">
+      <div class="panel-header">
+        <div>
+          <h2>${escapeHtml(curLabels.theoryHeading)}</h2>
+          <p class="panel-sub">${escapeHtml(curLabels.theorySub)}</p>
+        </div>
+      </div>
+      <p class="theory-intro">${escapeHtml(programTheory?.intro || '')}</p>
+      <div class="theory-grid">
+        ${theoryCardsHtml}
+      </div>
+    </section>
+
+    <section class="panel" id="deepdive-section" aria-label="${escapeHtml(curLabels.diveHeading)}">
+      <div class="panel-header">
+        <div>
+          <h2>${escapeHtml(curLabels.diveHeading)}</h2>
+          <p class="panel-sub">${escapeHtml(curLabels.diveSub)}</p>
+        </div>
+      </div>
+      <div class="dive-stack">
+        ${deepDiveHtml}
+      </div>
+    </section>
+
     <section class="panel" aria-label="${escapeHtml(s.sections.walkthrough)}">
       <div class="panel-header">
         <h2>${escapeHtml(s.sections.walkthrough)}</h2>
       </div>
       <div class="walk-grid">
         ${walkthroughHtml}
+      </div>
+    </section>
+
+    <section class="panel" id="lifecycle-section" aria-label="${escapeHtml(curLabels.lcHeading)}">
+      <div class="panel-header">
+        <div>
+          <h2>${escapeHtml(curLabels.lcHeading)}</h2>
+          <p class="panel-sub">${escapeHtml(curLabels.lcSub)}</p>
+        </div>
+      </div>
+      <div class="lc-tabs" role="tablist">
+        ${lcTabsHtml}
+      </div>
+      <div class="lc-panels">
+        ${lcPanelsHtml}
       </div>
     </section>
 
@@ -2811,6 +3003,20 @@ function renderTrainingHtml({
         });
       });
 
+      document.querySelectorAll('[data-lc-tab]').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const targetId = tab.getAttribute('data-lc-tab');
+          document.querySelectorAll('[data-lc-tab]').forEach((t) => {
+            const active = t.getAttribute('data-lc-tab') === targetId;
+            t.classList.toggle('is-active', active);
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
+          });
+          document.querySelectorAll('[data-lc-panel]').forEach((p) => {
+            p.classList.toggle('is-active', p.getAttribute('data-lc-panel') === targetId);
+          });
+        });
+      });
+
       renderScene(0);
     })();
   </script>
@@ -2820,7 +3026,7 @@ function renderTrainingHtml({
 
 /**
  * Generate BOTH a self-contained Code Explanation HTML Document (with embedded
- * Collision-Free Crossea Motion SVG Player, line-by-line guide, glossary & 3-question quiz)
+ * Collision-Free Crossea Motion SVG Player, line-by-line guide, glossary & 5-question quiz)
  * AND a valid Crossea Motion DSL v2.0 Video JSON (`.motion.json`) for any source code file.
  *
  * @param {object} params
@@ -2856,7 +3062,11 @@ function generateTrainingPack({
 
   const walkthroughBlocks = buildWalkthroughBlocks(analysis, safeLevel, s);
   const glossaryItems = buildGlossaryItems(analysis, s);
-  const quizItems = buildQuizItems(analysis, s);
+  const quizItems = buildQuizItems(analysis, s, activeLocale);
+  const programTheory = buildProgramTheoryAndPractice({ analysis, code, level: safeLevel, locale: activeLocale });
+  const functionDeepDives = buildFunctionDeepDives({ analysis, code, level: safeLevel, locale: activeLocale });
+  const lifecyclePlaybook = buildLifecyclePlaybook({ analysis, locale: activeLocale });
+  const responseProtocol = buildTrainingResponseProtocol(safeLevel, activeLocale);
 
   const htmlContent = renderTrainingHtml({
     analysis,
@@ -2864,6 +3074,9 @@ function generateTrainingPack({
     walkthroughBlocks,
     glossaryItems,
     quizItems,
+    programTheory,
+    functionDeepDives,
+    lifecyclePlaybook,
     level: safeLevel,
     locale: activeLocale,
     projectName,
@@ -2880,6 +3093,10 @@ function generateTrainingPack({
     walkthroughBlocks,
     glossaryItems,
     quizItems,
+    programTheory,
+    functionDeepDives,
+    lifecyclePlaybook,
+    responseProtocol,
     codeSnippet: analysis.lines.slice(0, 250).join('\n'),
     summary: {
       filename: analysis.filename,
@@ -2895,6 +3112,9 @@ function generateTrainingPack({
       sceneCount: motionJson.scenes.length,
       glossaryCount: glossaryItems.length,
       quizCount: quizItems.length,
+      theoryPillarCount: programTheory.pillars.length,
+      functionDeepDiveCount: functionDeepDives.length,
+      lifecyclePhaseCount: lifecyclePlaybook.length,
       concepts: analysis.concepts,
     },
   };

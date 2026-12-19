@@ -1352,18 +1352,54 @@ function buildExportPayloadFromTrainingPack(pack) {
   const codeSnippet = String(pack?.codeSnippet || '');
   const htmlContent = String(pack?.htmlContent || '');
 
-  const sections = walkthrough.length > 0
-    ? walkthrough.map((blk) => ({
-        heading: blk.title,
-        badge: `${blk.badge} · ${blk.lines}`,
-        body: blk.summary,
-        tip: blk.tip,
-      }))
-    : scenes.map((sc) => ({
-        heading: sc.calloutTitle || sc.title,
-        badge: sc.chapterLabel || '',
-        body: sc.calloutBody || '',
-      }));
+  const theoryPillars = Array.isArray(pack?.programTheory?.pillars) ? pack.programTheory.pillars : [];
+  const functionDives = Array.isArray(pack?.functionDeepDives) ? pack.functionDeepDives : [];
+  const lifecyclePhases = Array.isArray(pack?.lifecyclePlaybook) ? pack.lifecyclePlaybook : [];
+
+  const sections = [
+    ...(walkthrough.length > 0
+      ? walkthrough.map((blk) => ({
+          heading: blk.title,
+          badge: `${blk.badge} · ${blk.lines}`,
+          body: blk.summary,
+          tip: blk.tip,
+        }))
+      : scenes.map((sc) => ({
+          heading: sc.calloutTitle || sc.title,
+          badge: sc.chapterLabel || '',
+          body: sc.calloutBody || '',
+        }))),
+    ...(theoryPillars.length > 0
+      ? [
+          {
+            heading: locale === 'ja' ? 'なぜこのプログラムが成り立つのか（理論と実践）' : 'Why This Program Works (Theory & Practice)',
+            badge: 'THEORY',
+            body: String(pack?.programTheory?.intro || ''),
+            bullets: theoryPillars.map((p) => `${p.badge} ${p.title}: ${p.theory} / ${p.practice}`),
+          },
+        ]
+      : []),
+    ...(functionDives.length > 0
+      ? [
+          {
+            heading: locale === 'ja' ? 'なぜその関数・構文を使うのか（理論・仕組み・実践・代替案）' : 'Why Each Function & Construct Is Used',
+            badge: 'DEEP DIVE',
+            body: '',
+            bullets: functionDives.slice(0, 6).map((d) => `${d.name} (${d.lineRange}): ${d.whyTheory} | ${d.practiceAndPitfalls}`),
+          },
+        ]
+      : []),
+    ...(lifecyclePhases.length > 0
+      ? [
+          {
+            heading: locale === 'ja' ? '開発全 6 工程の仕組みと思考法（想像→企画→PM→開発→QA→セキュリティ→運用）' : '6-Phase Software Engineering Lifecycle Playbook',
+            badge: 'LIFECYCLE',
+            body: '',
+            bullets: lifecyclePhases.map((ph) => `Phase ${ph.stepNumber} ${ph.title}: ${ph.goal} / ${ph.mindset}`),
+          },
+        ]
+      : []),
+  ];
 
   const slides = [
     ...scenes.map((sc) => ({
@@ -1372,6 +1408,36 @@ function buildExportPayloadFromTrainingPack(pack) {
       body: sc.calloutBody || '',
       bullets: Array.isArray(sc.focusLines) ? [`Focus lines: L${sc.focusLines[0]}–L${sc.focusLines[1]}`] : [],
     })),
+    ...(theoryPillars.length > 0
+      ? [
+          {
+            title: locale === 'ja' ? 'なぜこのプログラムが成り立つのか（理論と実践）' : 'Why This Program Works',
+            subtitle: 'Theory & Practice',
+            body: String(pack?.programTheory?.intro || ''),
+            bullets: theoryPillars.map((p) => `${p.badge}: ${p.title}`),
+          },
+        ]
+      : []),
+    ...(functionDives.length > 0
+      ? [
+          {
+            title: locale === 'ja' ? 'なぜその関数・構文を使うのか（理論と代替案）' : 'Why Each Function & Construct Is Used',
+            subtitle: 'Function Deep Dive',
+            body: '',
+            bullets: functionDives.slice(0, 4).map((d) => `${d.name} (${d.lineRange}): ${d.whyTheory}`),
+          },
+        ]
+      : []),
+    ...(lifecyclePhases.length > 0
+      ? [
+          {
+            title: locale === 'ja' ? '開発全 6 工程の仕組みと思考法' : '6-Phase Engineering Lifecycle',
+            subtitle: 'Planning -> PM -> Dev -> QA -> Security -> Ops',
+            body: '',
+            bullets: lifecyclePhases.map((ph) => `${ph.stepNumber}. ${ph.title} — ${ph.mindset}`),
+          },
+        ]
+      : []),
     ...walkthrough.map((blk) => ({
       title: blk.title,
       subtitle: `${blk.badge} (${blk.lines})`,

@@ -93,7 +93,7 @@ function renderSidebarHtml({
   hasApiKey = false,
   activeGenre = 'core',
   couponFeedback = null,
-  version = '1.2.96',
+  version = '1.2.97',
 }) {
   const { locale: activeLocale, dict: t } = getMessages(locale);
   const activePreset = normalizePreset(preset, 'balanced');

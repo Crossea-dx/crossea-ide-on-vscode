@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.97
+- **Deep Training Mode Curriculum (`src/trainingCurriculum.js`, `src/trainingGenerator.js`, `src/officeExporter.js`)**:
+  - **Program Theory & Practice (`programTheory`)**: Explains WHY the program works across 4 engineering pillars (Input->Contract->Transform->Output, Runtime Execution Model, Modularity/Coupling, Failure Boundaries) tailored to `beginner`, `student`, and `new_hire`.
+  - **Why-This-Function 4-Axis Deep Dives (`functionDeepDives`)**: Analyzes every extracted function/class/route and key API with Why Used (Theory), How It Works, Practice & Pitfalls, and Alternatives & Trade-offs.
+  - **Full 6-Phase Software Engineering Lifecycle Playbook (`lifecyclePlaybook`)**: Interactive 6-phase tabs (auto-expanded in print/PDF) covering Ideation->Planning, PM Decomposition & Governance, Engineering Execution under PM Direction, Pre-Release QA & Release Gates, Security-by-Design & Defense-in-Depth, and Release/Observability—connected directly to the analyzed source file.
+  - **5-Question Comprehension Self-Check & Multi-Format Export Propagation**: Expanded quiz to 5 questions (code, function theory, PM/QA/security) and wired Theory & Practice + 6-Phase Lifecycle directly into `.docx`, `.pptx`, `.pdf`, 16:9 HTML Slides, and Google Docs/Slides/Sheets exports.
+
 ## 1.2.96
 - **Token-Proportional Metering Transparency (`src/core.js`, `src/sidebar.js`, `src/i18n.js`)**:
   - Updated `normalizeRecentActivity()` in `src/core.js` to preserve sanitized non-negative integer `tokens` on every activity ledger item.

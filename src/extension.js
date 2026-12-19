@@ -55,7 +55,7 @@ const SIDEBAR_VIEW_ID = 'crosseaIdeOn.controlPanel';
  * @param {import('vscode').ExtensionContext} context
  */
 function activate(context) {
-  const extensionVersion = String(context.extension?.packageJSON?.version || '1.2.96');
+  const extensionVersion = String(context.extension?.packageJSON?.version || '1.2.97');
   let latestOverview = null;
   let detectedProject = null;
   let lastNotifiedBillingState = 'ok';

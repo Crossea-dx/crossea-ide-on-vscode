@@ -546,7 +546,7 @@ test('formatStatusBarState renders ok, low_balance, quota_exceeded, and unauthen
   assert.match(inactive.pricingUrl, /reason=subscription_inactive/);
 });
 
-test('package-vsix.mjs generates OPC-compliant [Content_Types].xml and bundles v1.2.96 modules', () => {
+test('package-vsix.mjs generates OPC-compliant [Content_Types].xml and bundles v1.2.97 modules', () => {
   const pkgScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'package-vsix.mjs'), 'utf8');
   assert.doesNotMatch(pkgScript, /Default Extension="\./, 'OPC Default Extension attributes must not start with a dot');
   assert.match(pkgScript, /Default Extension="json"/);
@@ -573,12 +573,12 @@ test('mergeWorkspaceMcpConfig preserves existing MCP servers and writes zero sec
   assert.equal(merged.servers['crossea-ide-on'].headers, undefined);
 });
 
-test('package.json v1.2.96 declares all commands, editor context menu, preset & training config, and matches extension.js', () => {
+test('package.json v1.2.97 declares all commands, editor context menu, preset & training config, and matches extension.js', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
   const extSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'extension.js'), 'utf8');
 
   assert.equal(pkg.name, 'crossea-ide-on');
-  assert.equal(pkg.version, '1.2.96');
+  assert.equal(pkg.version, '1.2.97');
   assert.match(pkg.scripts.check, /src\/commandsCatalog\.js/);
   assert.match(pkg.scripts.check, /src\/trainingGenerator\.js/);
   assert.match(pkg.scripts.check, /src\/officeExporter\.js/);
@@ -1154,7 +1154,7 @@ test('generateTrainingPack creates valid Motion DSL v2.0 (0 connector-block over
     assert.ok(pack.motionJson.graph.edges.length >= 4);
     assert.ok(pack.motionJson.scenes.length >= 4);
     assert.equal(pack.summary.level, level);
-    assert.equal(pack.summary.quizCount, 3);
+    assert.equal(pack.summary.quizCount, 5);
     assert.ok(pack.summary.importCount >= 1);
     assert.ok(pack.summary.symbolCount >= 2);
     assert.ok(pack.summary.controlFlowCount >= 2);
@@ -1607,7 +1607,7 @@ test('officeExporter generates valid OOXML .docx and .pptx ZIP archives, 16:9 HT
     assert.ok(typeof g.explanation === 'string' && g.explanation.length > 0);
     assert.equal(g.explanation, g.definition);
   }
-  assert.ok(payload.quiz.length === 3);
+  assert.ok(payload.quiz.length === 5);
   for (const q of payload.quiz) {
     assert.ok(Number.isInteger(q.answerIndex));
     assert.equal(q.answerIndex, q.correctIndex);
@@ -1694,7 +1694,7 @@ test('trainingGenerator redacts secrets (ZDR) from HTML/codeSnippet and calls /a
   assert.ok(sentBody.code.includes('[REDACTED]'));
 });
 
-test('v1.2.96 normalizeRecentActivity preserves tokens and formatCompactTokens formats cleanly', () => {
+test('v1.2.97 normalizeRecentActivity preserves tokens and formatCompactTokens formats cleanly', () => {
   const normalized = normalizeRecentActivity([
     { id: 't1', toolName: 'cop_audit_web_site', credits: 3, tokens: 9420, timestamp: '2026-12-19T10:00:00Z', status: 'ok' },
     { id: 't2', toolName: 'ide_redeem_coupon', credits: -500, bonusCredits: 500, tokens: 0, timestamp: '2026-12-19T10:01:00Z', status: 'ok' },
@@ -1718,7 +1718,7 @@ test('v1.2.96 normalizeRecentActivity preserves tokens and formatCompactTokens f
   assert.equal(formatCompactTokens(1250000), '1.3M tok');
 });
 
-test('v1.2.96 renderSidebarHtml renders token-proportional activity ledger (-3 cr (9.4k tok)) and 10-language creditPolicyNote', () => {
+test('v1.2.97 renderSidebarHtml renders token-proportional activity ledger (-3 cr (9.4k tok)) and 10-language creditPolicyNote', () => {
   const htmlDefault = renderSidebarHtml({
     nonce: 'v1296nonce',
     locale: 'ja',
@@ -1740,7 +1740,7 @@ test('v1.2.96 renderSidebarHtml renders token-proportional activity ledger (-3 c
     },
   });
 
-  assert.match(htmlDefault, /v1\.2\.96/);
+  assert.match(htmlDefault, /v1\.2\.97/);
   assert.match(htmlDefault, /-3 cr \(9\.4k tok\)/);
   assert.match(htmlDefault, /-1 cr \(850 tok\)/);
   assert.match(htmlDefault, /\+500 cr/);
@@ -1753,7 +1753,7 @@ test('v1.2.96 renderSidebarHtml renders token-proportional activity ledger (-3 c
     const html = renderSidebarHtml({
       nonce: `nonce_${loc.id}`,
       locale: loc.id,
-      version: '1.2.96',
+      version: '1.2.97',
     });
     const expectedEscapedNote = MESSAGES[loc.id].creditPolicyNote
       .replaceAll('&', '&amp;')
@@ -1766,7 +1766,7 @@ test('v1.2.96 renderSidebarHtml renders token-proportional activity ledger (-3 c
   }
 });
 
-test('v1.2.96 commandsCatalog aligns all 36 command credit hints (only 5 control/billing/coupon commands are 0 cr)', () => {
+test('v1.2.97 commandsCatalog aligns all 36 command credit hints (only 5 control/billing/coupon commands are 0 cr)', () => {
   const bySlash = new Map(CUSTOM_COMMANDS.map((c) => [c.slash, c]));
   assert.equal(CUSTOM_COMMANDS.length, 36);
 
@@ -1806,4 +1806,71 @@ test('v1.2.96 commandsCatalog aligns all 36 command credit hints (only 5 control
   assert.equal(coreCmds.find((c) => c.slash === '/crossea').creditsHint, '1 cr〜');
   assert.equal(coreCmds.find((c) => c.slash === '/crossea-panel').creditsHint, '0 cr');
   assert.equal(coreCmds.find((c) => c.slash === '/crossea-course').creditsHint, '1-5 cr〜');
+});
+
+test('v1.2.97 Training Mode generates Program Theory (4 pillars), Why-This-Function deep dives, 6-Phase Lifecycle Playbook, 5-question quiz & exports them to DOCX/PPTX', () => {
+  const sampleTs = [
+    'import { Router } from "express";',
+    'export async function checkoutOrder(orderId: string, amount: number) {',
+    '  if (amount <= 0) throw new Error("invalid");',
+    '  try {',
+    '    const res = await fetch("https://pay.example.com/charge", { method: "POST" });',
+    '    return await res.json();',
+    '  } catch (err) {',
+    '    return { ok: false };',
+    '  }',
+    '}',
+  ].join('\n');
+
+  const pack = generateTrainingPack({
+    filename: 'src/checkout.ts',
+    code: sampleTs,
+    language: 'typescript',
+    level: 'new_hire',
+    locale: 'ja',
+    projectName: 'ShopCore',
+    nonce: 'v1297nonce',
+  });
+
+  assert.equal(pack.programTheory.pillars.length, 4);
+  assert.equal(pack.summary.theoryPillarCount, 4);
+  assert.ok(pack.functionDeepDives.length >= 1);
+  assert.equal(pack.functionDeepDives[0].name, 'checkoutOrder');
+  assert.ok(pack.functionDeepDives[0].whyTheory.length > 20);
+  assert.ok(pack.functionDeepDives[0].howItWorks.length > 20);
+  assert.ok(pack.functionDeepDives[0].practiceAndPitfalls.length > 20);
+  assert.ok(pack.functionDeepDives[0].alternatives.length > 10);
+
+  assert.equal(pack.lifecyclePlaybook.length, 6);
+  assert.deepEqual(
+    pack.lifecyclePlaybook.map((p) => p.phaseId),
+    [
+      'ideation_planning',
+      'pm_governance',
+      'engineering_execution',
+      'qa_release_gates',
+      'security_architecture',
+      'release_observability',
+    ]
+  );
+  assert.equal(pack.quizItems.length, 5);
+  assert.equal(pack.summary.quizCount, 5);
+  assert.equal(pack.responseProtocol.version, '1.2.97');
+
+  assert.match(pack.htmlContent, /id="theory-section"/);
+  assert.match(pack.htmlContent, /id="deepdive-section"/);
+  assert.match(pack.htmlContent, /id="lifecycle-section"/);
+  assert.match(pack.htmlContent, /data-lc-tab="ideation_planning"/);
+  assert.match(pack.htmlContent, /data-lc-tab="security_architecture"/);
+  assert.match(pack.htmlContent, /data-quiz-check="4"/);
+
+  // Verify buildExportPayloadFromTrainingPack propagates Theory & 6-Phase Lifecycle into DOCX
+  const payload = buildExportPayloadFromTrainingPack(pack);
+  assert.ok(payload.sections.some((s) => s.heading.includes('なぜこのプログラムが成り立つのか')));
+  assert.ok(payload.sections.some((s) => s.heading.includes('開発全 6 工程')));
+  const docxBuf = buildDocxBuffer(payload);
+  const docxEntries = parseZipEntries(docxBuf);
+  const docXml = docxEntries.get('word/document.xml') || '';
+  assert.match(docXml, /なぜこのプログラムが成り立つのか/);
+  assert.match(docXml, /開発全 6 工程/);
 });
