@@ -1,6 +1,7 @@
 'use strict';
 
-const { SUPPORTED_LOCALES, getMessages } = require('./i18n');
+const { SUPPORTED_LOCALES, getMessages, getQuickActions } = require('./i18n');
+const { VALID_PRESETS, normalizePreset } = require('./core');
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -11,6 +12,35 @@ function escapeHtml(value) {
     .replaceAll("'", '&#39;');
 }
 
+function getPresetLabel(presetId, t) {
+  switch (presetId) {
+    case 'balanced':
+      return t.presetBalanced;
+    case 'web_craft':
+      return t.presetWebCraft;
+    case 'mobile_app':
+      return t.presetMobileApp;
+    case 'native_game':
+      return t.presetNativeGame;
+    case 'ai_gemini4':
+      return t.presetAiGemini4;
+    default:
+      return presetId;
+  }
+}
+
+function formatShortTimestamp(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '—';
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return s.slice(0, 16);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mi = String(d.getMinutes()).padStart(2, '0');
+  return `${mm}/${dd} ${hh}:${mi}`;
+}
+
 /**
  * Render self-contained, strict-CSP HTML for the VS Code / Cursor / Windsurf Activity Bar WebviewView.
  */
@@ -18,11 +48,17 @@ function renderSidebarHtml({
   nonce,
   locale,
   alwaysOn = true,
+  preset = 'balanced',
+  detectedProject = null,
   overview = null,
+  recentActivity = null,
   hasApiKey = false,
-  version = '1.2.1',
+  version = '1.2.9',
 }) {
   const { locale: activeLocale, dict: t } = getMessages(locale);
+  const activePreset = normalizePreset(preset, 'balanced');
+  const quickActions = getQuickActions(activeLocale);
+
   const planText =
     overview && overview.ok
       ? String(overview.planName || overview.tierId || 'FREE').toUpperCase()
@@ -36,10 +72,77 @@ function renderSidebarHtml({
       ? `${Number(overview.topUpBalance).toLocaleString()} cr`
       : null;
 
+  const activityItems = Array.isArray(recentActivity)
+    ? recentActivity.slice(0, 5)
+    : overview && overview.ok && Array.isArray(overview.recentActivity)
+      ? overview.recentActivity.slice(0, 5)
+      : [];
+
   const localeOptions = SUPPORTED_LOCALES.map(
     (loc) =>
       `<option value="${escapeHtml(loc.id)}"${loc.id === activeLocale ? ' selected' : ''}>${escapeHtml(loc.label)}</option>`
   ).join('');
+
+  const presetButtons = VALID_PRESETS.map((id) => {
+    const isActive = id === activePreset;
+    return `<button type="button" class="preset-btn ${isActive ? 'is-active' : ''}" data-preset="${escapeHtml(id)}" aria-pressed="${isActive ? 'true' : 'false'}">${escapeHtml(getPresetLabel(id, t))}</button>`;
+  }).join('');
+
+  const quickActionButtons = quickActions
+    .map(
+      (qa) =>
+        `<button type="button" class="qa-btn" data-quick-action="${escapeHtml(qa.id)}" title="${escapeHtml(qa.prompt)}"><span class="qa-label">${escapeHtml(qa.label)}</span><span class="qa-arrow" aria-hidden="true">&rarr;</span></button>`
+    )
+    .join('');
+
+  const needsRecommendedPreset = Boolean(
+    detectedProject &&
+      detectedProject.recommendedPreset &&
+      normalizePreset(detectedProject.recommendedPreset, null) &&
+      activePreset !== detectedProject.recommendedPreset
+  );
+
+  const detectedProjectBanner = detectedProject
+    ? `<section class="card project-banner" aria-label="${escapeHtml(t.detectedProjectTitle)}">
+        <div class="row">
+          <div>
+            <div class="eyebrow">${escapeHtml(t.detectedProjectTitle)}</div>
+            <div class="title">${escapeHtml(detectedProject.label)}</div>
+          </div>
+          ${
+            needsRecommendedPreset
+              ? `<span class="pill pill-accent">${escapeHtml(getPresetLabel(detectedProject.recommendedPreset, t))}</span>`
+              : `<span class="pill pill-on">${escapeHtml(t.recommendedActiveBadge)}</span>`
+          }
+        </div>
+        ${
+          needsRecommendedPreset
+            ? `<button id="apply-recommended-btn" type="button" class="btn btn-primary" data-recommended-preset="${escapeHtml(detectedProject.recommendedPreset)}">${escapeHtml(t.applyRecommendedBtn)} (${escapeHtml(getPresetLabel(detectedProject.recommendedPreset, t))})</button>`
+            : ''
+        }
+      </section>`
+    : '';
+
+  const activityListHtml =
+    activityItems.length > 0
+      ? `<ul class="ledger-list">${activityItems
+          .map((item) => {
+            const creditsNum = Number(item.credits || 0);
+            const creditLabel = creditsNum > 0 ? `-${creditsNum} cr` : '0 cr';
+            const statusClass = String(item.status || 'ok').toLowerCase() === 'ok' ? 'status-ok' : 'status-warn';
+            return `<li class="ledger-item">
+              <div class="ledger-main">
+                <span class="status-dot ${statusClass}" aria-hidden="true"></span>
+                <code class="ledger-tool">${escapeHtml(item.toolName)}</code>
+              </div>
+              <div class="ledger-meta">
+                <span class="ledger-cr">${escapeHtml(creditLabel)}</span>
+                <span class="ledger-time">${escapeHtml(formatShortTimestamp(item.timestamp))}</span>
+              </div>
+            </li>`;
+          })
+          .join('')}</ul>`
+      : `<p class="muted">${escapeHtml(t.recentActivityEmpty)}</p>`;
 
   return `<!doctype html>
 <html lang="${escapeHtml(activeLocale)}">
@@ -57,11 +160,13 @@ function renderSidebarHtml({
       --border: var(--vscode-panel-border, #3c3c3c);
       --accent: #1e4d5c;
       --accent-hover: #256175;
+      --accent-soft: rgba(30, 77, 92, 0.22);
       --btn-fg: #ffffff;
       --btn-sec-bg: var(--vscode-button-secondaryBackground, #3a3d41);
       --btn-sec-fg: var(--vscode-button-secondaryForeground, #ffffff);
       --on-color: #1f8a5b;
       --off-color: #7c8590;
+      --warn-color: #d99026;
     }
     * { box-sizing: border-box; }
     body {
@@ -82,7 +187,7 @@ function renderSidebarHtml({
       padding-bottom: 8px;
       border-bottom: 1px solid var(--border);
     }
-    .brand { display: flex; align-items: center; gap: 8px; }
+    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .brand h1 { margin: 0; font-size: 13.5px; font-weight: 700; }
     .brand p { margin: 0; font-size: 11px; color: var(--muted); }
     .lang {
@@ -102,6 +207,17 @@ function renderSidebarHtml({
       flex-direction: column;
       gap: 8px;
     }
+    .project-banner {
+      border-left: 3px solid var(--accent);
+      background: rgba(30, 77, 92, 0.1);
+    }
+    .eyebrow {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .title { margin: 0; font-size: 12.5px; font-weight: 600; }
     .pill {
@@ -111,9 +227,11 @@ function renderSidebarHtml({
       padding: 2px 7px;
       border-radius: 999px;
       width: fit-content;
+      white-space: nowrap;
     }
     .pill-on { background: rgba(31, 138, 91, 0.18); color: var(--on-color); }
     .pill-off { background: rgba(124, 133, 144, 0.22); color: var(--off-color); }
+    .pill-accent { background: var(--accent-soft); color: var(--fg); border: 1px solid var(--accent); }
     .switch {
       position: relative;
       width: 44px;
@@ -138,6 +256,28 @@ function renderSidebarHtml({
     }
     .switch.is-on .thumb { transform: translateX(20px); }
     .muted { margin: 0; font-size: 11.5px; color: var(--muted); }
+    .divider { border: 0; border-top: 1px solid var(--border); margin: 2px 0; }
+    .preset-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .preset-btn {
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .preset-btn:hover { border-color: var(--accent); }
+    .preset-btn.is-active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--btn-fg);
+    }
     .notice {
       border-left: 3px solid var(--accent);
       background: rgba(30, 77, 92, 0.12);
@@ -148,6 +288,25 @@ function renderSidebarHtml({
       background: rgba(30, 77, 92, 0.2);
     }
     .notice-title { font-size: 12px; font-weight: 700; margin: 0; }
+    .qa-list { display: flex; flex-direction: column; gap: 5px; }
+    .qa-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+    }
+    .qa-btn:hover { border-color: var(--accent); background: rgba(30, 77, 92, 0.14); }
+    .qa-arrow { color: var(--muted); font-weight: 700; }
     .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .metric {
       background: var(--bg);
@@ -179,6 +338,38 @@ function renderSidebarHtml({
       padding: 0;
     }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .ledger-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .ledger-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 5px 7px;
+    }
+    .ledger-main { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .status-ok { background: var(--on-color); }
+    .status-warn { background: var(--warn-color); }
+    .ledger-tool {
+      font-family: var(--vscode-editor-font-family, monospace);
+      font-size: 11px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ledger-meta { display: flex; align-items: center; gap: 6px; flex-shrink: 0; font-size: 10.5px; }
+    .ledger-cr { font-weight: 700; color: var(--fg); }
+    .ledger-time { color: var(--muted); }
     .cmd-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
     .cmd-list li {
       background: var(--bg);
@@ -215,6 +406,8 @@ function renderSidebarHtml({
       </select>
     </header>
 
+    ${detectedProjectBanner}
+
     <section class="card">
       <div class="row">
         <div>
@@ -235,11 +428,27 @@ function renderSidebarHtml({
         </button>
       </div>
       <p class="muted">${escapeHtml(alwaysOn ? t.descOn : t.descOff)}</p>
+      <hr class="divider" />
+      <div class="row">
+        <h2 class="title">${escapeHtml(t.presetTitle)}</h2>
+        ${hasApiKey ? `<span class="pill pill-on">${escapeHtml(t.cloudSyncedHint)}</span>` : ''}
+      </div>
+      <div class="preset-grid" role="group" aria-label="${escapeHtml(t.presetTitle)}">
+        ${presetButtons}
+      </div>
     </section>
 
     <section class="card notice ${alwaysOn ? '' : 'notice-off'}">
       <p class="notice-title">${escapeHtml(t.slashNoticeTitle)}</p>
       <p class="muted" style="color: var(--fg);">${escapeHtml(t.slashNoticeBody)}</p>
+    </section>
+
+    <section class="card">
+      <h2 class="title">${escapeHtml(t.quickActionsTitle)}</h2>
+      <div class="qa-list">
+        ${quickActionButtons}
+      </div>
+      <button id="audit-file-btn" type="button" class="btn btn-sec">${escapeHtml(t.auditFileBtn)}</button>
     </section>
 
     <section class="card">
@@ -264,13 +473,23 @@ function renderSidebarHtml({
             </div>`
           : `<p class="muted">${escapeHtml(t.notConfigured)}</p>`
       }
+      ${
+        !hasApiKey
+          ? `<button id="signin-browser-btn" type="button" class="btn btn-primary">${escapeHtml(t.signInBrowserBtn)}</button>`
+          : ''
+      }
       <div class="grid2">
-        <button id="charge-btn" type="button" class="btn btn-primary">${escapeHtml(t.chargeBtn)}</button>
+        <button id="charge-btn" type="button" class="btn ${hasApiKey ? 'btn-primary' : 'btn-sec'}">${escapeHtml(t.chargeBtn)}</button>
         <button id="pricing-btn" type="button" class="btn btn-sec">${escapeHtml(t.pricingBtn)}</button>
       </div>
       <button id="key-btn" type="button" class="btn btn-sec">
-        ${escapeHtml(hasApiKey ? t.clearKeyBtn : t.setKeyBtn)}
+        ${escapeHtml(hasApiKey ? t.clearKeyBtn : t.manualKeyBtn)}
       </button>
+    </section>
+
+    <section class="card">
+      <h2 class="title">${escapeHtml(t.recentActivityTitle)}</h2>
+      ${activityListHtml}
     </section>
 
     <section class="card">
@@ -291,6 +510,9 @@ function renderSidebarHtml({
     const vscode = acquireVsCodeApi();
     const send = (type, payload) => vscode.postMessage({ type, ...(payload || {}) });
     document.getElementById('toggle-btn')?.addEventListener('click', () => send('toggleAlwaysOn'));
+    document.getElementById('apply-recommended-btn')?.addEventListener('click', () => send('applyRecommendedPreset'));
+    document.getElementById('audit-file-btn')?.addEventListener('click', () => send('auditActiveFile'));
+    document.getElementById('signin-browser-btn')?.addEventListener('click', () => send('signInBrowser'));
     document.getElementById('refresh-btn')?.addEventListener('click', () => send('refreshBalance'));
     document.getElementById('charge-btn')?.addEventListener('click', () => send('openTopUp'));
     document.getElementById('pricing-btn')?.addEventListener('click', () => send('openPricing'));
@@ -299,6 +521,12 @@ function renderSidebarHtml({
     document.getElementById('mcp-btn')?.addEventListener('click', () => send('configureWorkspaceMcp'));
     document.getElementById('key-btn')?.addEventListener('click', () => send(${hasApiKey ? "'clearApiKey'" : "'setApiKey'"}));
     document.getElementById('locale-select')?.addEventListener('change', (ev) => send('setLocale', { locale: ev.target.value }));
+    document.querySelectorAll('[data-preset]').forEach((el) => {
+      el.addEventListener('click', () => send('switchPreset', { preset: el.getAttribute('data-preset') }));
+    });
+    document.querySelectorAll('[data-quick-action]').forEach((el) => {
+      el.addEventListener('click', () => send('runQuickAction', { actionId: el.getAttribute('data-quick-action') }));
+    });
   </script>
 </body>
 </html>`;
@@ -306,4 +534,6 @@ function renderSidebarHtml({
 
 module.exports = {
   renderSidebarHtml,
+  getPresetLabel,
+  formatShortTimestamp,
 };

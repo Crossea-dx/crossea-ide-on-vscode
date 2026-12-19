@@ -1,17 +1,31 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const path = require('node:path');
 const vscode = require('vscode');
 const {
   SECRET_STORAGE_KEY,
+  VALID_PRESETS,
+  normalizePreset,
   resolveTrustedEndpoint,
   buildPortalUrls,
+  createAuthStateManager,
+  buildBrowserSignInUrl,
+  parseAuthCallbackUri,
   fetchBillingOverview,
+  updateCloudProfile,
   formatStatusBarState,
   mergeWorkspaceMcpConfig,
 } = require('./core');
-const { resolveLocale } = require('./i18n');
-const { renderSidebarHtml } = require('./sidebar');
+const { resolveLocale, getMessages, getQuickActions } = require('./i18n');
+const { renderSidebarHtml, getPresetLabel } = require('./sidebar');
+const { detectWorkspaceProjectStack } = require('./projectDetector');
+const {
+  DIAGNOSTIC_SOURCE,
+  analyzeSourceCode,
+  fetchServerQuickAudit,
+  mergeDiagnostics,
+} = require('./diagnostics');
 
 const MCP_PROVIDER_ID = 'crossea.ide-on';
 const SIDEBAR_VIEW_ID = 'crosseaIdeOn.controlPanel';
@@ -20,35 +34,99 @@ const SIDEBAR_VIEW_ID = 'crosseaIdeOn.controlPanel';
  * @param {import('vscode').ExtensionContext} context
  */
 function activate(context) {
-  const extensionVersion = String(context.extension?.packageJSON?.version || '1.2.1');
+  const extensionVersion = String(context.extension?.packageJSON?.version || '1.2.9');
   let latestOverview = null;
+  let detectedProject = null;
   let lastNotifiedBillingState = 'ok';
   let pollTimer = null;
   let activeSidebarView = null;
+  let isApplyingCloudProfile = false;
   let selectedLocale = resolveLocale(vscode.env && vscode.env.language ? vscode.env.language : 'en');
+  const authStateManager = createAuthStateManager();
+  const findingsByUri = new Map();
 
   const getConfig = () => {
     const cfg = vscode.workspace.getConfiguration('crosseaIdeOn');
     const alwaysOn = Boolean(cfg.get('alwaysOn', true));
+    const preset = normalizePreset(cfg.get('preset', 'balanced'), 'balanced');
     const { endpointUrl, hubOrigin } = resolveTrustedEndpoint(cfg.get('endpointUrl'));
     const rawPoll = Number(cfg.get('pollIntervalSeconds', 300));
     const pollIntervalMs = Math.max(60, Math.min(3600, Number.isFinite(rawPoll) ? rawPoll : 300)) * 1000;
-    return { alwaysOn, endpointUrl, hubOrigin, pollIntervalMs };
+    return { alwaysOn, preset, endpointUrl, hubOrigin, pollIntervalMs };
   };
+
+  async function refreshDetectedProject() {
+    if (!vscode.workspace || !vscode.workspace.fs) return null;
+    try {
+      detectedProject = await detectWorkspaceProjectStack(
+        vscode.workspace.workspaceFolders,
+        vscode.workspace.fs,
+        vscode.Uri
+      );
+    } catch {
+      detectedProject = null;
+    }
+    return detectedProject;
+  }
 
   async function renderSidebar() {
     if (!activeSidebarView) return;
-    const { alwaysOn } = getConfig();
+    const { alwaysOn, preset } = getConfig();
     const hasApiKey = Boolean(await context.secrets.get(SECRET_STORAGE_KEY));
     const nonce = crypto.randomBytes(16).toString('hex');
     activeSidebarView.webview.html = renderSidebarHtml({
       nonce,
       locale: selectedLocale,
       alwaysOn,
+      preset,
+      detectedProject,
       overview: latestOverview,
+      recentActivity: latestOverview && latestOverview.ok ? latestOverview.recentActivity : [],
       hasApiKey,
       version: extensionVersion,
     });
+  }
+
+  async function syncProfileToCloud(patch) {
+    const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
+    if (!savedKey) return;
+    const { hubOrigin } = getConfig();
+    await updateCloudProfile({ hubOrigin, apiKey: savedKey, patch }).catch(() => {});
+  }
+
+  async function applyPresetSelection(nextPreset) {
+    const validPreset = normalizePreset(nextPreset, null);
+    if (!validPreset) return;
+    const cfg = vscode.workspace.getConfiguration('crosseaIdeOn');
+    isApplyingCloudProfile = true;
+    try {
+      await cfg.update('preset', validPreset, vscode.ConfigurationTarget.Global);
+    } finally {
+      isApplyingCloudProfile = false;
+    }
+    didChangeEmitter.fire();
+    applyStatusBar();
+    await renderSidebar();
+    await syncProfileToCloud({ preset: validPreset });
+  }
+
+  async function executeQuickActionPrompt(prompt) {
+    const cleanPrompt = String(prompt || '').trim();
+    if (!cleanPrompt) return;
+    const { dict: t } = getMessages(selectedLocale);
+    if (vscode.env && vscode.env.clipboard && typeof vscode.env.clipboard.writeText === 'function') {
+      await vscode.env.clipboard.writeText(cleanPrompt);
+    }
+    try {
+      await vscode.commands.executeCommand('workbench.action.chat.open', { query: cleanPrompt });
+    } catch {
+      try {
+        await vscode.commands.executeCommand('workbench.action.chat.open');
+      } catch {
+        // Gracefully ignore when host IDE does not expose workbench.action.chat.open
+      }
+    }
+    vscode.window.showInformationMessage(`${t.quickActionCopiedToast}${cleanPrompt}`);
   }
 
   // 1. Register Remote MCP Server Definition Provider (VS Code 1.99+ / Copilot MCP auto-discovery)
@@ -91,7 +169,7 @@ function activate(context) {
     context.subscriptions.push(providerReg);
   }
 
-  // 1b. Left Activity Bar WebviewView Provider (Always-ON/OFF toggle, /crossea guide, Commands & Credits)
+  // 1b. Left Activity Bar WebviewView Provider
   if (vscode.window && typeof vscode.window.registerWebviewViewProvider === 'function') {
     context.subscriptions.push(
       vscode.window.registerWebviewViewProvider(SIDEBAR_VIEW_ID, {
@@ -108,6 +186,21 @@ function activate(context) {
             switch (msg.type) {
               case 'toggleAlwaysOn':
                 await vscode.commands.executeCommand('crosseaIdeOn.toggleAlwaysOn');
+                break;
+              case 'switchPreset':
+                await vscode.commands.executeCommand('crosseaIdeOn.switchPreset', msg.preset);
+                break;
+              case 'applyRecommendedPreset':
+                await vscode.commands.executeCommand('crosseaIdeOn.applyRecommendedPreset');
+                break;
+              case 'runQuickAction':
+                await vscode.commands.executeCommand('crosseaIdeOn.runQuickAction', msg.actionId);
+                break;
+              case 'auditActiveFile':
+                await vscode.commands.executeCommand('crosseaIdeOn.auditActiveFile');
+                break;
+              case 'signInBrowser':
+                await vscode.commands.executeCommand('crosseaIdeOn.signInBrowser');
                 break;
               case 'refreshBalance':
                 await vscode.commands.executeCommand('crosseaIdeOn.refreshBalance');
@@ -141,9 +234,157 @@ function activate(context) {
                 break;
             }
           });
-          renderSidebar().catch(() => {});
+          refreshDetectedProject()
+            .then(() => renderSidebar())
+            .catch(() => renderSidebar().catch(() => {}));
         },
       })
+    );
+  }
+
+  // 1c. 1-Click Browser Sign-In URI Handler (<scheme>://crossea.crossea-ide-on/auth?key=tdc_live_...&state=...)
+  if (vscode.window && typeof vscode.window.registerUriHandler === 'function') {
+    context.subscriptions.push(
+      vscode.window.registerUriHandler({
+        async handleUri(uri) {
+          const { dict: t } = getMessages(selectedLocale);
+          const parsed = parseAuthCallbackUri(
+            { path: uri?.path, query: uri?.query },
+            authStateManager
+          );
+          if (!parsed.ok) {
+            vscode.window.showErrorMessage(t.signInInvalidToast);
+            return;
+          }
+          await context.secrets.store(SECRET_STORAGE_KEY, parsed.apiKey);
+          didChangeEmitter.fire();
+          await refreshBalance({ notifyOnLow: false });
+          vscode.window.showInformationMessage(t.signInSuccessToast);
+        },
+      })
+    );
+  }
+
+  // 1d. Editor Diagnostics (Problems Panel / Squiggles) + Lightbulb Quick Fixes
+  const diagnosticCollection = vscode.languages.createDiagnosticCollection('crossea-ide-on');
+  context.subscriptions.push(diagnosticCollection);
+
+  function toVscodeDiagnostics(doc, findings) {
+    const lineCount = Math.max(1, doc.lineCount || 1);
+    return findings.map((f) => {
+      const safeLine = Math.max(0, Math.min(lineCount - 1, Number(f.line) || 0));
+      const lineLen = doc.lineAt(safeLine).text.length;
+      const startCol = Math.max(0, Math.min(lineLen, Number(f.startCol) || 0));
+      const endCol = Math.max(startCol, Math.min(lineLen, Number(f.endCol) || lineLen));
+      const range = new vscode.Range(safeLine, startCol, safeLine, endCol);
+      const sev =
+        f.severity === 'error'
+          ? vscode.DiagnosticSeverity.Error
+          : f.severity === 'info'
+            ? vscode.DiagnosticSeverity.Information
+            : vscode.DiagnosticSeverity.Warning;
+      const diag = new vscode.Diagnostic(range, f.message, sev);
+      diag.code = f.code;
+      diag.source = DIAGNOSTIC_SOURCE;
+      return diag;
+    });
+  }
+
+  async function auditDocument(doc, { includeServer = false, showToast = false } = {}) {
+    if (!doc || !doc.uri) return [];
+    const text = doc.getText();
+    const offlineFindings = analyzeSourceCode(doc.fileName, text);
+    findingsByUri.set(doc.uri.toString(), offlineFindings);
+    diagnosticCollection.set(doc.uri, toVscodeDiagnostics(doc, offlineFindings));
+
+    let finalFindings = offlineFindings;
+    if (includeServer) {
+      const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
+      if (savedKey) {
+        const { hubOrigin } = getConfig();
+        const serverFindings = await fetchServerQuickAudit({
+          hubOrigin,
+          apiKey: savedKey,
+          filename: doc.fileName,
+          text,
+        });
+        if (serverFindings.length > 0) {
+          finalFindings = mergeDiagnostics(offlineFindings, serverFindings);
+          findingsByUri.set(doc.uri.toString(), finalFindings);
+          diagnosticCollection.set(doc.uri, toVscodeDiagnostics(doc, finalFindings));
+        }
+      }
+    }
+
+    if (showToast) {
+      const base = path.basename(doc.fileName || 'file');
+      if (finalFindings.length === 0) {
+        vscode.window.showInformationMessage(`Crossea IDE-ON: ${base} — 0 issues detected.`);
+      } else {
+        vscode.window.showWarningMessage(
+          `Crossea IDE-ON: ${base} — ${finalFindings.length} issue(s) added to the Problems panel.`
+        );
+      }
+    }
+    return finalFindings;
+  }
+
+  if (vscode.languages && typeof vscode.languages.registerCodeActionsProvider === 'function') {
+    context.subscriptions.push(
+      vscode.languages.registerCodeActionsProvider(
+        '*',
+        {
+          provideCodeActions(document, _range, actionContext) {
+            const actions = [];
+            const stored = findingsByUri.get(document.uri.toString()) || [];
+            const diagnostics = Array.isArray(actionContext?.diagnostics) ? actionContext.diagnostics : [];
+
+            for (const diag of diagnostics) {
+              if (diag.source !== DIAGNOSTIC_SOURCE) continue;
+              const line = diag.range.start.line;
+              const matched = stored.find(
+                (f) => f.line === line && String(f.code) === String(diag.code)
+              );
+
+              if (matched && matched.quickFix && typeof matched.quickFix.replacement === 'string') {
+                const fix = new vscode.CodeAction(
+                  `Crossea: ${matched.quickFix.title}`,
+                  vscode.CodeActionKind.QuickFix
+                );
+                const edit = new vscode.WorkspaceEdit();
+                const startCol = Number.isFinite(matched.quickFix.replaceStartCol)
+                  ? matched.quickFix.replaceStartCol
+                  : diag.range.start.character;
+                const endCol = Number.isFinite(matched.quickFix.replaceEndCol)
+                  ? matched.quickFix.replaceEndCol
+                  : diag.range.end.character;
+                edit.replace(document.uri, new vscode.Range(line, startCol, line, endCol), matched.quickFix.replacement);
+                fix.edit = edit;
+                fix.diagnostics = [diag];
+                fix.isPreferred = true;
+                actions.push(fix);
+              }
+
+              const base = path.basename(document.fileName || 'file');
+              const prompt = `/crossea Fix ${String(diag.code || 'issue')} in ${base}:${line + 1} — ${diag.message}`;
+              const askAction = new vscode.CodeAction(
+                'Crossea: Copy AI Fix Prompt (/crossea)',
+                vscode.CodeActionKind.QuickFix
+              );
+              askAction.command = {
+                command: 'crosseaIdeOn.runQuickAction',
+                title: 'Copy Crossea Fix Prompt',
+                arguments: [prompt],
+              };
+              askAction.diagnostics = [diag];
+              actions.push(askAction);
+            }
+
+            return actions;
+          },
+        },
+        { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }
+      )
     );
   }
 
@@ -169,7 +410,7 @@ function activate(context) {
   }
 
   async function refreshBalance({ notifyOnLow = true } = {}) {
-    const { hubOrigin } = getConfig();
+    const { hubOrigin, alwaysOn: localAlwaysOn, preset: localPreset } = getConfig();
     const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
     if (!savedKey) {
       latestOverview = null;
@@ -180,6 +421,28 @@ function activate(context) {
 
     const overview = await fetchBillingOverview({ hubOrigin, apiKey: savedKey });
     latestOverview = overview;
+
+    if (overview.ok && overview.profile) {
+      const cfg = vscode.workspace.getConfiguration('crosseaIdeOn');
+      let profileChanged = false;
+      isApplyingCloudProfile = true;
+      try {
+        if (typeof overview.profile.alwaysOn === 'boolean' && overview.profile.alwaysOn !== localAlwaysOn) {
+          await cfg.update('alwaysOn', overview.profile.alwaysOn, vscode.ConfigurationTarget.Global);
+          profileChanged = true;
+        }
+        if (overview.profile.preset && overview.profile.preset !== localPreset) {
+          await cfg.update('preset', overview.profile.preset, vscode.ConfigurationTarget.Global);
+          profileChanged = true;
+        }
+      } finally {
+        isApplyingCloudProfile = false;
+      }
+      if (profileChanged) {
+        didChangeEmitter.fire();
+      }
+    }
+
     applyStatusBar();
 
     if (
@@ -233,7 +496,7 @@ function activate(context) {
     },
   });
 
-  // 3. Commands (1-click /ide-on, /pricing, /site/ide-on, workspace mcp.json, OS keychain API key)
+  // 3. Commands
   context.subscriptions.push(
     vscode.commands.registerCommand('crosseaIdeOn.openSetupHub', async () => {
       const { hubOrigin } = getConfig();
@@ -262,10 +525,90 @@ function activate(context) {
     vscode.commands.registerCommand('crosseaIdeOn.toggleAlwaysOn', async () => {
       const cfg = vscode.workspace.getConfiguration('crosseaIdeOn');
       const nextVal = !Boolean(cfg.get('alwaysOn', true));
-      await cfg.update('alwaysOn', nextVal, vscode.ConfigurationTarget.Global);
+      isApplyingCloudProfile = true;
+      try {
+        await cfg.update('alwaysOn', nextVal, vscode.ConfigurationTarget.Global);
+      } finally {
+        isApplyingCloudProfile = false;
+      }
       didChangeEmitter.fire();
       applyStatusBar();
       await renderSidebar();
+      await syncProfileToCloud({ alwaysOn: nextVal });
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.switchPreset', async (presetArg) => {
+      if (presetArg && normalizePreset(presetArg, null)) {
+        await applyPresetSelection(presetArg);
+        return;
+      }
+      const { dict: t } = getMessages(selectedLocale);
+      const { preset: currentPreset } = getConfig();
+      const items = VALID_PRESETS.map((id) => ({
+        label: getPresetLabel(id, t),
+        description: id === currentPreset ? 'Active' : id,
+        presetId: id,
+      }));
+      const picked = await vscode.window.showQuickPick(items, {
+        title: t.presetTitle,
+        placeHolder: getPresetLabel(currentPreset, t),
+      });
+      if (picked) {
+        await applyPresetSelection(picked.presetId);
+      }
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.applyRecommendedPreset', async () => {
+      if (!detectedProject) {
+        await refreshDetectedProject();
+      }
+      if (!detectedProject || !detectedProject.recommendedPreset) {
+        vscode.window.showInformationMessage('Crossea IDE-ON: No workspace project stack detected.');
+        return;
+      }
+      await applyPresetSelection(detectedProject.recommendedPreset);
+      const { dict: t } = getMessages(selectedLocale);
+      vscode.window.showInformationMessage(
+        `Crossea IDE-ON: ${detectedProject.label} -> ${getPresetLabel(detectedProject.recommendedPreset, t)}`
+      );
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.runQuickAction', async (actionArg) => {
+      const actions = getQuickActions(selectedLocale);
+      if (typeof actionArg === 'string' && actionArg.trim().startsWith('/crossea ')) {
+        await executeQuickActionPrompt(actionArg.trim());
+        return;
+      }
+      const direct = actions.find((a) => a.id === actionArg);
+      if (direct) {
+        await executeQuickActionPrompt(direct.prompt);
+        return;
+      }
+      const { dict: t } = getMessages(selectedLocale);
+      const picked = await vscode.window.showQuickPick(
+        actions.map((a) => ({ label: a.label, description: a.prompt, prompt: a.prompt })),
+        { title: t.quickActionsTitle }
+      );
+      if (picked) {
+        await executeQuickActionPrompt(picked.prompt);
+      }
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.signInBrowser', async () => {
+      const { hubOrigin } = getConfig();
+      const state = authStateManager.issueState();
+      const uriScheme = vscode.env && vscode.env.uriScheme ? vscode.env.uriScheme : 'vscode';
+      const url = buildBrowserSignInUrl({ hubOrigin, uriScheme, state });
+      await vscode.env.openExternal(vscode.Uri.parse(url));
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.auditActiveFile', async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor || !editor.document) {
+        vscode.window.showWarningMessage('Crossea IDE-ON: Open a source file in the editor to audit.');
+        return;
+      }
+      await auditDocument(editor.document, { includeServer: true, showToast: true });
     }),
 
     vscode.commands.registerCommand('crosseaIdeOn.refreshBalance', async () => {
@@ -273,7 +616,7 @@ function activate(context) {
       const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
       if (!savedKey) {
         vscode.window.showInformationMessage(
-          'Crossea IDE-ON は OAuth 2.1 で接続可能です。ステータスバーに残高を常時表示するには API キー（tdc_live_*）を登録してください。'
+          'Crossea IDE-ON は OAuth 2.1 で接続可能です。ステータスバーに残高を常時表示するには 1クリックでサインイン または API キー（tdc_live_*）を登録してください。'
         );
       } else if (latestOverview && latestOverview.ok) {
         vscode.window.showInformationMessage(
@@ -359,19 +702,24 @@ function activate(context) {
       const hasKey = Boolean(await context.secrets.get(SECRET_STORAGE_KEY));
       const items = [
         {
-          label: '$(globe) IDE-ON 接続ハブを開く（5工程トグル・定番コース4選・Native/Game対応）',
+          label: '$(shield) 開いているファイルを即時診断（セキュリティ・スマホMASVS・XSS・C++/C#）',
+          description: 'Problems パネルに即時反映 + 電球クイック修正',
+          action: () => vscode.commands.executeCommand('crosseaIdeOn.auditActiveFile'),
+        },
+        {
+          label: '$(zap) クイックアクションを実行（セキュリティ / UI・スマホUX / QA / WBS / アプリ雛形）',
+          description: '1クリックで /crossea コマンドをコピー＆チャット起動',
+          action: () => vscode.commands.executeCommand('crosseaIdeOn.runQuickAction'),
+        },
+        {
+          label: '$(sliders) モード・プリセットを切り替え（クラウド双方向同期）',
+          description: 'Balanced / Web Craft / Mobile App / Native & Game / AI Gemini 4',
+          action: () => vscode.commands.executeCommand('crosseaIdeOn.switchPreset'),
+        },
+        {
+          label: '$(globe) IDE-ON 接続ハブを開く（5工程トグル・定番コース・スマホ＆Native/Game対応）',
           description: urls.setupHubUrl,
           action: () => vscode.commands.executeCommand('crosseaIdeOn.openSetupHub'),
-        },
-        {
-          label: '$(rocket) 初回5分・定番コース4選を開く（商用化 / 即拡販 / 週次グロース / Native＆Game）',
-          description: `${urls.setupHubUrl}#courses-heading`,
-          action: () => vscode.env.openExternal(vscode.Uri.parse(`${urls.setupHubUrl}#courses-heading`)),
-        },
-        {
-          label: '$(plug) 1クリック外部コネクタ連携（Google / Stripe / GitHub）',
-          description: `${urls.setupHubUrl}#oauth-connectors-heading`,
-          action: () => vscode.env.openExternal(vscode.Uri.parse(`${urls.setupHubUrl}#oauth-connectors-heading`)),
         },
         {
           label: '$(credit-card) 料金プラン・追加クレジット購入（IDE 再起動なしで即再開）',
@@ -388,18 +736,24 @@ function activate(context) {
           description: 'OAuth 2.1 リモート MCP 構成を追記',
           action: () => vscode.commands.executeCommand('crosseaIdeOn.configureWorkspaceMcp'),
         },
-        {
-          label: hasKey
-            ? '$(refresh) クレジット残高を今すぐ更新'
-            : '$(key) API キーを保存してステータスバー残高を表示（OS キーチェーン）',
-          description: hasKey ? '最新の残高とプラン状態を取得' : '任意設定（未設定でも OAuth 2.1 で利用可能）',
-          action: () =>
-            vscode.commands.executeCommand(
-              hasKey ? 'crosseaIdeOn.refreshBalance' : 'crosseaIdeOn.setApiKey'
-            ),
-        },
       ];
-      if (hasKey) {
+      if (!hasKey) {
+        items.unshift({
+          label: '$(sign-in) 1クリックでサインイン（ブラウザ認証 → OS キーチェーン自動保存）',
+          description: `${hubOrigin}/ide-on/ide-auth`,
+          action: () => vscode.commands.executeCommand('crosseaIdeOn.signInBrowser'),
+        });
+        items.push({
+          label: '$(key) API キーを手動で保存（OS キーチェーン）',
+          description: '任意設定（未設定でも OAuth 2.1 で利用可能）',
+          action: () => vscode.commands.executeCommand('crosseaIdeOn.setApiKey'),
+        });
+      } else {
+        items.push({
+          label: '$(refresh) クレジット残高・設定同期・履歴を今すぐ更新',
+          description: '最新の残高・プリセット・直近5件の履歴を取得',
+          action: () => vscode.commands.executeCommand('crosseaIdeOn.refreshBalance'),
+        });
         items.push({
           label: '$(trash) 保存済み API キーを削除',
           description: 'OS キーチェーンから削除',
@@ -416,10 +770,30 @@ function activate(context) {
       }
     }),
 
+    vscode.workspace.onDidSaveTextDocument((doc) => {
+      if (getConfig().alwaysOn) {
+        auditDocument(doc, { includeServer: false, showToast: false }).catch(() => {});
+      }
+    }),
+
+    vscode.workspace.onDidCloseTextDocument((doc) => {
+      if (doc && doc.uri) {
+        diagnosticCollection.delete(doc.uri);
+        findingsByUri.delete(doc.uri.toString());
+      }
+    }),
+
+    vscode.workspace.onDidChangeWorkspaceFolders(() => {
+      refreshDetectedProject()
+        .then(() => renderSidebar())
+        .catch(() => {});
+    }),
+
     vscode.workspace.onDidChangeConfiguration((ev) => {
-      if (ev.affectsConfiguration('crosseaIdeOn')) {
+      if (ev.affectsConfiguration('crosseaIdeOn') && !isApplyingCloudProfile) {
         didChangeEmitter.fire();
         schedulePolling();
+        applyStatusBar();
         refreshBalance({ notifyOnLow: false }).catch(() => {});
       }
     })
@@ -427,6 +801,9 @@ function activate(context) {
 
   applyStatusBar();
   schedulePolling();
+  refreshDetectedProject()
+    .then(() => renderSidebar())
+    .catch(() => {});
   refreshBalance({ notifyOnLow: false }).catch(() => {});
 }
 

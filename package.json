@@ -1,8 +1,8 @@
 {
   "name": "crossea-ide-on",
   "displayName": "Crossea IDE-ON",
-  "description": "Connect VS Code, Cursor & Windsurf to Crossea IDE-ON (5 Workflows + Native & Game Systems for .NET/C++/Unity/Unreal/Embedded — CUP/1 Unified MCP, 4 Guided Courses, 1-Click OAuth & Live Credits).",
-  "version": "1.2.1",
+  "description": "Connect VS Code, Cursor & Windsurf to Crossea IDE-ON (Web, Mobile App Flutter/React Native/iOS/Android & Native/Game C++/C# — Bidirectional Cloud Sync, 1-Click Sign-In, Project Auto-Detect, Quick Actions & Inline Diagnostics).",
+  "version": "1.2.9",
   "publisher": "crossea",
   "license": "MIT",
   "homepage": "https://www.crossea.info/site/ide-on",
@@ -33,6 +33,12 @@
     "ai",
     "copilot",
     "security",
+    "mobile",
+    "flutter",
+    "react-native",
+    "ios",
+    "android",
+    "masvs",
     "seo",
     "database",
     "ftp",
@@ -53,7 +59,7 @@
   "main": "./src/extension.js",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "check": "node --check src/core.js && node --check src/i18n.js && node --check src/sidebar.js && node --check src/extension.js",
+    "check": "node --check src/core.js && node --check src/i18n.js && node --check src/projectDetector.js && node --check src/diagnostics.js && node --check src/sidebar.js && node --check src/extension.js",
     "package": "node scripts/package-vsix.mjs"
   },
   "contributes": {
@@ -85,6 +91,26 @@
       {
         "command": "crosseaIdeOn.openQuickMenu",
         "title": "Crossea IDE-ON: Open Menu & Credit Balance"
+      },
+      {
+        "command": "crosseaIdeOn.signInBrowser",
+        "title": "Crossea IDE-ON: 1-Click Sign In (Browser)"
+      },
+      {
+        "command": "crosseaIdeOn.auditActiveFile",
+        "title": "Crossea IDE-ON: Audit Active File (Security / Mobile MASVS / XSS / Native)"
+      },
+      {
+        "command": "crosseaIdeOn.switchPreset",
+        "title": "Crossea IDE-ON: Switch Mode Preset (Cloud Sync)"
+      },
+      {
+        "command": "crosseaIdeOn.applyRecommendedPreset",
+        "title": "Crossea IDE-ON: Apply Recommended Project Mode"
+      },
+      {
+        "command": "crosseaIdeOn.runQuickAction",
+        "title": "Crossea IDE-ON: Run Quick Action (/crossea)"
       },
       {
         "command": "crosseaIdeOn.openSetupHub",
@@ -123,6 +149,14 @@
         "title": "Crossea IDE-ON: Open Command Table"
       }
     ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "crosseaIdeOn.auditActiveFile",
+          "group": "crossea@1"
+        }
+      ]
+    },
     "configuration": {
       "title": "Crossea IDE-ON",
       "properties": {
@@ -130,6 +164,18 @@
           "type": "boolean",
           "default": true,
           "description": "Always keep Crossea IDE-ON active. Even when OFF, type /crossea in chat to work conversationally."
+        },
+        "crosseaIdeOn.preset": {
+          "type": "string",
+          "default": "balanced",
+          "enum": [
+            "balanced",
+            "web_craft",
+            "mobile_app",
+            "native_game",
+            "ai_gemini4"
+          ],
+          "description": "Active Crossea IDE-ON mode preset (synced bidirectionally with Crossea Hub when signed in)."
         },
         "crosseaIdeOn.endpointUrl": {
           "type": "string",

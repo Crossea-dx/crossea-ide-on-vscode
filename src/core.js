@@ -1,9 +1,15 @@
 'use strict';
 
+const crypto = require('node:crypto');
+
 const DEFAULT_ENDPOINT = 'https://hub.crossea.info/v1/ide-on/mcp';
 const DEFAULT_HUB_ORIGIN = 'https://hub.crossea.info';
 const GUIDE_URL = 'https://www.crossea.info/site/ide-on';
 const SECRET_STORAGE_KEY = 'crosseaIdeOn.apiKey';
+const AUTH_STATE_TTL_MS = 10 * 60 * 1000;
+
+const VALID_PRESETS = ['balanced', 'web_craft', 'mobile_app', 'native_game', 'ai_gemini4'];
+const VALID_PRESET_SET = new Set(VALID_PRESETS);
 
 const TRUSTED_HOSTS = new Set([
   'hub.crossea.info',
@@ -12,6 +18,40 @@ const TRUSTED_HOSTS = new Set([
   'localhost',
   '127.0.0.1',
 ]);
+
+/**
+ * Normalize a preset identifier against the supported preset allowlist.
+ * @param {string | undefined | null} rawPreset
+ * @param {string | null} [fallback]
+ * @returns {string | null}
+ */
+function normalizePreset(rawPreset, fallback = 'balanced') {
+  const raw = String(rawPreset || '').trim().toLowerCase();
+  const clean = raw === 'native_systems' ? 'native_game' : raw;
+  if (VALID_PRESET_SET.has(clean)) {
+    return clean;
+  }
+  return fallback;
+}
+
+/**
+ * Normalize up to 5 recent activity entries returned by Crossea Hub.
+ * @param {unknown} rawList
+ * @returns {Array<{ id: string, toolName: string, credits: number, timestamp: string, status: string }>}
+ */
+function normalizeRecentActivity(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  return rawList
+    .filter((item) => item && typeof item === 'object')
+    .slice(0, 5)
+    .map((item, idx) => ({
+      id: String(item.id || `act_${idx + 1}`),
+      toolName: String(item.toolName || item.tool || 'crossea_tool'),
+      credits: Number.isFinite(Number(item.credits)) ? Number(item.credits) : 0,
+      timestamp: String(item.timestamp || item.createdAt || ''),
+      status: String(item.status || 'ok'),
+    }));
+}
 
 /**
  * Validate and normalize the configured Crossea IDE-ON MCP endpoint.
@@ -69,7 +109,86 @@ function buildPortalUrls(hubOrigin, opts = {}) {
 }
 
 /**
- * Fetch live tenant credit & billing overview from Crossea Hub.
+ * Create an in-memory cryptographic state nonce store with TTL for 1-click browser sign-in.
+ * @param {{ ttlMs?: number }} [opts]
+ */
+function createAuthStateManager({ ttlMs = AUTH_STATE_TTL_MS } = {}) {
+  const pendingAuthStates = new Map();
+
+  function prune(now) {
+    for (const [key, expiresAt] of pendingAuthStates.entries()) {
+      if (expiresAt < now) {
+        pendingAuthStates.delete(key);
+      }
+    }
+  }
+
+  return {
+    pendingAuthStates,
+    issueState(now = Date.now()) {
+      prune(now);
+      const state = crypto.randomBytes(24).toString('base64url');
+      pendingAuthStates.set(state, now + ttlMs);
+      return state;
+    },
+    consumeState(state, now = Date.now()) {
+      prune(now);
+      const clean = String(state || '').trim();
+      if (!clean || !pendingAuthStates.has(clean)) {
+        return false;
+      }
+      const expiresAt = pendingAuthStates.get(clean);
+      pendingAuthStates.delete(clean);
+      return typeof expiresAt === 'number' && expiresAt >= now;
+    },
+    size() {
+      return pendingAuthStates.size;
+    },
+  };
+}
+
+/**
+ * Build the 1-Click Browser Sign-In URL redirecting back to `<scheme>://crossea.crossea-ide-on/auth`.
+ * @param {{ hubOrigin?: string, uriScheme?: string, state: string }} params
+ */
+function buildBrowserSignInUrl({ hubOrigin = DEFAULT_HUB_ORIGIN, uriScheme = 'vscode', state }) {
+  const { hubOrigin: safeOrigin } = resolveTrustedEndpoint(`${hubOrigin}/v1/ide-on/mcp`);
+  const scheme = String(uriScheme || 'vscode').trim() || 'vscode';
+  const redirectUri = `${scheme}://crossea.crossea-ide-on/auth`;
+  const params = new URLSearchParams({
+    redirect_uri: redirectUri,
+    state: String(state || ''),
+  });
+  return `${safeOrigin}/ide-on/ide-auth?${params.toString()}`;
+}
+
+/**
+ * Strictly validate an incoming IDE URI callback (`/auth?key=tdc_live_...&state=...`).
+ * Rejects unknown/expired state nonces and invalid API key formats.
+ * @param {{ path?: string, query?: string }} uriLike
+ * @param {ReturnType<typeof createAuthStateManager>} stateManager
+ * @param {number} [now]
+ */
+function parseAuthCallbackUri(uriLike, stateManager, now = Date.now()) {
+  const rawPath = String(uriLike?.path || '').trim();
+  if (rawPath !== '/auth' && !rawPath.endsWith('/auth')) {
+    return { ok: false, error: 'unsupported_path' };
+  }
+  const params = new URLSearchParams(String(uriLike?.query || ''));
+  const state = String(params.get('state') || '').trim();
+  const key = String(params.get('key') || '').trim();
+
+  if (!stateManager || !stateManager.consumeState(state, now)) {
+    return { ok: false, error: 'invalid_or_expired_state' };
+  }
+  if (!key.startsWith('tdc_live_') || key.length < 16) {
+    return { ok: false, error: 'invalid_api_key' };
+  }
+  return { ok: true, apiKey: key };
+}
+
+/**
+ * Fetch live tenant credit, billing overview, synced profile, and recent 5 activity entries from Crossea Hub.
  * @param {object} params
  * @param {string} params.hubOrigin
  * @param {string} params.apiKey
@@ -104,6 +223,17 @@ async function fetchBillingOverview({ hubOrigin, apiKey, fetchImpl = globalThis.
     }
     const data = await res.json();
     const account = data && typeof data.account === 'object' ? data.account : {};
+    const rawProfile = data && typeof data.profile === 'object' ? data.profile : {};
+    const parsedAlwaysOn =
+      typeof rawProfile.alwaysOn === 'boolean' ? rawProfile.alwaysOn : undefined;
+    const parsedPreset =
+      rawProfile.preset !== undefined ? normalizePreset(rawProfile.preset, null) : undefined;
+    const recentActivity = normalizeRecentActivity(
+      Array.isArray(data?.recentActivity) ? data.recentActivity : account.recentActivity
+    );
+
+    const rawTopUp = account.topUpBalance ?? account.topupCreditBalance ?? 0;
+
     return {
       ok: true,
       tenantId: String(data?.tenantId || ''),
@@ -111,11 +241,84 @@ async function fetchBillingOverview({ hubOrigin, apiKey, fetchImpl = globalThis.
       planName: String(account.planName || ''),
       creditBalance: Number.isFinite(Number(account.creditBalance)) ? Number(account.creditBalance) : 0,
       monthlyCredits: Number.isFinite(Number(account.monthlyCredits)) ? Number(account.monthlyCredits) : 50,
-      topUpBalance: Number.isFinite(Number(account.topUpBalance)) ? Number(account.topUpBalance) : 0,
+      topUpBalance: Number.isFinite(Number(rawTopUp)) ? Number(rawTopUp) : 0,
       billingState: String(account.billingState || 'ok'),
       pricingUrl: String(account.pricingUrl || buildPortalUrls(safeOrigin).pricingUrl),
       lowBalanceWarning: account.lowBalanceWarning ? String(account.lowBalanceWarning) : null,
       activeToolCount: Number(data?.activeToolCount || 0),
+      profile: {
+        alwaysOn: parsedAlwaysOn,
+        preset: parsedPreset || undefined,
+      },
+      recentActivity,
+    };
+  } catch {
+    return { ok: false, error: 'network_error' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Push profile updates (`alwaysOn` and/or `preset`) bidirectionally to Crossea Hub (`PUT /api/v1/ide-on/profile`).
+ * @param {object} params
+ * @param {string} params.hubOrigin
+ * @param {string} params.apiKey
+ * @param {{ alwaysOn?: boolean, preset?: string }} params.patch
+ * @param {typeof fetch} [params.fetchImpl]
+ */
+async function updateCloudProfile({ hubOrigin, apiKey, patch = {}, fetchImpl = globalThis.fetch }) {
+  const { hubOrigin: safeOrigin } = resolveTrustedEndpoint(`${hubOrigin}/v1/ide-on/mcp`);
+  const token = String(apiKey || '').trim();
+  if (!token || !token.startsWith('tdc_live_')) {
+    return { ok: false, error: 'invalid_api_key' };
+  }
+  if (typeof fetchImpl !== 'function') {
+    return { ok: false, error: 'fetch_unavailable' };
+  }
+
+  const body = {};
+  if (typeof patch?.alwaysOn === 'boolean') {
+    body.alwaysOn = patch.alwaysOn;
+  }
+  if (patch?.preset !== undefined) {
+    const validPreset = normalizePreset(patch.preset, null);
+    if (!validPreset) {
+      return { ok: false, error: 'invalid_preset' };
+    }
+    body.preset = validPreset;
+  }
+  if (Object.keys(body).length === 0) {
+    return { ok: false, error: 'empty_patch' };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetchImpl(`${safeOrigin}/api/v1/ide-on/profile`, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, error: 'unauthorized', status: res.status };
+    }
+    if (!res.ok) {
+      return { ok: false, error: `http_${res.status}`, status: res.status };
+    }
+    const data = await res.json().catch(() => ({}));
+    const prof = data && typeof data.profile === 'object' ? data.profile : data || {};
+    return {
+      ok: true,
+      profile: {
+        alwaysOn: typeof prof.alwaysOn === 'boolean' ? prof.alwaysOn : body.alwaysOn,
+        preset: normalizePreset(prof.preset, body.preset || null) || undefined,
+      },
     };
   } catch {
     return { ok: false, error: 'network_error' };
@@ -246,9 +449,17 @@ module.exports = {
   DEFAULT_HUB_ORIGIN,
   GUIDE_URL,
   SECRET_STORAGE_KEY,
+  AUTH_STATE_TTL_MS,
+  VALID_PRESETS,
+  normalizePreset,
+  normalizeRecentActivity,
   resolveTrustedEndpoint,
   buildPortalUrls,
+  createAuthStateManager,
+  buildBrowserSignInUrl,
+  parseAuthCallbackUri,
   fetchBillingOverview,
+  updateCloudProfile,
   formatStatusBarState,
   mergeWorkspaceMcpConfig,
 };

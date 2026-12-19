@@ -111,6 +111,8 @@ const INCLUDED_FILES = [
   'LICENSE',
   'src/core.js',
   'src/i18n.js',
+  'src/projectDetector.js',
+  'src/diagnostics.js',
   'src/sidebar.js',
   'src/extension.js',
   'assets/icon.png',

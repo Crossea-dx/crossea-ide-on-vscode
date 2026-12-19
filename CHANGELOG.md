@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.9
+- **Bidirectional Cloud Sync + 1-Click Preset Switcher**: Added 1-click preset switching (`balanced`, `web_craft`, `mobile_app`, `native_game`, `ai_gemini4`) and `PUT /api/v1/ide-on/profile` bidirectional sync with Crossea Hub for both `alwaysOn` and `preset`, plus pulling synced profile and recent activity on balance refresh.
+- **Zero-Config Workspace Project Auto-Detector (`src/projectDetector.js`)**: Automatically detects Flutter, React Native / Expo, Android (Kotlin / Compose), iOS (Swift / SwiftUI), C++ / C# / Game, and Web / SaaS workspaces and displays a **"Detected Project"** banner with a 1-click **"Apply Recommended Mode"** button.
+- **Built-In Quick Actions in Sidebar**: Added 5 one-click localized Quick Action buttons (`Security & CVE Audit`, `UI & Mobile UX Audit`, `Pre-Release QA`, `Spec & WBS Design`, `New Mobile App Scaffold`) across all 10 supported languages (`ja`, `en`, `zh-Hans`, `zh-Hant`, `ko`, `fr`, `de`, `pt-BR`, `pt-PT`, `es`) that copy the `/crossea` prompt and attempt to open IDE chat gracefully.
+- **1-Click Browser Sign-In via URI Handler**: Added cryptographic `state` nonce validation (10-minute TTL, one-time use) and `registerUriHandler` support for `<scheme>://crossea.crossea-ide-on/auth`, storing verified `tdc_live_*` keys directly in the OS keychain (`SecretStorage`) while retaining manual API key entry as a secondary option.
+- **Editor Diagnostics + Right-Click Context Menu + Lightbulb Quick Fixes (`src/diagnostics.js`)**: Added <5ms offline static analysis (hardcoded API keys/tokens, Mobile OWASP MASVS cleartext traffic / ATS / WebView bridge / insecure storage / Flutter `SafeArea`, unsafe C++/C# `strcpy`/`sprintf`/`BinaryFormatter`, and Web XSS `dangerouslySetInnerHTML`/`innerHTML`), optional best-effort server quick-audit merging (4s timeout), editor right-click `Audit Active File` context menu, and lightbulb Quick Fixes.
+- **Recent 5 Activity & Credit Ledger**: Added a compact recent-runs ledger in the sidebar showing the latest 5 tool executions, credit usage, status, and timestamps.
+
 ## 1.2.1
 - Added Left Activity Bar sidebar icon & interactive Control Panel (`Crossea IDE-ON`) with Always-ON / OFF toggle switch (`crosseaIdeOn.alwaysOn`).
 - Added prominent localized `/crossea` conversational-mode guidance when Always-ON is OFF.
