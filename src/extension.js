@@ -55,7 +55,7 @@ const SIDEBAR_VIEW_ID = 'crosseaIdeOn.controlPanel';
  * @param {import('vscode').ExtensionContext} context
  */
 function activate(context) {
-  const extensionVersion = String(context.extension?.packageJSON?.version || '1.2.95');
+  const extensionVersion = String(context.extension?.packageJSON?.version || '1.2.96');
   let latestOverview = null;
   let detectedProject = null;
   let lastNotifiedBillingState = 'ok';
@@ -694,7 +694,7 @@ function activate(context) {
         const hint = cmd.hint[selectedLocale] || cmd.hint.en;
         return {
           label: cmd.adminOnly ? `${cmd.slash} [ADMIN]` : cmd.slash,
-          description: `[${genreLabel}] ${desc}`,
+          description: `[${genreLabel} · ${cmd.creditsHint || '1 cr〜'}] ${desc}`,
           detail: `*** ${hint} ***`,
           commandId: cmd.id,
         };

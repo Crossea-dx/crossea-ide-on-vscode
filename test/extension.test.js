@@ -13,6 +13,7 @@ const {
   VALID_TRAINING_LEVELS,
   normalizePreset,
   normalizeTrainingLevel,
+  normalizeRecentActivity,
   resolveTrustedEndpoint,
   buildPortalUrls,
   createAuthStateManager,
@@ -64,7 +65,7 @@ const {
   formatAnnotatedCommand,
   getCommandsByGenre,
 } = require('../src/commandsCatalog');
-const { renderSidebarHtml } = require('../src/sidebar');
+const { renderSidebarHtml, formatCompactTokens } = require('../src/sidebar');
 
 test('resolveTrustedEndpoint accepts trusted Crossea HTTPS origins & local dev, and rejects untrusted hosts', () => {
   assert.deepEqual(resolveTrustedEndpoint(undefined), {
@@ -545,7 +546,7 @@ test('formatStatusBarState renders ok, low_balance, quota_exceeded, and unauthen
   assert.match(inactive.pricingUrl, /reason=subscription_inactive/);
 });
 
-test('package-vsix.mjs generates OPC-compliant [Content_Types].xml and bundles v1.2.95 modules', () => {
+test('package-vsix.mjs generates OPC-compliant [Content_Types].xml and bundles v1.2.96 modules', () => {
   const pkgScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'package-vsix.mjs'), 'utf8');
   assert.doesNotMatch(pkgScript, /Default Extension="\./, 'OPC Default Extension attributes must not start with a dot');
   assert.match(pkgScript, /Default Extension="json"/);
@@ -572,12 +573,12 @@ test('mergeWorkspaceMcpConfig preserves existing MCP servers and writes zero sec
   assert.equal(merged.servers['crossea-ide-on'].headers, undefined);
 });
 
-test('package.json v1.2.95 declares all commands, editor context menu, preset & training config, and matches extension.js', () => {
+test('package.json v1.2.96 declares all commands, editor context menu, preset & training config, and matches extension.js', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
   const extSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'extension.js'), 'utf8');
 
   assert.equal(pkg.name, 'crossea-ide-on');
-  assert.equal(pkg.version, '1.2.95');
+  assert.equal(pkg.version, '1.2.96');
   assert.match(pkg.scripts.check, /src\/commandsCatalog\.js/);
   assert.match(pkg.scripts.check, /src\/trainingGenerator\.js/);
   assert.match(pkg.scripts.check, /src\/officeExporter\.js/);
@@ -1691,4 +1692,118 @@ test('trainingGenerator redacts secrets (ZDR) from HTML/codeSnippet and calls /a
   assert.deepEqual(enriched, { ok: true });
   assert.ok(!sentBody.code.includes(synthGoogle));
   assert.ok(sentBody.code.includes('[REDACTED]'));
+});
+
+test('v1.2.96 normalizeRecentActivity preserves tokens and formatCompactTokens formats cleanly', () => {
+  const normalized = normalizeRecentActivity([
+    { id: 't1', toolName: 'cop_audit_web_site', credits: 3, tokens: 9420, timestamp: '2026-12-19T10:00:00Z', status: 'ok' },
+    { id: 't2', toolName: 'ide_redeem_coupon', credits: -500, bonusCredits: 500, tokens: 0, timestamp: '2026-12-19T10:01:00Z', status: 'ok' },
+    { id: 't3', toolName: 'ide_update_profile', credits: 0, tokens: -50, timestamp: '2026-12-19T10:02:00Z', status: 'ok' },
+    { id: 't4', toolName: 'cop_audit_mobile', credits: 1, tokens: '849.6', timestamp: '2026-12-19T10:03:00Z', status: 'ok' },
+    { id: 't5', toolName: 'ide_get_billing_status', credits: 0, tokens: 'not-a-number', timestamp: '2026-12-19T10:04:00Z', status: 'ok' },
+  ]);
+  assert.equal(normalized.length, 5);
+  assert.equal(normalized[0].tokens, 9420);
+  assert.equal(normalized[1].tokens, 0);
+  assert.equal(normalized[1].bonusCredits, 500);
+  assert.equal(normalized[2].tokens, 0);
+  assert.equal(normalized[3].tokens, 850);
+  assert.equal(normalized[4].tokens, 0);
+
+  assert.equal(formatCompactTokens(0), '');
+  assert.equal(formatCompactTokens(-10), '');
+  assert.equal(formatCompactTokens(850), '850 tok');
+  assert.equal(formatCompactTokens(9420), '9.4k tok');
+  assert.equal(formatCompactTokens(10000), '10k tok');
+  assert.equal(formatCompactTokens(1250000), '1.3M tok');
+});
+
+test('v1.2.96 renderSidebarHtml renders token-proportional activity ledger (-3 cr (9.4k tok)) and 10-language creditPolicyNote', () => {
+  const htmlDefault = renderSidebarHtml({
+    nonce: 'v1296nonce',
+    locale: 'ja',
+    hasApiKey: true,
+    activeGenre: 'core',
+    overview: {
+      ok: true,
+      tierId: 'builder',
+      planName: 'Builder',
+      creditBalance: 380,
+      monthlyCredits: 400,
+      topUpBalance: 500,
+      recentActivity: [
+        { id: '1', toolName: 'cop_audit_web_site', credits: 3, tokens: 9420, timestamp: '2026-12-19T12:00:00Z', status: 'ok' },
+        { id: '2', toolName: 'cop_audit_cve', credits: 1, tokens: 850, timestamp: '2026-12-19T12:05:00Z', status: 'ok' },
+        { id: '3', toolName: 'ide_redeem_coupon', credits: -500, bonusCredits: 500, tokens: 0, timestamp: '2026-12-19T12:06:00Z', status: 'ok' },
+        { id: '4', toolName: 'ide_update_profile', credits: 0, tokens: 0, timestamp: '2026-12-19T12:07:00Z', status: 'ok' },
+      ],
+    },
+  });
+
+  assert.match(htmlDefault, /v1\.2\.96/);
+  assert.match(htmlDefault, /-3 cr \(9\.4k tok\)/);
+  assert.match(htmlDefault, /-1 cr \(850 tok\)/);
+  assert.match(htmlDefault, /\+500 cr/);
+  assert.doesNotMatch(htmlDefault, /\+500 cr \(/);
+  assert.match(htmlDefault, />0 cr</);
+  assert.match(htmlDefault, /id="credit-policy-note"[^<>]*>基本 1 cr〜 ＋ 4,000 tok 超過ごとに \+1 cr（設定・残高・検索は 0 cr）</);
+
+  // Verify creditPolicyNote renders across all 10 supported locales
+  for (const loc of SUPPORTED_LOCALES) {
+    const html = renderSidebarHtml({
+      nonce: `nonce_${loc.id}`,
+      locale: loc.id,
+      version: '1.2.96',
+    });
+    const expectedEscapedNote = MESSAGES[loc.id].creditPolicyNote
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;');
+    assert.ok(
+      html.includes(`id="credit-policy-note"`) && html.includes(expectedEscapedNote),
+      `Sidebar must render localized creditPolicyNote for ${loc.id}`
+    );
+  }
+});
+
+test('v1.2.96 commandsCatalog aligns all 36 command credit hints (only 5 control/billing/coupon commands are 0 cr)', () => {
+  const bySlash = new Map(CUSTOM_COMMANDS.map((c) => [c.slash, c]));
+  assert.equal(CUSTOM_COMMANDS.length, 36);
+
+  for (const cmd of CUSTOM_COMMANDS) {
+    assert.ok(
+      typeof cmd.creditsHint === 'string' && cmd.creditsHint.trim().length > 0,
+      `Command ${cmd.slash} must define a non-empty creditsHint`
+    );
+  }
+
+  const zeroCreditCommands = CUSTOM_COMMANDS.filter((c) => c.creditsHint === '0 cr')
+    .map((c) => c.slash)
+    .sort();
+  assert.deepEqual(zeroCreditCommands, [
+    '/crossea-billing',
+    '/crossea-coupon',
+    '/crossea-panel',
+    '/crossea-preset',
+    '/crossea-redeem',
+  ]);
+
+  assert.equal(bySlash.get('/crossea').creditsHint, '1 cr〜');
+  assert.equal(bySlash.get('/crossea-training').creditsHint, '1 cr〜');
+  assert.equal(bySlash.get('/crossea-export').creditsHint, '1-2 cr〜');
+  assert.equal(bySlash.get('/crossea-course').creditsHint, '1-5 cr〜');
+  assert.equal(bySlash.get('/crossea-mind').creditsHint, '1 cr〜');
+  assert.equal(bySlash.get('/crossea-spec').creditsHint, '1 cr〜');
+  assert.equal(bySlash.get('/crossea-wbs').creditsHint, '1 cr〜');
+  assert.equal(bySlash.get('/crossea-standup').creditsHint, '1 cr〜');
+  assert.equal(bySlash.get('/crossea-qa').creditsHint, '1 cr〜');
+  assert.equal(bySlash.get('/crossea-growth').creditsHint, '1-2 cr〜');
+  assert.equal(bySlash.get('/crossea-db').creditsHint, '0 cr〜');
+  assert.equal(bySlash.get('/crossea-ftp').creditsHint, '0 cr〜');
+
+  // Verify getCommandsByGenre exposes creditsHint on returned entries
+  const coreCmds = getCommandsByGenre('core', 'en');
+  assert.equal(coreCmds.find((c) => c.slash === '/crossea').creditsHint, '1 cr〜');
+  assert.equal(coreCmds.find((c) => c.slash === '/crossea-panel').creditsHint, '0 cr');
+  assert.equal(coreCmds.find((c) => c.slash === '/crossea-course').creditsHint, '1-5 cr〜');
 });

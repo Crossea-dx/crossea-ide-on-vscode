@@ -2,7 +2,7 @@
   "name": "crossea-ide-on",
   "displayName": "Crossea IDE-ON",
   "description": "Connect VS Code, Cursor & Windsurf to Crossea IDE-ON (Web, Mobile App Flutter/React Native/iOS/Android & Native/Game C++/C# — Bidirectional Cloud Sync, 1-Click Sign-In, Project Auto-Detect, Quick Actions & Inline Diagnostics).",
-  "version": "1.2.95",
+  "version": "1.2.96",
   "publisher": "crossea",
   "license": "MIT",
   "homepage": "https://www.crossea.info/site/ide-on",

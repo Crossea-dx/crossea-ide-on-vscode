@@ -53,6 +53,18 @@ function getTrainingLevelLabel(levelId, t) {
   }
 }
 
+function formatCompactTokens(tokens) {
+  const n = Number.isFinite(Number(tokens)) ? Math.max(0, Math.round(Number(tokens))) : 0;
+  if (n <= 0) return '';
+  if (n >= 1_000_000) {
+    return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M tok`;
+  }
+  if (n >= 1000) {
+    return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k tok`;
+  }
+  return `${n} tok`;
+}
+
 function formatShortTimestamp(raw) {
   const s = String(raw || '').trim();
   if (!s) return '—';
@@ -81,7 +93,7 @@ function renderSidebarHtml({
   hasApiKey = false,
   activeGenre = 'core',
   couponFeedback = null,
-  version = '1.2.95',
+  version = '1.2.96',
 }) {
   const { locale: activeLocale, dict: t } = getMessages(locale);
   const activePreset = normalizePreset(preset, 'balanced');
@@ -146,6 +158,7 @@ function renderSidebarHtml({
         <div class="cc-head">
           <div class="cc-code-wrap">
             <code class="cc-slash">${escapeHtml(cmd.slash)}</code>
+            ${cmd.creditsHint ? `<span class="pill ${cmd.creditsHint === '0 cr' ? 'pill-free' : 'pill-cr'}">${escapeHtml(cmd.creditsHint)}</span>` : ''}
             ${cmd.adminOnly ? '<span class="pill pill-admin">ADMIN</span>' : ''}
           </div>
           <button type="button" class="cc-copy-btn" data-copy-command="${escapeHtml(cmd.id)}" title="${escapeHtml(cmd.annotated)}">${escapeHtml(t.copyCommandBtn)}</button>
@@ -200,12 +213,17 @@ function renderSidebarHtml({
           .map((item) => {
             const creditsNum = Number(item.credits || 0);
             const bonusNum = Number(item.bonusCredits || (creditsNum < 0 ? Math.abs(creditsNum) : 0));
+            const tokensNum = Number.isFinite(Number(item.tokens))
+              ? Math.max(0, Math.round(Number(item.tokens)))
+              : 0;
+            const compactTokens = bonusNum === 0 && tokensNum > 0 ? formatCompactTokens(tokensNum) : '';
+            const tokenSuffix = compactTokens ? ` (${compactTokens})` : '';
             const creditLabel =
               bonusNum > 0
                 ? `+${bonusNum.toLocaleString()} cr`
                 : creditsNum > 0
-                  ? `-${creditsNum.toLocaleString()} cr`
-                  : '0 cr';
+                  ? `-${creditsNum.toLocaleString()} cr${tokenSuffix}`
+                  : `0 cr${tokenSuffix}`;
             const statusClass = String(item.status || 'ok').toLowerCase() === 'ok' ? 'status-ok' : 'status-warn';
             return `<li class="ledger-item">
               <div class="ledger-main">
@@ -622,6 +640,29 @@ function renderSidebarHtml({
       font-size: 9.5px;
       padding: 1px 5px;
     }
+    .pill-cr {
+      background: var(--accent-soft);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      font-size: 9.5px;
+      padding: 1px 5px;
+    }
+    .pill-free {
+      background: rgba(31, 138, 91, 0.16);
+      color: var(--on-color);
+      font-size: 9.5px;
+      padding: 1px 5px;
+    }
+    .policy-note {
+      margin: 0;
+      font-size: 10.5px;
+      color: var(--muted);
+      line-height: 1.4;
+      padding: 5px 7px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+    }
     .cc-copy-btn {
       background: var(--btn-sec-bg);
       color: var(--btn-sec-fg);
@@ -776,6 +817,7 @@ function renderSidebarHtml({
             </div>`
           : `<p class="muted">${escapeHtml(t.notConfigured)}</p>`
       }
+      <p id="credit-policy-note" class="policy-note">${escapeHtml(t.creditPolicyNote)}</p>
       ${
         !hasApiKey
           ? `<button id="signin-browser-btn" type="button" class="btn btn-primary">${escapeHtml(t.signInBrowserBtn)}</button>`
@@ -908,5 +950,6 @@ module.exports = {
   renderSidebarHtml,
   getPresetLabel,
   getTrainingLevelLabel,
+  formatCompactTokens,
   formatShortTimestamp,
 };

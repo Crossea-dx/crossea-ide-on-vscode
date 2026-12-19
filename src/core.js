@@ -55,7 +55,7 @@ function normalizeTrainingLevel(rawLevel, fallback = 'beginner') {
 /**
  * Normalize up to 5 recent activity entries returned by Crossea Hub.
  * @param {unknown} rawList
- * @returns {Array<{ id: string, toolName: string, credits: number, timestamp: string, status: string }>}
+ * @returns {Array<{ id: string, toolName: string, credits: number, bonusCredits: number, tokens: number, timestamp: string, status: string }>}
  */
 function normalizeRecentActivity(rawList) {
   if (!Array.isArray(rawList)) return [];
@@ -69,11 +69,15 @@ function normalizeRecentActivity(rawList) {
         : credits < 0
           ? Math.abs(credits)
           : 0;
+      const tokens = Number.isFinite(Number(item.tokens))
+        ? Math.max(0, Math.round(Number(item.tokens)))
+        : 0;
       return {
         id: String(item.id || `act_${idx + 1}`),
         toolName: String(item.toolName || item.tool || 'crossea_tool'),
         credits,
         bonusCredits,
+        tokens,
         timestamp: String(item.timestamp || item.createdAt || ''),
         status: String(item.status || 'ok'),
       };
@@ -613,7 +617,7 @@ function formatStatusBarState(overview, hubOrigin = DEFAULT_HUB_ORIGIN, opts = {
       tooltip:
         `プラン: ${tier} / クレジット残高 0 / ${quota} cr\n` +
         'クリックして追加クレジット購入またはプラン変更（決済完了後、IDE 再起動なしで即再開）。\n' +
-        '※閲覧・ダウンロード・バックアップ復元は 0 cr で常時無料です。',
+        '※設定・残高確認・検索・バックアップ復元は 0 cr で常時無料です。',
       tone: 'error',
       pricingUrl: overview.pricingUrl || buildPortalUrls(hubOrigin, { reason: 'quota_exceeded' }).pricingUrl,
     };

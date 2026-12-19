@@ -132,6 +132,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea',
     genre: 'core',
     adminOnly: false,
+    creditsHint: '1 cr〜',
     desc: {
       ja: '会話形式で Crossea IDE-ON の全機能・最適モジュールを呼び出す',
       en: 'Start Crossea IDE-ON conversationally and auto-route to the best module',
@@ -162,6 +163,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-panel',
     genre: 'core',
     adminOnly: false,
+    creditsHint: '0 cr',
     desc: {
       ja: 'Crossea IDE-ON 統合コントロールパネル・接続状況・残高を確認する',
       en: 'Open the Crossea IDE-ON control panel, connection status, and account summary',
@@ -192,6 +194,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-preset',
     genre: 'core',
     adminOnly: false,
+    creditsHint: '0 cr',
     desc: {
       ja: 'モード・プリセット（balanced / web_craft / mobile_app / native_game / ai_gemini4）を切替える',
       en: 'Switch active mode preset (balanced, web_craft, mobile_app, native_game, ai_gemini4)',
@@ -222,6 +225,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-course',
     genre: 'core',
     adminOnly: false,
+    creditsHint: '1-5 cr〜',
     desc: {
       ja: '定番コース（商用化・スマホアプリ審査・C++/C#出荷・週次成長）を1コマンドで実行する',
       en: 'Run a guided standard course (commercial launch, mobile store release, native/game, weekly growth)',
@@ -252,6 +256,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-billing',
     genre: 'core',
     adminOnly: false,
+    creditsHint: '0 cr',
     desc: {
       ja: 'クレジット残高・契約プラン・利用履歴・チャージ導線を確認する',
       en: 'Inspect live credit balance, subscription tier, usage ledger, and top-up options',
@@ -282,6 +287,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-redeem',
     genre: 'core',
     adminOnly: false,
+    creditsHint: '0 cr',
     desc: {
       ja: 'クーポンコードを適用してボーナスクレジットや割引を即時反映する',
       en: 'Redeem a coupon code to apply bonus credits or plan discounts immediately',
@@ -312,6 +318,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-coupon',
     genre: 'core',
     adminOnly: true,
+    creditsHint: '0 cr',
     desc: {
       ja: '[管理者専用] キャンペーン・配布用クーポンを発行・管理・失効する',
       en: '[Admin] Create, list, or revoke promotional credit/discount coupons',
@@ -342,6 +349,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-training',
     genre: 'core',
     adminOnly: false,
+    creditsHint: '1 cr〜',
     desc: {
       ja: 'トレーニングモード：開いているコードの解説HTMLドキュメント＆衝突回避 Crossea Motion 動画JSONを生成する',
       en: 'Training Mode: generate a beginner-friendly HTML code explanation doc & collision-free Crossea Motion JSON',
@@ -372,6 +380,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-export',
     genre: 'core',
     adminOnly: false,
+    creditsHint: '1-2 cr〜',
     desc: {
       ja: 'マルチ形式高速出力：コード解説・設計書を Slides / Word (.docx) / PowerPoint (.pptx) / PDF / MP4 / Google Docs・Slides・Sheets へ即時出力する',
       en: 'Fast Multi-Format Export: export training guides & docs to Slides, Word (.docx), PowerPoint (.pptx), PDF, MP4, or Google Docs/Slides/Sheets',
@@ -404,6 +413,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-mind',
     genre: 'plan',
     adminOnly: false,
+    creditsHint: '1 cr〜',
     desc: {
       ja: 'Crossea Mind で要件ブレスト・マインドマップ・企画構造化を行う',
       en: 'Brainstorm product ideas, mind maps, and structured discovery with Crossea Mind',
@@ -434,6 +444,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-spec',
     genre: 'plan',
     adminOnly: false,
+    creditsHint: '1 cr〜',
     desc: {
       ja: '機能仕様書・API契約・非機能要件・アーキテクチャ設計書を作成する',
       en: 'Generate technical specs, API contracts, non-functional requirements, and architecture',
@@ -464,6 +475,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-wbs',
     genre: 'plan',
     adminOnly: false,
+    creditsHint: '1 cr〜',
     desc: {
       ja: 'PM 計画・WBS タスク分解・依存関係・工数見積り・マイルストーンを作る',
       en: 'Create a WBS task breakdown, dependencies, effort estimates, and release milestones',
@@ -494,6 +506,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-standup',
     genre: 'plan',
     adminOnly: false,
+    creditsHint: '1 cr〜',
     desc: {
       ja: '進捗サマリー・ブロッカー整理・次回アクションをスタンドアップ形式で生成する',
       en: 'Generate a concise standup summary covering progress, blockers, and next actions',
@@ -526,6 +539,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-design',
     genre: 'web',
     adminOnly: false,
+    creditsHint: '1-2 cr〜',
     desc: {
       ja: 'DESIGN.md・カラー/タイポグラフィトークン・一貫したデザインシステムを構築する',
       en: 'Create a deliberate DESIGN.md, color/typography tokens, and anti-AI-slop design system',
@@ -556,6 +570,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-web',
     genre: 'web',
     adminOnly: false,
+    creditsHint: '1-2 cr〜',
     desc: {
       ja: 'Web サイト・LP・SaaS フロントエンドを本番品質で設計・スキャフォールド・改修する',
       en: 'Scaffold or refine a production-grade website, landing page, or SaaS frontend',
@@ -586,6 +601,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-ux',
     genre: 'web',
     adminOnly: false,
+    creditsHint: '1-2 cr〜',
     desc: {
       ja: '人間工学6軸 UX・WCAG アクセシビリティ・Anti-AI-Slop 品質監査を実行する',
       en: 'Audit 6-axis UX ergonomics, WCAG accessibility, Core Web Vitals, and anti-AI-slop quality',
@@ -616,6 +632,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-seo',
     genre: 'web',
     adminOnly: false,
+    creditsHint: '1-2 cr〜',
     desc: {
       ja: 'SEO・MEO・AIO・LLMO（構造化データ・メタ設計・検索/AI可視性）を最適化診断する',
       en: 'Audit and optimize SEO, MEO, AIO, and LLMO (structured data, metadata, AI search visibility)',
@@ -648,6 +665,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-mobile',
     genre: 'mobile',
     adminOnly: false,
+    creditsHint: '1-2 cr〜',
     desc: {
       ja: 'Flutter / React Native / SwiftUI / Kotlin Compose スマホアプリの本番骨格を設計・実装する',
       en: 'Scaffold or build production mobile features for Flutter, React Native, iOS, or Android',
@@ -678,6 +696,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-mobile-audit',
     genre: 'mobile',
     adminOnly: false,
+    creditsHint: '1-2 cr〜',
     desc: {
       ja: 'OWASP MASVS・App Store / Google Play 審査・SafeArea・モバイルUXを総合診断する',
       en: 'Audit mobile apps for OWASP MASVS security, App Store / Play Store guidelines, and mobile UX',
@@ -708,6 +727,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-mobile-cve',
     genre: 'mobile',
     adminOnly: false,
+    creditsHint: '1 cr〜',
     desc: {
       ja: 'pubspec / Gradle / Podfile / SwiftPM / React Native 依存パッケージの CVE 脆弱性を診断する',
       en: 'Scan mobile dependencies (pubspec, Gradle, Podfile, SwiftPM, RN) for known CVEs via OSV',
@@ -738,6 +758,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-mobile-ci',
     genre: 'mobile',
     adminOnly: false,
+    creditsHint: '1 cr〜',
     desc: {
       ja: 'Fastlane / EAS / GitHub Actions のモバイルビルド・署名・ストア配布 CI/CD を生成する',
       en: 'Generate mobile CI/CD pipelines (GitHub Actions, Fastlane, EAS) for builds, signing, and store upload',
@@ -770,6 +791,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-native',
     genre: 'native',
     adminOnly: false,
+    creditsHint: '1-2 cr〜',
     desc: {
       ja: 'C++17/20/23・.NET/C#・組込み RTOS コードの安全性・メモリ・パフォーマンスを監査する',
       en: 'Audit ISO C++17/20/23, .NET/C#, and embedded RTOS code for memory safety and performance',
@@ -800,6 +822,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-game',
     genre: 'native',
     adminOnly: false,
+    creditsHint: '1-2 cr〜',
     desc: {
       ja: 'Unity C# / Unreal Engine C++ のフレームレート・GC・マルチプレイRPC・出荷品質を診断する',
       en: 'Audit Unity C# and Unreal Engine C++ for GC spikes, UPROPERTY/RPC safety, and shipping readiness',
@@ -830,6 +853,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-native-ci',
     genre: 'native',
     adminOnly: false,
+    creditsHint: '1 cr〜',
     desc: {
       ja: '.NET Roslyn / CMake + clang-tidy + ASan/UBSan / Unity / Unreal 向け CI ワークフローを生成する',
       en: 'Generate CI workflows for .NET Roslyn, CMake + clang-tidy + ASan/UBSan, Unity, or Unreal',
@@ -862,6 +886,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-audit',
     genre: 'security',
     adminOnly: false,
+    creditsHint: '1-2 cr〜',
     desc: {
       ja: 'セキュリティ・Google SAIF・認証認可・機密漏洩・コード品質を総合監査する',
       en: 'Run a comprehensive security, Google SAIF, auth, secret-leak, and code quality audit',
@@ -892,6 +917,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-cve',
     genre: 'security',
     adminOnly: false,
+    creditsHint: '1 cr〜',
     desc: {
       ja: '依存パッケージ（npm / Python / Go / NuGet / vcpkg / Cargo 等）の OSV.dev CVE 監査を行う',
       en: 'Audit dependencies (npm, Python, Go, NuGet, vcpkg, Cargo) against OSV.dev CVE advisories',
@@ -922,6 +948,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-patch',
     genre: 'security',
     adminOnly: false,
+    creditsHint: '1-2 cr〜',
     desc: {
       ja: '検出された脆弱性の再現テスト付き修正パッチ案・仮想パッチ（HITL承認）を準備する',
       en: 'Prepare a verified remediation patch with reproduction test or HITL virtual patch',
@@ -952,6 +979,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-qa',
     genre: 'security',
     adminOnly: false,
+    creditsHint: '1 cr〜',
     desc: {
       ja: 'リリース前 QA マトリクス・品質ゲート・E2E 検証チェックリストを実行確認する',
       en: 'Verify pre-release QA matrix, launch quality gates, and end-to-end verification checks',
@@ -984,6 +1012,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-db',
     genre: 'ship',
     adminOnly: false,
+    creditsHint: '0 cr〜',
     desc: {
       ja: 'Crossea DB でスキーマ探索・Security Rules 監査・Zero-PII 構成図・安全な変更計画を行う',
       en: 'Inspect DB schemas, audit Security Rules, map Zero-PII topology, and plan safe mutations',
@@ -1014,6 +1043,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-ftp',
     genre: 'ship',
     adminOnly: false,
+    creditsHint: '0 cr〜',
     desc: {
       ja: 'Crossea FTP で SHA-256 差分同期計画・バックアップ作成・安全な SFTP/FTPS 配備を行う',
       en: 'Run SHA-256 diff sync planning, site backups, and HITL-approved SFTP/FTPS deployment',
@@ -1044,6 +1074,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-deploy',
     genre: 'ship',
     adminOnly: false,
+    creditsHint: '1 cr〜',
     desc: {
       ja: 'Cloud Run / Firebase / Vercel 等の配備計画・ロールバック手順・CI/CD 構成を整備する',
       en: 'Prepare Cloud Run, Firebase, or Vercel deployment plans, rollback steps, and CI/CD configs',
@@ -1074,6 +1105,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-health',
     genre: 'ship',
     adminOnly: false,
+    creditsHint: '1 cr〜',
     desc: {
       ja: '稼働中サイトのヘルスチェック・SSL/DNS/ヘッダー・応答速度・障害兆候を診断する',
       en: 'Run live site health checks covering uptime, SSL/TLS, security headers, and latency',
@@ -1106,6 +1138,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-translate',
     genre: 'grow',
     adminOnly: false,
+    creditsHint: '1-2 cr〜',
     desc: {
       ja: 'Crossea Translate で UI・ドキュメント・LP を10言語へ自然な現地語ローカライズする',
       en: 'Localize UI strings, docs, and landing pages naturally across up to 10 languages',
@@ -1136,6 +1169,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-motion',
     genre: 'grow',
     adminOnly: false,
+    creditsHint: '1-2 cr〜',
     desc: {
       ja: 'Crossea Motion で製品紹介アニメーション・インタラクティブ演出・動画台本を制作する',
       en: 'Create product showcase animations, motion graphics specs, and narrated demo scripts',
@@ -1166,6 +1200,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-tube',
     genre: 'grow',
     adminOnly: false,
+    creditsHint: '1-2 cr〜',
     desc: {
       ja: 'Crossea Tube で YouTube / ショート動画の企画・構成台本・タイトル/サムネ設計を行う',
       en: 'Plan YouTube & Shorts scripts, hooks, SEO titles, and thumbnail concepts with Crossea Tube',
@@ -1196,6 +1231,7 @@ const CUSTOM_COMMANDS = [
     slash: '/crossea-growth',
     genre: 'grow',
     adminOnly: false,
+    creditsHint: '1-2 cr〜',
     desc: {
       ja: 'GA4・コンバージョン・ユニットエコノミクス ROI・週次グロース施策と CS 改善ループを回す',
       en: 'Analyze GA4 funnels, unit-economics ROI, weekly growth experiments, and CS/VOC fix loops',
@@ -1282,6 +1318,7 @@ function getCommandsByGenre(genre, locale) {
     slash: cmd.slash,
     genre: cmd.genre,
     adminOnly: Boolean(cmd.adminOnly),
+    creditsHint: cmd.creditsHint || '1 cr〜',
     description: cmd.desc[activeLocale] || cmd.desc.en,
     hint: cmd.hint[activeLocale] || cmd.hint.en,
     annotated: formatAnnotatedCommand(cmd, activeLocale),
