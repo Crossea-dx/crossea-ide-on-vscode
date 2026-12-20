@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.982
+- **Crossea DB v1.2.982 Seamless Integration (`src/trainingSessionCoach.js`, `src/sidebar.js`, `src/extension.js`, `src/commandsCatalog.js`)**:
+  - Added `generateDbTrainingPack()` & `crosseaIdeOn.generateDbTrainingPack` command (plus sidebar button `#generate-db-training-btn`, works even when OFF) converting Crossea DB Wiremap (4-layer + domain-grouped ER), Schema Drift reports, Security Rules & Performance/Cost Audits, and SQL Migration Diff + Auto-Rollback SQL into a **Zero-PII HTML textbook** and **Collision-Free Motion DSL v2.0 JSON**.
+  - Updated `/crossea-db` slash command annotations to cover the full v1.2.982 workflow (`map / drift / audit / migrate / seed / doctor / rules`) across PostgreSQL, MySQL, SQLite, Supabase, Cloud SQL, Firestore, and RTDB.
+
+## 1.2.981
+- **7 Selectable Focus Lenses, Ideation-to-Plan Coach, Multi-File Session Report & Accordion Curtain Sidebar UI**.
+
 ## 1.2.97
 - **Deep Training Mode Curriculum (`src/trainingCurriculum.js`, `src/trainingGenerator.js`, `src/officeExporter.js`)**:
   - **Program Theory & Practice (`programTheory`)**: Explains WHY the program works across 4 engineering pillars (Input->Contract->Transform->Output, Runtime Execution Model, Modularity/Coupling, Failure Boundaries) tailored to `beginner`, `student`, and `new_hire`.

@@ -1,8 +1,8 @@
 {
   "name": "crossea-ide-on",
   "displayName": "Crossea IDE-ON",
-  "description": "Connect VS Code, Cursor & Windsurf to Crossea IDE-ON (Web, Mobile App Flutter/React Native/iOS/Android & Native/Game C++/C# — Bidirectional Cloud Sync, 1-Click Sign-In, Project Auto-Detect, Quick Actions & Inline Diagnostics).",
-  "version": "1.2.981",
+  "description": "AI writes your code. Crossea IDE-ON audits, ships, protects & operates it — 1 lightweight MCP extension for security/UI audits, safe DB/FTP deploy, ops defense, docs/video export & GA4 growth (0 tokens while OFF).",
+  "version": "1.2.982",
   "publisher": "crossea",
   "license": "MIT",
   "homepage": "https://www.crossea.info/site/ide-on",
@@ -171,6 +171,10 @@
       {
         "command": "crosseaIdeOn.generateTrainingPack",
         "title": "Crossea IDE-ON: Generate Training HTML + Motion JSON (Active File — Works Even When OFF)"
+      },
+      {
+        "command": "crosseaIdeOn.generateDbTrainingPack",
+        "title": "Crossea IDE-ON: Generate DB Architecture & Audit Training Pack (Wiremap / Drift / Rules / SQL Migration)"
       },
       {
         "command": "crosseaIdeOn.runIdeationCoach",

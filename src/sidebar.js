@@ -118,7 +118,7 @@ function renderSidebarHtml({
   hasApiKey = false,
   activeGenre = 'core',
   couponFeedback = null,
-  version = '1.2.981',
+  version = '1.2.982',
 }) {
   const { locale: activeLocale, dict: t } = getMessages(locale);
   const activePreset = normalizePreset(preset, 'balanced');
@@ -916,6 +916,7 @@ function renderSidebarHtml({
         </div>
         <div class="report-stack">
           <button id="generate-training-btn" type="button" class="btn btn-primary">${escapeHtml(t.trainingGenerateBtn)}</button>
+          <button id="generate-db-training-btn" type="button" class="btn btn-sec">${escapeHtml(activeLocale === 'ja' ? 'DB 構成・ドリフト・移行 解説パック' : 'DB Wiremap / Drift / SQL Guide')}</button>
           <button id="run-ideation-coach-btn" type="button" class="btn btn-sec">${escapeHtml(t.ideationCoachBtn || 'Ideation→Plan Coach')}</button>
           <button id="compile-session-report-btn" type="button" class="btn btn-sec">${escapeHtml(t.sessionReportBtn || 'Session Report')}${trackedCount > 0 ? ` (${trackedCount})` : ''}</button>
         </div>
@@ -1075,6 +1076,7 @@ function renderSidebarHtml({
     document.getElementById('toggle-btn')?.addEventListener('click', () => send('toggleAlwaysOn'));
     document.getElementById('training-toggle-btn')?.addEventListener('click', () => send('toggleTrainingMode'));
     document.getElementById('generate-training-btn')?.addEventListener('click', () => send('generateTrainingPack'));
+    document.getElementById('generate-db-training-btn')?.addEventListener('click', () => send('generateDbTrainingPack'));
     document.getElementById('run-ideation-coach-btn')?.addEventListener('click', () => send('runIdeationCoach'));
     document.getElementById('compile-session-report-btn')?.addEventListener('click', () => send('compileSessionReport'));
     document.querySelectorAll('[data-export-format]').forEach((el) => {

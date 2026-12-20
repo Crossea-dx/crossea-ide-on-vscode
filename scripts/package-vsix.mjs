@@ -122,6 +122,10 @@ const INCLUDED_FILES = [
   'src/extension.js',
   'assets/icon.png',
   'assets/sidebar-crossea.svg',
+  'assets/demo-lifecycle.gif',
+  'assets/demo-lifecycle-ja.gif',
+  'assets/lifecycle-overview.png',
+  'assets/lifecycle-overview-ja.png',
 ];
 
 const contentTypesXml = `<?xml version="1.0" encoding="utf-8"?>
@@ -130,6 +134,7 @@ const contentTypesXml = `<?xml version="1.0" encoding="utf-8"?>
   <Default Extension="js" ContentType="application/javascript"/>
   <Default Extension="md" ContentType="text/markdown"/>
   <Default Extension="png" ContentType="image/png"/>
+  <Default Extension="gif" ContentType="image/gif"/>
   <Default Extension="svg" ContentType="image/svg+xml"/>
   <Default Extension="vsixmanifest" ContentType="text/xml"/>
   <Override PartName="/extension/LICENSE" ContentType="text/plain"/>

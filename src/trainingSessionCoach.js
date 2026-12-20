@@ -3,7 +3,7 @@
 const path = require('node:path');
 const { resolveLocale } = require('./i18n');
 
-const TRAINING_COACH_VERSION = '1.2.981';
+const TRAINING_COACH_VERSION = '1.2.982';
 
 const VALID_TRAINING_FOCUSES = [
   'all',
@@ -1023,6 +1023,230 @@ function compileSessionTrainingReport({
   };
 }
 
+/**
+ * Generate a Crossea DB v1.2.982 Training Pack (Zero-PII HTML Textbook + Collision-Free Motion DSL v2.0 JSON)
+ * from Crossea DB outputs: Wiremap model, Schema Drift report, Security Rules audit,
+ * Performance/Cost audit, and SQL Migration Diff + Auto-Rollback SQL.
+ * Works on-demand even when BOTH alwaysOn=false and trainingMode=false.
+ */
+function generateDbTrainingPack({
+  projectName = 'Database Project',
+  wiremap = null,
+  driftReport = null,
+  rulesAudit = null,
+  perfAudit = null,
+  migrationPlan = null,
+  level = 'beginner',
+  focus = 'ship_growth_ops',
+  locale = 'ja',
+} = {}) {
+  const activeLocale = resolveLocale(locale);
+  const isJa = activeLocale === 'ja';
+  const normFocus = normalizeTrainingFocus(focus, 'ship_growth_ops');
+  const cleanProj = redactSecretsBasic(String(projectName || wiremap?.projectName || 'Database Project').trim()) || 'Database Project';
+  const focusSpotlight = buildFocusSpotlight({
+    focus: normFocus,
+    filename: cleanProj,
+    imports: ['crossea-db'],
+    level,
+    locale: activeLocale,
+  });
+  const slug = cleanProj
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48) || 'crossea-db';
+
+  const entities = Array.isArray(wiremap?.detail?.entities) ? wiremap.detail.entities : [];
+  const relations = Array.isArray(wiremap?.detail?.relations) ? wiremap.detail.relations : [];
+  const domainGroups = Array.isArray(wiremap?.detail?.domainGroups)
+    ? wiremap.detail.domainGroups
+    : Array.from(new Set(entities.map((e) => e.domainGroup || 'Core Domain')));
+
+  const driftObj = driftReport || wiremap?.driftReport || null;
+  const rulesObj = rulesAudit || wiremap?.rulesAudit || { engine: 'none', criticalCount: 0, warningCount: 0, issues: [] };
+  const perfObj = perfAudit || wiremap?.perfAudit || { summary: { critical: 0, high: 0, medium: 0, low: 0, total: 0 }, findings: [] };
+  const migObj = migrationPlan || wiremap?.migrationPlan || null;
+
+  const driftTotal = Number(driftObj?.summary?.totalDrifts || 0);
+  const rulesIssues = Array.isArray(rulesObj?.issues) ? rulesObj.issues : [];
+  const perfFindings = Array.isArray(perfObj?.findings) ? perfObj.findings : [];
+  const migStatements = Array.isArray(migObj?.statements) ? migObj.statements : [];
+
+  // Collision-free Motion DSL v2.0 (5-stage horizontal lane with dedicated corridor clearance)
+  const motionNodes = [
+    { id: 'db_wiremap', label: isJa ? '1. 4層Wiremap・ER' : '1. Wiremap & ER', sublabel: `${entities.length} entities / ${domainGroups.length} domains`, x: 40, y: 120, width: 200, height: 84 },
+    { id: 'db_drift', label: isJa ? '2. スキーマドリフト' : '2. Schema Drift', sublabel: `${driftTotal} drifts`, x: 280, y: 120, width: 200, height: 84 },
+    { id: 'db_audit', label: isJa ? '3. Rules・性能監査' : '3. Rules & Perf Audit', sublabel: `Rules:${rulesIssues.length} / Perf:${perfFindings.length}`, x: 520, y: 120, width: 200, height: 84 },
+    { id: 'db_migrate', label: isJa ? '4. SQL差分・ロールバック' : '4. SQL Migration', sublabel: `${migStatements.length} DDL stmts`, x: 760, y: 120, width: 200, height: 84 },
+    { id: 'db_approve', label: isJa ? '5. Chrome有視線承認' : '5. Visual Approval', sublabel: 'SHA-256 + Snapshot', x: 1000, y: 120, width: 200, height: 84 },
+  ];
+  const motionEdges = [
+    { id: 'e_wm_drift', from: 'db_wiremap', to: 'db_drift', label: isJa ? '差分比較' : 'Compare' },
+    { id: 'e_drift_audit', from: 'db_drift', to: 'db_audit', label: isJa ? '安全検証' : 'Audit' },
+    { id: 'e_audit_mig', from: 'db_audit', to: 'db_migrate', label: isJa ? 'DDL生成' : 'Plan DDL' },
+    { id: 'e_mig_approve', from: 'db_migrate', to: 'db_approve', label: isJa ? '承認ゲート' : 'HITL Gate' },
+  ];
+  const motionJson = {
+    schemaVersion: '2.0',
+    generator: `crossea-ide-on-db-training-${TRAINING_COACH_VERSION}`,
+    title: `${cleanProj} — Crossea DB Architecture & Safe Ops`,
+    fps: 30,
+    canvas: { width: 1280, height: 720 },
+    layoutPolicy: { collisionFree: true, corridorPaddingPx: 24, zOrderLayers: 5 },
+    nodes: motionNodes,
+    edges: motionEdges,
+    scenes: motionNodes.map((n, idx) => ({
+      id: `scene_${idx + 1}`,
+      durationSec: 4,
+      highlightNodeId: n.id,
+      caption: `${n.label} (${n.sublabel})`,
+    })),
+  };
+
+  const safeForwardSql = migObj?.forwardSqlScript ? redactSecretsBasic(String(migObj.forwardSqlScript)) : '';
+  const safeRollbackSql = migObj?.rollbackSqlScript ? redactSecretsBasic(String(migObj.rollbackSqlScript)) : '';
+
+  const entityRowsHtml = entities.slice(0, 40).map((e) =>
+    `<tr><td><code>${escapeHtml(redactSecretsBasic(e.displayName || e.name))}</code></td><td>${escapeHtml(redactSecretsBasic(e.domainGroup || 'Core Domain'))}</td><td>${escapeHtml(redactSecretsBasic(e.dbEngine || '-'))}</td><td>${Array.isArray(e.fields) ? e.fields.length : 0}</td><td><code>${escapeHtml(redactSecretsBasic(e.changeStatus || 'unchanged'))}</code></td></tr>`
+  ).join('') || `<tr><td colspan="5">${escapeHtml(isJa ? 'エンティティ情報なし（crossea-db map で自動生成できます）' : 'No entities supplied yet.')}</td></tr>`;
+
+  const driftRowsHtml = (Array.isArray(driftObj?.entities) ? driftObj.entities.filter((e) => e.status !== 'unchanged') : [])
+    .slice(0, 30)
+    .map((d) => `<li><strong>[${escapeHtml(redactSecretsBasic(String(d.status || '').toUpperCase()))}]</strong> <code>${escapeHtml(redactSecretsBasic(d.entityName))}</code> (${Array.isArray(d.fieldDrifts) ? d.fieldDrifts.length : 0} field diffs${d.breaking ? ' — BREAKING' : ''})</li>`)
+    .join('') || `<li>${escapeHtml(isJa ? 'スキーマドリフトは検出されていません。' : 'No schema drift detected.')}</li>`;
+
+  const auditItemsHtml = [
+    ...rulesIssues.map((i) => `<li><strong>[RULES/${escapeHtml(redactSecretsBasic(String(i.severity || 'warn').toUpperCase()))}]</strong> ${escapeHtml(redactSecretsBasic(i.message || i.id || ''))}</li>`),
+    ...perfFindings.map((f) => `<li><strong>[PERF/${escapeHtml(redactSecretsBasic(String(f.severity || 'medium').toUpperCase()))}]</strong> <code>${escapeHtml(redactSecretsBasic(f.target || ''))}</code>: ${escapeHtml(redactSecretsBasic(f.title || f.message || ''))} — ${escapeHtml(redactSecretsBasic(f.recommendation || ''))}</li>`),
+  ].join('') || `<li>${escapeHtml(isJa ? 'Security Rules / パフォーマンス監査の重大な問題は検出されていません。' : 'No critical Rules or Performance findings.')}</li>`;
+
+  const htmlContent = `<!doctype html>
+<html lang="${escapeHtml(activeLocale)}">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';" />
+  <title>${escapeHtml(cleanProj)} — Crossea DB Training Pack v${TRAINING_COACH_VERSION}</title>
+  <style>
+    :root { --bg:#f5f7f8; --card:#ffffff; --fg:#182026; --muted:#52606d; --border:#d9e2ec; --teal:#0f766e; --tint:#e6f4f2; --warn:#b45309; --err:#b91c1c; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:"IBM Plex Sans JP","Segoe UI",sans-serif; background:var(--bg); color:var(--fg); line-height:1.6; }
+    main { max-width:1080px; margin:0 auto; padding:24px 16px 48px; display:flex; flex-direction:column; gap:18px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:20px; }
+    .kicker { display:inline-block; font-size:12px; font-weight:700; color:var(--teal); background:var(--tint); border:1px solid var(--border); border-radius:999px; padding:3px 10px; }
+    h1 { margin:10px 0 6px; font-size:24px; }
+    h2 { margin:0 0 12px; font-size:18px; color:var(--teal); }
+    .metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-top:12px; }
+    .metric { background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:10px 12px; }
+    .metric span { display:block; font-size:11.5px; color:var(--muted); }
+    .metric strong { font-size:18px; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); }
+    th { background:var(--bg); color:var(--muted); font-weight:600; }
+    pre { background:#111827; color:#e5e7eb; padding:12px; border-radius:8px; overflow:auto; font-size:12px; }
+    .footer { text-align:center; font-size:12px; color:var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="card">
+      <span class="kicker">Crossea IDE-ON × Crossea DB v${TRAINING_COACH_VERSION} · ${escapeHtml(focusSpotlight.label)}</span>
+      <h1>${escapeHtml(cleanProj)} — ${escapeHtml(isJa ? 'DB 設計・ドリフト・安全移行 トレーニング教材' : 'Database Architecture, Drift & Safe Migration Training Guide')}</h1>
+      <p>${escapeHtml(isJa ? 'Wiremap / Schema Drift / Security Rules・性能監査 / SQL マイグレーション差分を Zero-PII で体系解説します。' : 'Zero-PII walkthrough of Wiremap, Schema Drift, Security Rules/Performance Audits, and SQL Migration Rollbacks.')}</p>
+      <div class="metrics">
+        <div class="metric"><span>${escapeHtml(isJa ? 'エンティティ数' : 'Entities')}</span><strong>${entities.length}</strong></div>
+        <div class="metric"><span>${escapeHtml(isJa ? 'リレーション / ドメイン' : 'Relations / Domains')}</span><strong>${relations.length} / ${domainGroups.length}</strong></div>
+        <div class="metric"><span>${escapeHtml(isJa ? 'ドリフト件数' : 'Schema Drifts')}</span><strong>${driftTotal}</strong></div>
+        <div class="metric"><span>${escapeHtml(isJa ? 'Rules / 性能所見' : 'Rules / Perf Findings')}</span><strong>${rulesIssues.length} / ${perfFindings.length}</strong></div>
+        <div class="metric"><span>${escapeHtml(isJa ? 'SQL 変更文' : 'SQL DDL Stmts')}</span><strong>${migStatements.length}</strong></div>
+      </div>
+    </header>
+    <section class="card" id="db-wiremap-section">
+      <h2>${escapeHtml(isJa ? '1. データベース構成・ドメイン別エンティティ一覧（Wiremap）' : '1. Database Architecture & Domain Entities (Wiremap)')}</h2>
+      <table>
+        <thead><tr><th>Entity</th><th>Domain</th><th>Engine</th><th>Fields</th><th>Status</th></tr></thead>
+        <tbody>${entityRowsHtml}</tbody>
+      </table>
+    </section>
+    <section class="card" id="db-drift-section">
+      <h2>${escapeHtml(isJa ? '2. スキーマドリフト検出（コード定義 vs 実DB / 環境差分）' : '2. Schema Drift Detection (Code vs Live DB)')}</h2>
+      <ul>${driftRowsHtml}</ul>
+    </section>
+    <section class="card" id="db-audit-section">
+      <h2>${escapeHtml(isJa ? '3. Security Rules ＆ パフォーマンス・コスト監査' : '3. Security Rules & Performance/Cost Audit')}</h2>
+      <ul>${auditItemsHtml}</ul>
+    </section>
+    <section class="card" id="db-migration-section">
+      <h2>${escapeHtml(isJa ? '4. SQL マイグレーション差分 ＆ 自動ロールバック計画' : '4. SQL Migration Diff & Automatic Rollback Plan')}</h2>
+      ${
+        safeForwardSql
+          ? `<p><strong>Forward SQL (${escapeHtml(String(migObj?.dialect || 'postgres').toUpperCase())}):</strong></p><pre>${escapeHtml(safeForwardSql)}</pre><p><strong>Auto-Rollback SQL:</strong></p><pre>${escapeHtml(safeRollbackSql)}</pre>`
+          : `<p>${escapeHtml(isJa ? 'SQL マイグレーション差分は未添付です（crossea-db migrate diff --from old.sql --to new.sql --check で Chrome 承認付き生成が可能）。' : 'No SQL migration diff attached yet. Run crossea-db migrate diff --check to generate one.')}</p>`
+      }
+    </section>
+    <footer class="footer">Crossea IDE-ON × Crossea DB v${TRAINING_COACH_VERSION}（Zero-PII・Zero Data Retention・オフライン完結）</footer>
+  </main>
+</body>
+</html>`;
+
+  const sections = [
+    {
+      heading: isJa ? '1. DB 構成・ドメイン別エンティティ（Wiremap）' : '1. DB Architecture & Domain Entities',
+      body: `${entities.length} entities across ${domainGroups.length} domain(s), ${relations.length} relation(s).`,
+      bullets: entities.slice(0, 12).map((e) => `${redactSecretsBasic(e.displayName || e.name)} (${redactSecretsBasic(e.domainGroup || 'Core Domain')} / ${redactSecretsBasic(e.dbEngine || 'DB')})`),
+      code: '',
+    },
+    {
+      heading: isJa ? '2. スキーマドリフト検出' : '2. Schema Drift Detection',
+      body: `Total drifts: ${driftTotal}, breaking=${Boolean(driftObj?.hasBreakingDrift)}`,
+      bullets: (Array.isArray(driftObj?.entities) ? driftObj.entities.filter((e) => e.status !== 'unchanged') : [])
+        .slice(0, 10)
+        .map((d) => `[${redactSecretsBasic(d.status)}] ${redactSecretsBasic(d.entityName)}`),
+      code: '',
+    },
+    {
+      heading: isJa ? '3. Security Rules & パフォーマンス監査' : '3. Security Rules & Performance Audit',
+      body: `Rules issues: ${rulesIssues.length}, Perf/Cost findings: ${perfFindings.length}`,
+      bullets: perfFindings.slice(0, 10).map((f) => `[${redactSecretsBasic(f.severity)}] ${redactSecretsBasic(f.target)}: ${redactSecretsBasic(f.title)}`),
+      code: '',
+    },
+    {
+      heading: isJa ? '4. SQL マイグレーション & 自動ロールバック' : '4. SQL Migration & Auto-Rollback',
+      body: migObj ? `${redactSecretsBasic(migObj.dialect)} (${migStatements.length} statements, destructive=${Boolean(migObj.hasDestructiveChanges)})` : 'No SQL migration plan attached.',
+      bullets: Array.isArray(migObj?.warnings) ? migObj.warnings.map((w) => `[${redactSecretsBasic(w.severity)}] ${redactSecretsBasic(w.message)}`) : [],
+      code: safeForwardSql,
+    },
+  ];
+
+  return {
+    ok: true,
+    version: TRAINING_COACH_VERSION,
+    slug,
+    projectName: cleanProj,
+    level: String(level || 'beginner'),
+    focus: normFocus,
+    locale: activeLocale,
+    focusSpotlight,
+    metrics: {
+      entities: entities.length,
+      relations: relations.length,
+      domainGroups: domainGroups.length,
+      drifts: driftTotal,
+      rulesIssues: rulesIssues.length,
+      perfFindings: perfFindings.length,
+      migrationStatements: migStatements.length,
+    },
+    sections,
+    htmlFilename: `${slug}.db-training.html`,
+    motionJsonFilename: `${slug}.db-training.motion.json`,
+    suggestedHtmlPath: `.crossea-training/${slug}.db-training.html`,
+    suggestedMotionJsonPath: `.crossea-training/${slug}.db-training.motion.json`,
+    motionJson,
+    htmlContent,
+  };
+}
+
 module.exports = {
   TRAINING_COACH_VERSION,
   VALID_TRAINING_FOCUSES,
@@ -1036,4 +1260,5 @@ module.exports = {
   recordIdeationToJournal,
   recordEventToJournal,
   compileSessionTrainingReport,
+  generateDbTrainingPack,
 };

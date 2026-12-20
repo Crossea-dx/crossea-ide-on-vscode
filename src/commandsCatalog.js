@@ -1014,8 +1014,8 @@ const CUSTOM_COMMANDS = [
     adminOnly: false,
     creditsHint: '0 cr〜',
     desc: {
-      ja: 'Crossea DB でスキーマ探索・Security Rules 監査・Zero-PII 構成図・安全な変更計画を行う',
-      en: 'Inspect DB schemas, audit Security Rules, map Zero-PII topology, and plan safe mutations',
+      ja: 'Crossea DB v1.2.982 で SQL/Firestore 探索・Wiremap・ドリフト検出・性能監査・SQL移行・Dummy Seed・Doctor を実行',
+      en: 'Inspect SQL/Firestore schemas, Wiremap, drift, perf/cost audit, SQL migrations, Zero-PII seed & doctor via Crossea DB',
       'zh-Hans': '使用 Crossea DB 检查数据库架构、审计安全规则、生成零 PII 拓扑与安全变更计划',
       'zh-Hant': '使用 Crossea DB 檢視資料庫架構、審查安全規則、繪製零 PII 拓撲與安全變更計畫',
       ko: 'Crossea DB로 스키마 탐색, 보안 규칙 감사, Zero-PII 구조도 및 안전한 변경 계획 수립',
@@ -1026,8 +1026,8 @@ const CUSTOM_COMMANDS = [
       es: 'Inspeccionar esquemas de BD, auditar Security Rules, mapear topología Zero-PII y planificar cambios seguros',
     },
     hint: {
-      ja: '対象DB（Firestore/SQL/WordPress等）と確認・変更したいコレクション/テーブルを入力',
-      en: 'Enter target DB (Firestore/SQL/RTDB) and collections/tables or rules to inspect',
+      ja: '対象DB（Firestore/PostgreSQL/MySQL/SQLite等）と操作（map / drift / audit / migrate / seed / doctor / rules）を入力',
+      en: 'Enter target DB (Firestore/Postgres/MySQL/SQLite) and action (map / drift / audit / migrate / seed / doctor / rules)',
       'zh-Hans': '输入目标数据库（Firestore/SQL/RTDB）以及要检查的集合/表或规则',
       'zh-Hant': '輸入目標資料庫（Firestore/SQL/RTDB）與要檢視的集合/資料表或規則',
       ko: '대상 DB(Firestore/SQL/RTDB) 및 점검할 컬렉션·테이블 또는 규칙 입력',

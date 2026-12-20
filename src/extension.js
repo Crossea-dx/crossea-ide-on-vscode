@@ -46,6 +46,7 @@ const {
   recordSavedFileToJournal,
   recordIdeationToJournal,
   compileSessionTrainingReport,
+  generateDbTrainingPack,
 } = require('./trainingSessionCoach');
 const {
   buildDocxBuffer,
@@ -70,7 +71,7 @@ const SIDEBAR_VIEW_ID = 'crosseaIdeOn.controlPanel';
  * @param {import('vscode').ExtensionContext} context
  */
 function activate(context) {
-  const extensionVersion = String(context.extension?.packageJSON?.version || '1.2.981');
+  const extensionVersion = String(context.extension?.packageJSON?.version || '1.2.982');
   let latestOverview = null;
   let detectedProject = null;
   let lastNotifiedBillingState = 'ok';
@@ -375,6 +376,9 @@ function activate(context) {
                 break;
               case 'generateTrainingPack':
                 await vscode.commands.executeCommand('crosseaIdeOn.generateTrainingPack');
+                break;
+              case 'generateDbTrainingPack':
+                await vscode.commands.executeCommand('crosseaIdeOn.generateDbTrainingPack');
                 break;
               case 'runIdeationCoach':
                 await vscode.commands.executeCommand('crosseaIdeOn.runIdeationCoach');
@@ -979,6 +983,74 @@ function activate(context) {
       );
     }),
 
+    vscode.commands.registerCommand('crosseaIdeOn.generateDbTrainingPack', async (payloadArg) => {
+      const { trainingLevel, trainingFocus } = getConfig();
+      const editor = vscode.window.activeTextEditor;
+      const activePath = editor && editor.document ? editor.document.fileName : '';
+      const { baseDirUri, projectName } = getWorkspaceBaseDirUri(activePath);
+
+      let wiremap = payloadArg && typeof payloadArg === 'object' ? payloadArg.wiremap || null : null;
+      let driftReport = payloadArg && typeof payloadArg === 'object' ? payloadArg.driftReport || null : null;
+      let rulesAudit = payloadArg && typeof payloadArg === 'object' ? payloadArg.rulesAudit || null : null;
+      let perfAudit = payloadArg && typeof payloadArg === 'object' ? payloadArg.perfAudit || null : null;
+      let migrationPlan = payloadArg && typeof payloadArg === 'object' ? payloadArg.migrationPlan || null : null;
+
+      if (!wiremap && editor && editor.document && activePath.endsWith('.json')) {
+        try {
+          const parsed = JSON.parse(editor.document.getText());
+          if (parsed && parsed.sourceTool === 'crossea-db' && parsed.detail) {
+            wiremap = parsed;
+          } else if (parsed && parsed.driftReport) {
+            driftReport = parsed.driftReport;
+          } else if (parsed && parsed.plan && parsed.plan.forwardSqlScript) {
+            migrationPlan = parsed.plan;
+          } else if (parsed && parsed.report && Array.isArray(parsed.report.findings)) {
+            perfAudit = parsed.report;
+          } else if (parsed && parsed.engine && Array.isArray(parsed.findings)) {
+            rulesAudit = { engine: parsed.engine, issues: parsed.findings };
+          }
+        } catch {
+          // Non-JSON or unrelated JSON
+        }
+      }
+
+      const dbPack = generateDbTrainingPack({
+        projectName,
+        wiremap,
+        driftReport,
+        rulesAudit,
+        perfAudit,
+        migrationPlan,
+        level: trainingLevel,
+        focus: trainingFocus,
+        locale: selectedLocale,
+      });
+
+      const outDirUri = vscode.Uri.joinPath(baseDirUri, '.crossea-training');
+      await vscode.workspace.fs.createDirectory(outDirUri);
+      await vscode.workspace.fs.writeFile(
+        vscode.Uri.joinPath(outDirUri, dbPack.htmlFilename),
+        Buffer.from(dbPack.htmlContent, 'utf8')
+      );
+      await vscode.workspace.fs.writeFile(
+        vscode.Uri.joinPath(outDirUri, dbPack.motionJsonFilename),
+        Buffer.from(`${JSON.stringify(dbPack.motionJson, null, 2)}\n`, 'utf8')
+      );
+
+      if (vscode.window && typeof vscode.window.createWebviewPanel === 'function') {
+        const panel = vscode.window.createWebviewPanel(
+          'crosseaIdeOn.dbTrainingPreview',
+          `Crossea DB Guide: ${dbPack.projectName}`,
+          vscode.ViewColumn ? vscode.ViewColumn.Beside : 2,
+          { enableScripts: false }
+        );
+        panel.webview.html = dbPack.htmlContent;
+      }
+      vscode.window.showInformationMessage(
+        `Crossea IDE-ON: Generated DB Training Pack at .crossea-training/${dbPack.htmlFilename}`
+      );
+    }),
+
     vscode.commands.registerCommand('crosseaIdeOn.generateTrainingPack', async () => {
       const { dict: t } = getMessages(selectedLocale);
       const editor = vscode.window.activeTextEditor;
@@ -1579,6 +1651,11 @@ function activate(context) {
           label: '$(mortar-board) トレーニング解説HTML＋Motion JSONを作成（OFF時も実行可）',
           description: '.crossea-training/ へ保存 + ライブプレビュー起動',
           action: () => vscode.commands.executeCommand('crosseaIdeOn.generateTrainingPack'),
+        },
+        {
+          label: '$(database) Crossea DB 解説パックを作成（Wiremap / Drift / Rules / SQL移行）',
+          description: 'Crossea DB の出力から HTML 教材 + Motion JSON を生成（OFF時も実行可）',
+          action: () => vscode.commands.executeCommand('crosseaIdeOn.generateDbTrainingPack'),
         },
         {
           label: '$(lightbulb) 想像⇒企画コーチ（8要素診断＋非コード実務ガイド・OFF時も実行可）',

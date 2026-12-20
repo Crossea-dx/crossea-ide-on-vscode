@@ -583,7 +583,7 @@ test('package.json v1.2.97 declares all commands, editor context menu, preset & 
   const extSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'extension.js'), 'utf8');
 
   assert.equal(pkg.name, 'crossea-ide-on');
-  assert.equal(pkg.version, '1.2.981');
+  assert.equal(pkg.version, '1.2.982');
   assert.match(pkg.scripts.check, /src\/commandsCatalog\.js/);
   assert.match(pkg.scripts.check, /src\/trainingSessionCoach\.js/);
   assert.match(pkg.scripts.check, /src\/trainingGenerator\.js/);
@@ -613,6 +613,7 @@ test('package.json v1.2.97 declares all commands, editor context menu, preset & 
     'crosseaIdeOn.toggleTrainingMode',
     'crosseaIdeOn.setTrainingLevel',
     'crosseaIdeOn.generateTrainingPack',
+    'crosseaIdeOn.generateDbTrainingPack',
     'crosseaIdeOn.exportTrainingFormat',
     'crosseaIdeOn.exportGoogleDoc',
   ]) {
@@ -1747,7 +1748,7 @@ test('v1.2.97 renderSidebarHtml renders token-proportional activity ledger (-3 c
     },
   });
 
-  assert.match(htmlDefault, /v1\.2\.981/);
+  assert.match(htmlDefault, /v1\.2\.982/);
   assert.match(htmlDefault, /-3 cr \(9\.4k tok\)/);
   assert.match(htmlDefault, /-1 cr \(850 tok\)/);
   assert.match(htmlDefault, /\+500 cr/);
@@ -1933,7 +1934,7 @@ test('v1.2.981 7 Focus Lenses, Ideation Coach, Session Journal ZDR, Accordion Cu
     locale: 'ja',
   });
   assert.equal(coach.ok, true);
-  assert.equal(coach.version, '1.2.981');
+  assert.equal(coach.version, '1.2.982');
   assert.equal(coach.elements.length, 8);
   assert.ok(coach.detectedCount >= 1);
   assert.ok(coach.missingCount >= 1);
@@ -1986,9 +1987,9 @@ test('v1.2.981 7 Focus Lenses, Ideation Coach, Session Journal ZDR, Accordion Cu
     trainingMode: false,
     trainingFocus: 'pm_management',
     sessionTrackedFiles: 3,
-    version: '1.2.981',
+    version: '1.2.982',
   });
-  assert.match(offHtml, /v1\.2\.981/);
+  assert.match(offHtml, /v1\.2\.982/);
   assert.match(offHtml, /<details class="acc-card" data-acc="status"/);
   assert.match(offHtml, /<details class="acc-card acc-training[^"]*" data-acc="training"/);
   assert.match(offHtml, /<details class="acc-card" data-acc="balance"/);
@@ -2031,4 +2032,75 @@ test('v1.2.981 7 Focus Lenses, Ideation Coach, Session Journal ZDR, Accordion Cu
   assert.equal(upd.ok, true);
   assert.equal(sentPatch.trainingFocus, 'ideation_plan');
   assert.equal(upd.profile.trainingFocus, 'ideation_plan');
+});
+
+test('v1.2.982 Crossea DB Wiremap / Drift / Rules / Perf / Migration Training Pack integration & sidebar button', () => {
+  const { generateDbTrainingPack } = require('../src/trainingSessionCoach');
+  const synthKey = ['tdc', 'live', 'dbsecretkey123456789'].join('_');
+  const dbPack = generateDbTrainingPack({
+    projectName: 'CommerceDB',
+    wiremap: {
+      projectName: 'CommerceDB',
+      detail: {
+        domainGroups: ['Auth & Identity', 'Commerce & Catalog'],
+        entities: [
+          { name: 'users', displayName: 'users', domainGroup: 'Auth & Identity', dbEngine: 'postgres', fields: [{ name: 'id', type: 'int' }, { name: 'email', type: 'text' }], changeStatus: 'modified' },
+          { name: 'orders', displayName: 'orders', domainGroup: 'Commerce & Catalog', dbEngine: 'postgres', fields: [{ name: 'id', type: 'int' }, { name: 'user_id', type: 'int' }], changeStatus: 'unchanged' },
+        ],
+        relations: [{ id: 'r1', fromEntityId: 'u', toEntityId: 'o', label: 'user_id' }],
+      },
+    },
+    driftReport: {
+      summary: { totalDrifts: 1 },
+      hasBreakingDrift: true,
+      entities: [{ entityName: 'users', status: 'modified', breaking: true, fieldDrifts: [{ field: 'email', kind: 'type_changed' }] }],
+    },
+    rulesAudit: {
+      engine: 'firestore',
+      criticalCount: 1,
+      warningCount: 0,
+      issues: [{ id: 'open-write', severity: 'critical', message: `Open write detected ${synthKey}` }],
+    },
+    perfAudit: {
+      summary: { critical: 0, high: 1, medium: 0, low: 0, total: 1 },
+      findings: [{ severity: 'high', target: 'orders.user_id', title: 'Missing FK index', recommendation: 'CREATE INDEX idx_orders_user_id ON orders(user_id);' }],
+    },
+    migrationPlan: {
+      dialect: 'postgres',
+      hasDestructiveChanges: true,
+      statements: [{ kind: 'drop_column', table: 'users', column: 'legacy' }],
+      warnings: [{ severity: 'critical', message: 'Dropping column legacy' }],
+      forwardSqlScript: 'BEGIN;\nALTER TABLE "users" DROP COLUMN "legacy";\nCOMMIT;',
+      rollbackSqlScript: 'BEGIN;\nALTER TABLE "users" ADD COLUMN "legacy" TEXT;\nCOMMIT;',
+    },
+    level: 'beginner',
+    focus: 'ship_growth_ops',
+    locale: 'ja',
+  });
+
+  assert.equal(dbPack.ok, true);
+  assert.equal(dbPack.version, '1.2.982');
+  assert.equal(dbPack.metrics.entities, 2);
+  assert.equal(dbPack.metrics.drifts, 1);
+  assert.equal(dbPack.metrics.rulesIssues, 1);
+  assert.equal(dbPack.metrics.perfFindings, 1);
+  assert.equal(dbPack.metrics.migrationStatements, 1);
+  assert.equal(dbPack.motionJson.schemaVersion, '2.0');
+  assert.equal(dbPack.motionJson.layoutPolicy.collisionFree, true);
+  assert.equal(dbPack.motionJson.nodes.length, 5);
+  assert.match(dbPack.htmlContent, /http-equiv="Content-Security-Policy"/);
+  assert.match(dbPack.htmlContent, /CommerceDB/);
+  assert.match(dbPack.htmlContent, /DROP COLUMN/);
+  assert.ok(!dbPack.htmlContent.includes(synthKey), 'DB Training HTML must redact secrets (ZDR)');
+  assert.match(dbPack.htmlContent, /\[REDACTED_CROSSEA_KEY\]/);
+
+  const sidebarHtml = renderSidebarHtml({
+    nonce: 'dbnonce982',
+    locale: 'ja',
+    alwaysOn: false,
+    trainingMode: false,
+    version: '1.2.982',
+  });
+  assert.match(sidebarHtml, /id="generate-db-training-btn"/);
+  assert.match(sidebarHtml, /v1\.2\.982/);
 });
