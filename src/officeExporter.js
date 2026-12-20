@@ -1352,11 +1352,22 @@ function buildExportPayloadFromTrainingPack(pack) {
   const codeSnippet = String(pack?.codeSnippet || '');
   const htmlContent = String(pack?.htmlContent || '');
 
+  const focusSpot = pack?.focusSpotlight && typeof pack.focusSpotlight === 'object' ? pack.focusSpotlight : null;
   const theoryPillars = Array.isArray(pack?.programTheory?.pillars) ? pack.programTheory.pillars : [];
   const functionDives = Array.isArray(pack?.functionDeepDives) ? pack.functionDeepDives : [];
   const lifecyclePhases = Array.isArray(pack?.lifecyclePlaybook) ? pack.lifecyclePlaybook : [];
 
   const sections = [
+    ...(focusSpot
+      ? [
+          {
+            heading: locale === 'ja' ? `選択中の出力焦点: ${focusSpot.label}` : `Selected Focus Lens: ${focusSpot.label}`,
+            badge: 'FOCUS',
+            body: `${focusSpot.tagline} (${focusSpot.crosseaTools})`,
+            bullets: [...(focusSpot.nonCodeWork || []), ...(focusSpot.codeWork || [])],
+          },
+        ]
+      : []),
     ...(walkthrough.length > 0
       ? walkthrough.map((blk) => ({
           heading: blk.title,
@@ -1402,6 +1413,16 @@ function buildExportPayloadFromTrainingPack(pack) {
   ];
 
   const slides = [
+    ...(focusSpot
+      ? [
+          {
+            title: locale === 'ja' ? `出力の焦点: ${focusSpot.label}` : `Focus Lens: ${focusSpot.label}`,
+            subtitle: focusSpot.crosseaTools || '',
+            body: focusSpot.tagline || '',
+            bullets: [...(focusSpot.nonCodeWork || []), ...(focusSpot.codeWork || [])].slice(0, 5),
+          },
+        ]
+      : []),
     ...scenes.map((sc) => ({
       title: sc.title || sc.chapterLabel,
       subtitle: sc.chapterLabel || '',
@@ -1454,6 +1475,7 @@ function buildExportPayloadFromTrainingPack(pack) {
     language: String(summary.language || meta.language || 'generic'),
     languageLabel,
     level,
+    focus: String(pack?.focus || summary.focus || 'all'),
     locale,
     sections,
     slides,

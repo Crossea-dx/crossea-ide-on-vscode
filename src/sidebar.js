@@ -4,8 +4,10 @@ const { SUPPORTED_LOCALES, getMessages, getQuickActions, getLocaleLabel } = requ
 const {
   VALID_PRESETS,
   VALID_TRAINING_LEVELS,
+  VALID_TRAINING_FOCUSES,
   normalizePreset,
   normalizeTrainingLevel,
+  normalizeTrainingFocus,
 } = require('./core');
 const {
   COMMAND_GENRES,
@@ -53,6 +55,27 @@ function getTrainingLevelLabel(levelId, t) {
   }
 }
 
+function getTrainingFocusLabel(focusId, t) {
+  switch (focusId) {
+    case 'all':
+      return t.focusAll || 'All Phases';
+    case 'ideation_plan':
+      return t.focusIdeationPlan || 'Ideation→Plan';
+    case 'pm_management':
+      return t.focusPmManagement || 'PM Thinking';
+    case 'engineer_code':
+      return t.focusEngineerCode || 'Code Theory';
+    case 'design_ux_content':
+      return t.focusDesignUx || 'UI/UX & Media';
+    case 'qa_security':
+      return t.focusQaSecurity || 'QA & Security';
+    case 'ship_growth_ops':
+      return t.focusShipGrowth || 'Ship & Growth';
+    default:
+      return focusId;
+  }
+}
+
 function formatCompactTokens(tokens) {
   const n = Number.isFinite(Number(tokens)) ? Math.max(0, Math.round(Number(tokens))) : 0;
   if (n <= 0) return '';
@@ -87,17 +110,21 @@ function renderSidebarHtml({
   preset = 'balanced',
   trainingMode = false,
   trainingLevel = 'beginner',
+  trainingFocus = 'all',
+  sessionTrackedFiles = 0,
   detectedProject = null,
   overview = null,
   recentActivity = null,
   hasApiKey = false,
   activeGenre = 'core',
   couponFeedback = null,
-  version = '1.2.97',
+  version = '1.2.981',
 }) {
   const { locale: activeLocale, dict: t } = getMessages(locale);
   const activePreset = normalizePreset(preset, 'balanced');
   const activeTrainingLevel = normalizeTrainingLevel(trainingLevel, 'beginner');
+  const activeTrainingFocus = normalizeTrainingFocus(trainingFocus, 'all');
+  const trackedCount = Math.max(0, Number(sessionTrackedFiles || 0));
   const isTrainingOn = Boolean(trainingMode);
   const quickActions = getQuickActions(activeLocale);
   const safeGenre = COMMAND_GENRE_IDS.has(String(activeGenre || '').trim().toLowerCase())
@@ -139,6 +166,12 @@ function renderSidebarHtml({
     const isActive = id === activeTrainingLevel;
     return `<button type="button" class="preset-btn ${isActive ? 'is-active' : ''}" data-training-level="${escapeHtml(id)}" aria-pressed="${isActive ? 'true' : 'false'}">${escapeHtml(getTrainingLevelLabel(id, t))}</button>`;
   }).join('');
+
+  const trainingFocusButtons = VALID_TRAINING_FOCUSES.map((id) => {
+    const isActive = id === activeTrainingFocus;
+    return `<button type="button" class="preset-btn ${isActive ? 'is-active' : ''}" data-training-focus="${escapeHtml(id)}" aria-pressed="${isActive ? 'true' : 'false'}">${escapeHtml(getTrainingFocusLabel(id, t))}</button>`;
+  }).join('');
+  const activeFocusLabel = getTrainingFocusLabel(activeTrainingFocus, t);
 
   const quickActionButtons = quickActions
     .map(
@@ -690,6 +723,88 @@ function renderSidebarHtml({
       color: var(--muted);
       line-height: 1.35;
     }
+    .acc-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: -2px;
+    }
+    .acc-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .acc-card.acc-training {
+      border-left: 3px solid var(--accent);
+    }
+    .acc-card.acc-training.is-active {
+      background: rgba(30, 77, 92, 0.14);
+    }
+    .acc-summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      user-select: none;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--fg);
+    }
+    .acc-summary::-webkit-details-marker { display: none; }
+    .acc-summary:hover { background: rgba(30, 77, 92, 0.1); }
+    .acc-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .acc-left span:last-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .acc-right {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .acc-chevron {
+      display: inline-block;
+      font-size: 10px;
+      color: var(--muted);
+      transition: transform 0.15s ease;
+    }
+    .acc-card[open] .acc-chevron {
+      transform: rotate(90deg);
+    }
+    .acc-body {
+      padding: 10px 11px 11px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .off-hint {
+      margin: 0;
+      font-size: 11px;
+      color: var(--fg);
+      background: rgba(30, 77, 92, 0.16);
+      border-left: 3px solid var(--accent);
+      border-radius: 5px;
+      padding: 5px 8px;
+      line-height: 1.45;
+    }
+    .report-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
   </style>
 </head>
 <body>
@@ -711,186 +826,265 @@ function renderSidebarHtml({
       </select>
     </header>
 
+    <div class="acc-toolbar">
+      <button id="expand-all-btn" type="button" class="btn-link">${escapeHtml(t.expandAllBtn || 'Expand All')}</button>
+      <button id="collapse-all-btn" type="button" class="btn-link">${escapeHtml(t.collapseAllBtn || 'Collapse All')}</button>
+    </div>
+
     ${detectedProjectBanner}
 
-    <section class="card">
-      <div class="row">
-        <div>
-          <div class="title">${escapeHtml(t.toggleTitle)}</div>
-          <div class="pill ${alwaysOn ? 'pill-on' : 'pill-off'}">
-            ${escapeHtml(alwaysOn ? t.stateOn : t.stateOff)}
+    <details class="acc-card" data-acc="status" open>
+      <summary class="acc-summary">
+        <span class="acc-left"><span class="acc-chevron">▶</span><span>${escapeHtml(t.toggleTitle)}</span></span>
+        <span class="acc-right">
+          <span class="pill ${alwaysOn ? 'pill-on' : 'pill-off'}">${escapeHtml(alwaysOn ? 'ON' : 'OFF')}</span>
+          <span class="pill pill-accent">${escapeHtml(getPresetLabel(activePreset, t))}</span>
+        </span>
+      </summary>
+      <div class="acc-body">
+        <div class="row">
+          <div>
+            <div class="pill ${alwaysOn ? 'pill-on' : 'pill-off'}">
+              ${escapeHtml(alwaysOn ? t.stateOn : t.stateOff)}
+            </div>
           </div>
+          <button
+            id="toggle-btn"
+            type="button"
+            role="switch"
+            aria-checked="${alwaysOn ? 'true' : 'false'}"
+            class="switch ${alwaysOn ? 'is-on' : ''}"
+            aria-label="${escapeHtml(t.toggleTitle)}"
+          >
+            <span class="thumb"></span>
+          </button>
         </div>
-        <button
-          id="toggle-btn"
-          type="button"
-          role="switch"
-          aria-checked="${alwaysOn ? 'true' : 'false'}"
-          class="switch ${alwaysOn ? 'is-on' : ''}"
-          aria-label="${escapeHtml(t.toggleTitle)}"
-        >
-          <span class="thumb"></span>
-        </button>
+        <p class="muted">${escapeHtml(alwaysOn ? t.descOn : t.descOff)}</p>
+        <div class="card notice ${alwaysOn ? '' : 'notice-off'}">
+          <p class="notice-title">${escapeHtml(t.slashNoticeTitle)}</p>
+          <p class="muted" style="color: var(--fg);">${escapeHtml(t.slashNoticeBody)}</p>
+        </div>
+        <hr class="divider" />
+        <div class="row">
+          <h2 class="title">${escapeHtml(t.presetTitle)}</h2>
+          ${hasApiKey ? `<span class="pill pill-on">${escapeHtml(t.cloudSyncedHint)}</span>` : ''}
+        </div>
+        <div class="preset-grid" role="group" aria-label="${escapeHtml(t.presetTitle)}">
+          ${presetButtons}
+        </div>
       </div>
-      <p class="muted">${escapeHtml(alwaysOn ? t.descOn : t.descOff)}</p>
-      <hr class="divider" />
-      <div class="row">
-        <h2 class="title">${escapeHtml(t.presetTitle)}</h2>
-        ${hasApiKey ? `<span class="pill pill-on">${escapeHtml(t.cloudSyncedHint)}</span>` : ''}
-      </div>
-      <div class="preset-grid" role="group" aria-label="${escapeHtml(t.presetTitle)}">
-        ${presetButtons}
-      </div>
-    </section>
+    </details>
 
-    <section class="card training-card ${isTrainingOn ? 'is-active' : ''}" aria-label="${escapeHtml(t.trainingTitle)}">
-      <div class="row">
-        <div>
-          <div class="title">${escapeHtml(t.trainingTitle)}</div>
-          <div class="pill ${isTrainingOn ? 'pill-on' : 'pill-off'}">
-            ${escapeHtml(isTrainingOn ? t.trainingStateOn : t.trainingStateOff)}
+    <details class="acc-card acc-training ${isTrainingOn ? 'is-active' : ''}" data-acc="training" aria-label="${escapeHtml(t.trainingTitle)}">
+      <summary class="acc-summary">
+        <span class="acc-left"><span class="acc-chevron">▶</span><span>${escapeHtml(t.trainingTitle)}</span></span>
+        <span class="acc-right">
+          <span class="pill ${isTrainingOn ? 'pill-on' : 'pill-off'}">${escapeHtml(isTrainingOn ? 'ON' : 'OFF')} · ${escapeHtml(activeFocusLabel)}</span>
+        </span>
+      </summary>
+      <div class="acc-body">
+        <div class="row">
+          <div>
+            <div class="pill ${isTrainingOn ? 'pill-on' : 'pill-off'}">
+              ${escapeHtml(isTrainingOn ? t.trainingStateOn : t.trainingStateOff)}
+            </div>
           </div>
+          <button
+            id="training-toggle-btn"
+            type="button"
+            role="switch"
+            aria-checked="${isTrainingOn ? 'true' : 'false'}"
+            class="switch ${isTrainingOn ? 'is-on' : ''}"
+            aria-label="${escapeHtml(t.trainingTitle)}"
+          >
+            <span class="thumb"></span>
+          </button>
         </div>
-        <button
-          id="training-toggle-btn"
-          type="button"
-          role="switch"
-          aria-checked="${isTrainingOn ? 'true' : 'false'}"
-          class="switch ${isTrainingOn ? 'is-on' : ''}"
-          aria-label="${escapeHtml(t.trainingTitle)}"
-        >
-          <span class="thumb"></span>
-        </button>
+        <p class="muted">${escapeHtml(isTrainingOn ? t.trainingDescOn : t.trainingDescOff)}</p>
+        <p class="off-hint">${escapeHtml(t.trainingOffAvailableHint || '')}</p>
+        <div class="row">
+          <span class="eyebrow">${escapeHtml(t.trainingLevelLabel)}</span>
+        </div>
+        <div class="preset-grid" role="group" aria-label="${escapeHtml(t.trainingLevelLabel)}">
+          ${trainingLevelButtons}
+        </div>
+        <div class="row">
+          <span class="eyebrow">${escapeHtml(t.trainingFocusLabel || 'Focus Lens')}</span>
+        </div>
+        <div class="preset-grid" role="group" aria-label="${escapeHtml(t.trainingFocusLabel || 'Focus Lens')}">
+          ${trainingFocusButtons}
+        </div>
+        <div class="report-stack">
+          <button id="generate-training-btn" type="button" class="btn btn-primary">${escapeHtml(t.trainingGenerateBtn)}</button>
+          <button id="run-ideation-coach-btn" type="button" class="btn btn-sec">${escapeHtml(t.ideationCoachBtn || 'Ideation→Plan Coach')}</button>
+          <button id="compile-session-report-btn" type="button" class="btn btn-sec">${escapeHtml(t.sessionReportBtn || 'Session Report')}${trackedCount > 0 ? ` (${trackedCount})` : ''}</button>
+        </div>
+        <div class="row">
+          <span class="eyebrow">${escapeHtml(t.exportSectionLabel)}</span>
+        </div>
+        <div class="export-grid" role="group" aria-label="${escapeHtml(t.exportSectionLabel)}">
+          <button type="button" class="export-chip-btn" data-export-format="slides">${escapeHtml(t.exportSlidesBtn)}</button>
+          <button type="button" class="export-chip-btn" data-export-format="docx">${escapeHtml(t.exportDocxBtn)}</button>
+          <button type="button" class="export-chip-btn" data-export-format="pdf">${escapeHtml(t.exportPdfBtn)}</button>
+          <button type="button" class="export-chip-btn" data-export-format="mp4">${escapeHtml(t.exportMp4Btn)}</button>
+          <button type="button" class="export-chip-btn" data-export-format="google_docs">${escapeHtml(t.exportGoogleDocsBtn)}</button>
+        </div>
       </div>
-      <p class="muted">${escapeHtml(isTrainingOn ? t.trainingDescOn : t.trainingDescOff)}</p>
-      <div class="row">
-        <span class="eyebrow">${escapeHtml(t.trainingLevelLabel)}</span>
-      </div>
-      <div class="preset-grid" role="group" aria-label="${escapeHtml(t.trainingLevelLabel)}">
-        ${trainingLevelButtons}
-      </div>
-      <button id="generate-training-btn" type="button" class="btn btn-primary">${escapeHtml(t.trainingGenerateBtn)}</button>
-      <div class="row">
-        <span class="eyebrow">${escapeHtml(t.exportSectionLabel)}</span>
-      </div>
-      <div class="export-grid" role="group" aria-label="${escapeHtml(t.exportSectionLabel)}">
-        <button type="button" class="export-chip-btn" data-export-format="slides">${escapeHtml(t.exportSlidesBtn)}</button>
-        <button type="button" class="export-chip-btn" data-export-format="docx">${escapeHtml(t.exportDocxBtn)}</button>
-        <button type="button" class="export-chip-btn" data-export-format="pdf">${escapeHtml(t.exportPdfBtn)}</button>
-        <button type="button" class="export-chip-btn" data-export-format="mp4">${escapeHtml(t.exportMp4Btn)}</button>
-        <button type="button" class="export-chip-btn" data-export-format="google_docs">${escapeHtml(t.exportGoogleDocsBtn)}</button>
-      </div>
-    </section>
+    </details>
 
-    <section class="card notice ${alwaysOn ? '' : 'notice-off'}">
-      <p class="notice-title">${escapeHtml(t.slashNoticeTitle)}</p>
-      <p class="muted" style="color: var(--fg);">${escapeHtml(t.slashNoticeBody)}</p>
-    </section>
-
-    <section class="card">
-      <h2 class="title">${escapeHtml(t.quickActionsTitle)}</h2>
-      <div class="qa-list">
-        ${quickActionButtons}
+    <details class="acc-card" data-acc="quickActions">
+      <summary class="acc-summary">
+        <span class="acc-left"><span class="acc-chevron">▶</span><span>${escapeHtml(t.quickActionsTitle)}</span></span>
+        <span class="acc-right"><span class="pill pill-off">${quickActions.length}</span></span>
+      </summary>
+      <div class="acc-body">
+        <div class="qa-list">
+          ${quickActionButtons}
+        </div>
+        <button id="audit-file-btn" type="button" class="btn btn-sec">${escapeHtml(t.auditFileBtn)}</button>
       </div>
-      <button id="audit-file-btn" type="button" class="btn btn-sec">${escapeHtml(t.auditFileBtn)}</button>
-    </section>
+    </details>
 
-    <section class="card">
-      <div class="row">
-        <h2 class="title">${escapeHtml(t.balanceTitle)}</h2>
+    <details class="acc-card" data-acc="balance">
+      <summary class="acc-summary">
+        <span class="acc-left"><span class="acc-chevron">▶</span><span>${escapeHtml(t.balanceTitle)}</span></span>
+        <span class="acc-right"><span class="pill ${overview && overview.ok ? 'pill-on' : 'pill-off'}">${escapeHtml(remainingText)}</span></span>
+      </summary>
+      <div class="acc-body">
+        <div class="row">
+          <span class="muted">${escapeHtml(planText)}</span>
+          ${
+            hasApiKey
+              ? `<button id="refresh-btn" type="button" class="btn-link">${escapeHtml(t.refreshBtn)}</button>`
+              : ''
+          }
+        </div>
         ${
-          hasApiKey
-            ? `<button id="refresh-btn" type="button" class="btn-link">${escapeHtml(t.refreshBtn)}</button>`
+          overview && overview.ok
+            ? `<div class="metrics">
+                <div class="metric"><span>${escapeHtml(t.planLabel)}</span><strong>${escapeHtml(planText)}</strong></div>
+                <div class="metric"><span>${escapeHtml(t.remainingLabel)}</span><strong>${escapeHtml(remainingText)}</strong></div>
+                ${
+                  topUpText !== null
+                    ? `<div class="metric" style="grid-column: 1 / -1;"><span>${escapeHtml(t.topUpLabel)}</span><strong>${escapeHtml(topUpText)}</strong></div>`
+                    : ''
+                }
+              </div>`
+            : `<p class="muted">${escapeHtml(t.notConfigured)}</p>`
+        }
+        <p id="credit-policy-note" class="policy-note">${escapeHtml(t.creditPolicyNote)}</p>
+        ${
+          !hasApiKey
+            ? `<button id="signin-browser-btn" type="button" class="btn btn-primary">${escapeHtml(t.signInBrowserBtn)}</button>`
             : ''
         }
-      </div>
-      ${
-        overview && overview.ok
-          ? `<div class="metrics">
-              <div class="metric"><span>${escapeHtml(t.planLabel)}</span><strong>${escapeHtml(planText)}</strong></div>
-              <div class="metric"><span>${escapeHtml(t.remainingLabel)}</span><strong>${escapeHtml(remainingText)}</strong></div>
-              ${
-                topUpText !== null
-                  ? `<div class="metric" style="grid-column: 1 / -1;"><span>${escapeHtml(t.topUpLabel)}</span><strong>${escapeHtml(topUpText)}</strong></div>`
-                  : ''
-              }
-            </div>`
-          : `<p class="muted">${escapeHtml(t.notConfigured)}</p>`
-      }
-      <p id="credit-policy-note" class="policy-note">${escapeHtml(t.creditPolicyNote)}</p>
-      ${
-        !hasApiKey
-          ? `<button id="signin-browser-btn" type="button" class="btn btn-primary">${escapeHtml(t.signInBrowserBtn)}</button>`
-          : ''
-      }
-      <div class="grid2">
-        <button id="charge-btn" type="button" class="btn ${hasApiKey ? 'btn-primary' : 'btn-sec'}">${escapeHtml(t.chargeBtn)}</button>
-        <button id="pricing-btn" type="button" class="btn btn-sec">${escapeHtml(t.pricingBtn)}</button>
-      </div>
-      <button id="key-btn" type="button" class="btn btn-sec">
-        ${escapeHtml(hasApiKey ? t.clearKeyBtn : t.manualKeyBtn)}
-      </button>
-      <div class="coupon-box">
-        <label for="coupon-input" class="coupon-label">${escapeHtml(t.couponTitle)}</label>
-        <div class="coupon-row">
-          <input
-            id="coupon-input"
-            type="text"
-            class="coupon-input"
-            placeholder="WELCOME500"
-            maxlength="40"
-            autocomplete="off"
-            spellcheck="false"
-            aria-label="${escapeHtml(t.couponTitle)}"
-          />
-          <button id="coupon-apply-btn" type="button" class="btn btn-primary coupon-btn">${escapeHtml(t.couponApplyBtn)}</button>
+        <div class="grid2">
+          <button id="charge-btn" type="button" class="btn ${hasApiKey ? 'btn-primary' : 'btn-sec'}">${escapeHtml(t.chargeBtn)}</button>
+          <button id="pricing-btn" type="button" class="btn btn-sec">${escapeHtml(t.pricingBtn)}</button>
         </div>
-        <p id="coupon-feedback" class="${feedbackClass}" role="status" aria-live="polite">${escapeHtml(feedbackMessage)}</p>
+        <button id="key-btn" type="button" class="btn btn-sec">
+          ${escapeHtml(hasApiKey ? t.clearKeyBtn : t.manualKeyBtn)}
+        </button>
+        <div class="coupon-box">
+          <label for="coupon-input" class="coupon-label">${escapeHtml(t.couponTitle)}</label>
+          <div class="coupon-row">
+            <input
+              id="coupon-input"
+              type="text"
+              class="coupon-input"
+              placeholder="WELCOME500"
+              maxlength="40"
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="${escapeHtml(t.couponTitle)}"
+            />
+            <button id="coupon-apply-btn" type="button" class="btn btn-primary coupon-btn">${escapeHtml(t.couponApplyBtn)}</button>
+          </div>
+          <p id="coupon-feedback" class="${feedbackClass}" role="status" aria-live="polite">${escapeHtml(feedbackMessage)}</p>
+        </div>
       </div>
-    </section>
+    </details>
 
-    <section class="card">
-      <h2 class="title">${escapeHtml(t.recentActivityTitle)}</h2>
-      ${activityListHtml}
-    </section>
-
-    <section class="card" aria-label="${escapeHtml(t.customCommandsTitle)}">
-      <h2 class="title">${escapeHtml(t.customCommandsTitle)}</h2>
-      <div class="annot-badge" id="annotation-lang-badge">${escapeHtml(t.annotationLangBadge)}: ${escapeHtml(annotationLangLabel)}</div>
-      <div class="genre-tabs" role="tablist" aria-label="${escapeHtml(t.customCommandsTitle)}">
-        ${genreTabsHtml}
+    <details class="acc-card" data-acc="activity">
+      <summary class="acc-summary">
+        <span class="acc-left"><span class="acc-chevron">▶</span><span>${escapeHtml(t.recentActivityTitle)}</span></span>
+        <span class="acc-right"><span class="pill pill-off">${activityItems.length}</span></span>
+      </summary>
+      <div class="acc-body">
+        ${activityListHtml}
       </div>
-      <ul class="cc-list">
-        ${customCommandsHtml}
-      </ul>
-      <button id="open-command-palette-btn" type="button" class="btn btn-sec">${escapeHtml(t.openCommandPaletteBtn)}</button>
-    </section>
+    </details>
 
-    <section class="card">
-      <h2 class="title">${escapeHtml(t.commandsTitle)}</h2>
-      <ul class="cmd-list">
-        <li><code>/crossea</code><span>${escapeHtml(t.cmdSlash)}</span></li>
-        <li><code>ide_run_standard_course</code><span>${escapeHtml(t.cmdCourse)}</span></li>
-        <li><code>ide_search_tools</code><span>${escapeHtml(t.cmdSearch)}</span></li>
-      </ul>
-      <div class="grid2">
-        <button id="commands-btn" type="button" class="btn btn-sec">${escapeHtml(t.commandsBtn)}</button>
-        <button id="hub-btn" type="button" class="btn btn-sec">${escapeHtml(t.hubBtn)}</button>
+    <details class="acc-card" data-acc="commands" aria-label="${escapeHtml(t.customCommandsTitle)}">
+      <summary class="acc-summary">
+        <span class="acc-left"><span class="acc-chevron">▶</span><span>${escapeHtml(t.customCommandsTitle)}</span></span>
+        <span class="acc-right"><span class="pill pill-off">${escapeHtml(getGenreLabel(safeGenre, activeLocale))}</span></span>
+      </summary>
+      <div class="acc-body">
+        <div class="annot-badge" id="annotation-lang-badge">${escapeHtml(t.annotationLangBadge)}: ${escapeHtml(annotationLangLabel)}</div>
+        <div class="genre-tabs" role="tablist" aria-label="${escapeHtml(t.customCommandsTitle)}">
+          ${genreTabsHtml}
+        </div>
+        <ul class="cc-list">
+          ${customCommandsHtml}
+        </ul>
+        <button id="open-command-palette-btn" type="button" class="btn btn-sec">${escapeHtml(t.openCommandPaletteBtn)}</button>
+        <hr class="divider" />
+        <ul class="cmd-list">
+          <li><code>/crossea</code><span>${escapeHtml(t.cmdSlash)}</span></li>
+          <li><code>ide_run_standard_course</code><span>${escapeHtml(t.cmdCourse)}</span></li>
+          <li><code>ide_search_tools</code><span>${escapeHtml(t.cmdSearch)}</span></li>
+        </ul>
+        <div class="grid2">
+          <button id="commands-btn" type="button" class="btn btn-sec">${escapeHtml(t.commandsBtn)}</button>
+          <button id="hub-btn" type="button" class="btn btn-sec">${escapeHtml(t.hubBtn)}</button>
+        </div>
+        <button id="mcp-btn" type="button" class="btn btn-sec">${escapeHtml(t.workspaceMcpBtn)}</button>
       </div>
-      <button id="mcp-btn" type="button" class="btn btn-sec">${escapeHtml(t.workspaceMcpBtn)}</button>
-    </section>
+    </details>
   </div>
   <script nonce="${escapeHtml(nonce)}">
     const vscode = acquireVsCodeApi();
     const send = (type, payload) => vscode.postMessage({ type, ...(payload || {}) });
+    const accEls = Array.from(document.querySelectorAll('details[data-acc]'));
+    const savedState = (vscode.getState && vscode.getState()) || {};
+    const accState = (savedState && savedState.accordions && typeof savedState.accordions === 'object') ? savedState.accordions : {};
+    accEls.forEach((el) => {
+      const id = el.getAttribute('data-acc');
+      if (id && typeof accState[id] === 'boolean') {
+        el.open = accState[id];
+      }
+      el.addEventListener('toggle', () => {
+        const cur = (vscode.getState && vscode.getState()) || {};
+        const nextAcc = { ...(cur.accordions || {}), [id]: el.open };
+        if (vscode.setState) vscode.setState({ ...cur, accordions: nextAcc });
+      });
+    });
+    const setAllAccordions = (openVal) => {
+      const nextAcc = {};
+      accEls.forEach((el) => {
+        const id = el.getAttribute('data-acc');
+        el.open = openVal;
+        if (id) nextAcc[id] = openVal;
+      });
+      const cur = (vscode.getState && vscode.getState()) || {};
+      if (vscode.setState) vscode.setState({ ...cur, accordions: nextAcc });
+    };
+    document.getElementById('expand-all-btn')?.addEventListener('click', () => setAllAccordions(true));
+    document.getElementById('collapse-all-btn')?.addEventListener('click', () => setAllAccordions(false));
     document.getElementById('toggle-btn')?.addEventListener('click', () => send('toggleAlwaysOn'));
     document.getElementById('training-toggle-btn')?.addEventListener('click', () => send('toggleTrainingMode'));
     document.getElementById('generate-training-btn')?.addEventListener('click', () => send('generateTrainingPack'));
+    document.getElementById('run-ideation-coach-btn')?.addEventListener('click', () => send('runIdeationCoach'));
+    document.getElementById('compile-session-report-btn')?.addEventListener('click', () => send('compileSessionReport'));
     document.querySelectorAll('[data-export-format]').forEach((el) => {
       el.addEventListener('click', () => send('exportTrainingFormat', { format: el.getAttribute('data-export-format') }));
     });
     document.querySelectorAll('[data-training-level]').forEach((el) => {
       el.addEventListener('click', () => send('setTrainingLevel', { level: el.getAttribute('data-training-level') }));
+    });
+    document.querySelectorAll('[data-training-focus]').forEach((el) => {
+      el.addEventListener('click', () => send('setTrainingFocus', { focus: el.getAttribute('data-training-focus') }));
     });
     document.getElementById('apply-recommended-btn')?.addEventListener('click', () => send('applyRecommendedPreset'));
     document.getElementById('audit-file-btn')?.addEventListener('click', () => send('auditActiveFile'));
@@ -950,6 +1144,7 @@ module.exports = {
   renderSidebarHtml,
   getPresetLabel,
   getTrainingLevelLabel,
+  getTrainingFocusLabel,
   formatCompactTokens,
   formatShortTimestamp,
 };

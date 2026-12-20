@@ -583,8 +583,9 @@ test('package.json v1.2.97 declares all commands, editor context menu, preset & 
   const extSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'extension.js'), 'utf8');
 
   assert.equal(pkg.name, 'crossea-ide-on');
-  assert.equal(pkg.version, '1.2.97');
+  assert.equal(pkg.version, '1.2.981');
   assert.match(pkg.scripts.check, /src\/commandsCatalog\.js/);
+  assert.match(pkg.scripts.check, /src\/trainingSessionCoach\.js/);
   assert.match(pkg.scripts.check, /src\/trainingGenerator\.js/);
   assert.match(pkg.scripts.check, /src\/officeExporter\.js/);
   assert.equal(pkg.contributes.mcpServerDefinitionProviders[0].id, 'crossea.ide-on');
@@ -813,7 +814,7 @@ test('commandsCatalog exposes all 36 custom slash commands across 8 genres inclu
     COMMAND_GENRES.map((g) => g.id),
     expectedGenres
   );
-  assert.equal(CUSTOM_COMMANDS.length, 36);
+  assert.equal(CUSTOM_COMMANDS.length, 38);
 
   const expectedByGenre = {
     core: [
@@ -826,8 +827,9 @@ test('commandsCatalog exposes all 36 custom slash commands across 8 genres inclu
       '/crossea-coupon',
       '/crossea-training',
       '/crossea-export',
+      '/crossea-session-report',
     ],
-    plan: ['/crossea-mind', '/crossea-spec', '/crossea-wbs', '/crossea-standup'],
+    plan: ['/crossea-mind', '/crossea-spec', '/crossea-wbs', '/crossea-standup', '/crossea-ideation-coach'],
     web: ['/crossea-design', '/crossea-web', '/crossea-ux', '/crossea-seo'],
     mobile: ['/crossea-mobile', '/crossea-mobile-audit', '/crossea-mobile-cve', '/crossea-mobile-ci'],
     native: ['/crossea-native', '/crossea-game', '/crossea-native-ci'],
@@ -849,7 +851,7 @@ test('commandsCatalog exposes all 36 custom slash commands across 8 genres inclu
     }
   }
 
-  assert.equal(getCommandsByGenre('all', 'ja').length, 36);
+  assert.equal(getCommandsByGenre('all', 'ja').length, 38);
 
   const adminCommands = CUSTOM_COMMANDS.filter((c) => c.adminOnly);
   assert.deepEqual(
@@ -1745,7 +1747,7 @@ test('v1.2.97 renderSidebarHtml renders token-proportional activity ledger (-3 c
     },
   });
 
-  assert.match(htmlDefault, /v1\.2\.97/);
+  assert.match(htmlDefault, /v1\.2\.981/);
   assert.match(htmlDefault, /-3 cr \(9\.4k tok\)/);
   assert.match(htmlDefault, /-1 cr \(850 tok\)/);
   assert.match(htmlDefault, /\+500 cr/);
@@ -1773,7 +1775,7 @@ test('v1.2.97 renderSidebarHtml renders token-proportional activity ledger (-3 c
 
 test('v1.2.97 commandsCatalog aligns all 36 command credit hints (only 5 control/billing/coupon commands are 0 cr)', () => {
   const bySlash = new Map(CUSTOM_COMMANDS.map((c) => [c.slash, c]));
-  assert.equal(CUSTOM_COMMANDS.length, 36);
+  assert.equal(CUSTOM_COMMANDS.length, 38);
 
   for (const cmd of CUSTOM_COMMANDS) {
     assert.ok(
@@ -1878,4 +1880,155 @@ test('v1.2.97 Training Mode generates Program Theory (4 pillars), Why-This-Funct
   const docXml = docxEntries.get('word/document.xml') || '';
   assert.match(docXml, /なぜこのプログラムが成り立つのか/);
   assert.match(docXml, /開発全 6 工程/);
+});
+
+test('v1.2.981 7 Focus Lenses, Ideation Coach, Session Journal ZDR, Accordion Curtain UI & OFF-Mode On-Demand Reports', async () => {
+  const {
+    VALID_TRAINING_FOCUSES,
+    normalizeTrainingFocus,
+    coachIdeationToPlan,
+    isTrackableJournalFile,
+    createSessionJournal,
+    recordSavedFileToJournal,
+    compileSessionTrainingReport,
+  } = require('../src/trainingSessionCoach');
+
+  assert.equal(VALID_TRAINING_FOCUSES.length, 7);
+  assert.equal(normalizeTrainingFocus('pm', 'all'), 'pm_management');
+  assert.equal(normalizeTrainingFocus('invalid', 'all'), 'all');
+
+  // 1. All 7 focus lenses generate Focus Spotlight & propagate into DOCX
+  for (const focus of VALID_TRAINING_FOCUSES) {
+    const pack = generateTrainingPack({
+      filename: 'src/order.ts',
+      code: 'export function calc(a: number, b: number) { return a + b; }\n',
+      language: 'typescript',
+      level: 'beginner',
+      focus,
+      locale: 'ja',
+      projectName: 'OrderApp',
+    });
+    assert.equal(pack.focus, focus);
+    assert.equal(pack.focusSpotlight.focus, focus);
+    assert.match(pack.htmlContent, /id="focus-spotlight-section"/);
+    assert.ok(pack.htmlContent.includes(pack.focusSpotlight.label));
+  }
+
+  const pmPack = generateTrainingPack({
+    filename: 'src/order.ts',
+    code: 'export function calc(a: number, b: number) { return a + b; }\n',
+    focus: 'pm_management',
+    locale: 'ja',
+  });
+  const pmPayload = buildExportPayloadFromTrainingPack(pmPack);
+  assert.equal(pmPayload.focus, 'pm_management');
+  assert.ok(pmPayload.sections.some((s) => s.heading.includes('選択中の出力焦点')));
+
+  // 2. Ideation-to-Plan Coach diagnoses 8 elements + non-code work
+  const coach = coachIdeationToPlan({
+    ideaText: '商店街の空き店舗で困っている店主向けの予約マッチングアプリを作りたい',
+    projectName: 'MachinakaApp',
+    focus: 'ideation_plan',
+    level: 'beginner',
+    locale: 'ja',
+  });
+  assert.equal(coach.ok, true);
+  assert.equal(coach.version, '1.2.981');
+  assert.equal(coach.elements.length, 8);
+  assert.ok(coach.detectedCount >= 1);
+  assert.ok(coach.missingCount >= 1);
+  assert.equal(coach.nonCodeWorkGuide.length, 4);
+  assert.equal(coach.motionJson.schemaVersion, '2.0');
+  assert.match(coach.htmlContent, /MachinakaApp/);
+
+  // 3. Session Journal excludes secret/binary/vendor files & redacts inline secrets
+  assert.equal(isTrackableJournalFile('.env'), false);
+  assert.equal(isTrackableJournalFile('.env.local'), false);
+  assert.equal(isTrackableJournalFile('certs/server.pem'), false);
+  assert.equal(isTrackableJournalFile('node_modules/pkg/index.js'), false);
+  assert.equal(isTrackableJournalFile('.crossea-training/demo.html'), false);
+  assert.equal(isTrackableJournalFile('src/app.ts'), true);
+
+  let journal = createSessionJournal('MachinakaApp');
+  const synthKey = ['tdc', 'live', 'secretvalue1234567890'].join('_');
+  journal = recordSavedFileToJournal(journal, {
+    filePath: 'src/app.ts',
+    code: `const k = "${synthKey}";\nexport const ok = true;\n`,
+    language: 'typescript',
+  });
+  assert.equal(journal.files.length, 1);
+  assert.ok(!journal.files[0].code.includes(synthKey));
+  assert.match(journal.files[0].code, /\[REDACTED_CROSSEA_KEY\]/);
+
+  const sessReport = compileSessionTrainingReport({
+    projectName: 'MachinakaApp',
+    ideaSummary: '空き店舗マッチングアプリ',
+    decisions: ['第1版は店舗一覧と予約機能のみ'],
+    files: journal.files,
+    checksRun: ['npm test PASS'],
+    deploySummary: 'Cloud Run deployed',
+    focus: 'qa_security',
+    level: 'new_hire',
+    locale: 'ja',
+    generatePackFn: generateTrainingPack,
+  });
+  assert.equal(sessReport.ok, true);
+  assert.equal(sessReport.focus, 'qa_security');
+  assert.equal(sessReport.fileCount, 1);
+  assert.equal(sessReport.sections.length, 4);
+  assert.match(sessReport.htmlContent, /src\/app\.ts/);
+
+  // 4. Accordion Curtain Sidebar HTML & OFF-mode On-Demand Report Buttons
+  const offHtml = renderSidebarHtml({
+    nonce: 'accnonce981',
+    locale: 'ja',
+    alwaysOn: false,
+    trainingMode: false,
+    trainingFocus: 'pm_management',
+    sessionTrackedFiles: 3,
+    version: '1.2.981',
+  });
+  assert.match(offHtml, /v1\.2\.981/);
+  assert.match(offHtml, /<details class="acc-card" data-acc="status"/);
+  assert.match(offHtml, /<details class="acc-card acc-training[^"]*" data-acc="training"/);
+  assert.match(offHtml, /<details class="acc-card" data-acc="balance"/);
+  assert.match(offHtml, /<details class="acc-card" data-acc="commands"/);
+  assert.match(offHtml, /id="expand-all-btn"/);
+  assert.match(offHtml, /id="collapse-all-btn"/);
+  assert.match(offHtml, /data-training-focus="pm_management" aria-pressed="true"/);
+  assert.match(offHtml, /id="run-ideation-coach-btn"/);
+  assert.match(offHtml, /id="compile-session-report-btn"[^<>]*>[^<>]*\(3\)</);
+  assert.match(offHtml, /機能OFFのときでも/);
+
+  // 5. Bidirectional cloud sync for trainingFocus
+  const syncKey = ['tdc', 'live', 'synctestkey123456'].join('_');
+  const ov = await fetchBillingOverview({
+    hubOrigin: DEFAULT_HUB_ORIGIN,
+    apiKey: syncKey,
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        tenantId: 'tnt-1',
+        account: { tierId: 'free', creditBalance: 45, monthlyCredits: 50 },
+        profile: { alwaysOn: false, trainingMode: false, trainingLevel: 'student', trainingFocus: 'qa_security' },
+      }),
+    }),
+  });
+  assert.equal(ov.ok, true);
+  assert.equal(ov.profile.trainingFocus, 'qa_security');
+
+  let sentPatch = null;
+  const upd = await updateCloudProfile({
+    hubOrigin: DEFAULT_HUB_ORIGIN,
+    apiKey: syncKey,
+    patch: { trainingFocus: 'ideation_plan' },
+    fetchImpl: async (_url, opts) => {
+      sentPatch = JSON.parse(opts.body);
+      return { ok: true, status: 200, json: async () => ({ profile: { trainingFocus: 'ideation_plan' } }) };
+    },
+  });
+  assert.equal(upd.ok, true);
+  assert.equal(sentPatch.trainingFocus, 'ideation_plan');
+  assert.equal(upd.profile.trainingFocus, 'ideation_plan');
 });

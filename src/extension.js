@@ -9,8 +9,10 @@ const {
   SECRET_STORAGE_KEY,
   VALID_PRESETS,
   VALID_TRAINING_LEVELS,
+  VALID_TRAINING_FOCUSES,
   normalizePreset,
   normalizeTrainingLevel,
+  normalizeTrainingFocus,
   resolveTrustedEndpoint,
   buildPortalUrls,
   createAuthStateManager,
@@ -30,8 +32,21 @@ const {
   getGenreLabel,
   formatAnnotatedCommand,
 } = require('./commandsCatalog');
-const { renderSidebarHtml, getPresetLabel, getTrainingLevelLabel } = require('./sidebar');
+const {
+  renderSidebarHtml,
+  getPresetLabel,
+  getTrainingLevelLabel,
+  getTrainingFocusLabel,
+} = require('./sidebar');
 const { generateTrainingPack } = require('./trainingGenerator');
+const {
+  coachIdeationToPlan,
+  isTrackableJournalFile,
+  createSessionJournal,
+  recordSavedFileToJournal,
+  recordIdeationToJournal,
+  compileSessionTrainingReport,
+} = require('./trainingSessionCoach');
 const {
   buildDocxBuffer,
   buildPptxBuffer,
@@ -55,7 +70,7 @@ const SIDEBAR_VIEW_ID = 'crosseaIdeOn.controlPanel';
  * @param {import('vscode').ExtensionContext} context
  */
 function activate(context) {
-  const extensionVersion = String(context.extension?.packageJSON?.version || '1.2.97');
+  const extensionVersion = String(context.extension?.packageJSON?.version || '1.2.981');
   let latestOverview = null;
   let detectedProject = null;
   let lastNotifiedBillingState = 'ok';
@@ -68,6 +83,7 @@ function activate(context) {
   let activeCommandGenre = 'core';
   let couponFeedback = null;
   let latestTrainingState = null;
+  let sessionJournal = null;
   const authStateManager = createAuthStateManager();
   const findingsByUri = new Map();
 
@@ -77,11 +93,53 @@ function activate(context) {
     const preset = normalizePreset(cfg.get('preset', 'balanced'), 'balanced');
     const trainingMode = Boolean(cfg.get('trainingMode', false));
     const trainingLevel = normalizeTrainingLevel(cfg.get('trainingLevel', 'beginner'), 'beginner');
+    const trainingFocus = normalizeTrainingFocus(cfg.get('trainingFocus', 'all'), 'all');
     const { endpointUrl, hubOrigin } = resolveTrustedEndpoint(cfg.get('endpointUrl'));
     const rawPoll = Number(cfg.get('pollIntervalSeconds', 300));
     const pollIntervalMs = Math.max(60, Math.min(3600, Number.isFinite(rawPoll) ? rawPoll : 300)) * 1000;
-    return { alwaysOn, preset, trainingMode, trainingLevel, endpointUrl, hubOrigin, pollIntervalMs };
+    return { alwaysOn, preset, trainingMode, trainingLevel, trainingFocus, endpointUrl, hubOrigin, pollIntervalMs };
   };
+
+  function getWorkspaceBaseDirUri(fallbackFilePath = '') {
+    const folders = vscode.workspace.workspaceFolders;
+    if (folders && folders.length > 0) {
+      return { baseDirUri: folders[0].uri, projectName: folders[0].name };
+    }
+    const dir = fallbackFilePath ? path.dirname(fallbackFilePath) : process.cwd();
+    return { baseDirUri: vscode.Uri.file(dir), projectName: path.basename(dir) || 'Workspace' };
+  }
+
+  async function loadSessionJournal(baseDirUri, projectName) {
+    if (sessionJournal) return sessionJournal;
+    const journalUri = vscode.Uri.joinPath(baseDirUri, '.crossea-training', 'session-journal.json');
+    try {
+      const raw = await vscode.workspace.fs.readFile(journalUri);
+      const parsed = JSON.parse(Buffer.from(raw).toString('utf8'));
+      if (parsed && typeof parsed === 'object') {
+        sessionJournal = parsed;
+        return sessionJournal;
+      }
+    } catch {
+      // Fresh session journal
+    }
+    sessionJournal = createSessionJournal(projectName);
+    return sessionJournal;
+  }
+
+  async function persistSessionJournal(baseDirUri, journal) {
+    sessionJournal = journal;
+    try {
+      const outDirUri = vscode.Uri.joinPath(baseDirUri, '.crossea-training');
+      await vscode.workspace.fs.createDirectory(outDirUri);
+      const journalUri = vscode.Uri.joinPath(outDirUri, 'session-journal.json');
+      await vscode.workspace.fs.writeFile(
+        journalUri,
+        Buffer.from(`${JSON.stringify(journal, null, 2)}\n`, 'utf8')
+      );
+    } catch {
+      // Best-effort local persistence
+    }
+  }
 
   async function refreshDetectedProject() {
     if (!vscode.workspace || !vscode.workspace.fs) return null;
@@ -99,9 +157,10 @@ function activate(context) {
 
   async function renderSidebar() {
     if (!activeSidebarView) return;
-    const { alwaysOn, preset, trainingMode, trainingLevel } = getConfig();
+    const { alwaysOn, preset, trainingMode, trainingLevel, trainingFocus } = getConfig();
     const hasApiKey = Boolean(await context.secrets.get(SECRET_STORAGE_KEY));
     const nonce = crypto.randomBytes(16).toString('hex');
+    const sessionTrackedFiles = Array.isArray(sessionJournal?.files) ? sessionJournal.files.length : 0;
     activeSidebarView.webview.html = renderSidebarHtml({
       nonce,
       locale: selectedLocale,
@@ -109,6 +168,8 @@ function activate(context) {
       preset,
       trainingMode,
       trainingLevel,
+      trainingFocus,
+      sessionTrackedFiles,
       detectedProject,
       overview: latestOverview,
       recentActivity: latestOverview && latestOverview.ok ? latestOverview.recentActivity : [],
@@ -154,6 +215,20 @@ function activate(context) {
     }
     await renderSidebar();
     await syncProfileToCloud({ trainingLevel: validLevel });
+  }
+
+  async function applyTrainingFocusSelection(nextFocus) {
+    const validFocus = normalizeTrainingFocus(nextFocus, null);
+    if (!validFocus) return;
+    const cfg = vscode.workspace.getConfiguration('crosseaIdeOn');
+    isApplyingCloudProfile = true;
+    try {
+      await cfg.update('trainingFocus', validFocus, vscode.ConfigurationTarget.Global);
+    } finally {
+      isApplyingCloudProfile = false;
+    }
+    await renderSidebar();
+    await syncProfileToCloud({ trainingFocus: validFocus });
   }
 
   async function executeQuickActionPrompt(prompt) {
@@ -239,10 +314,10 @@ function activate(context) {
     const providerReg = vscode.lm.registerMcpServerDefinitionProvider(MCP_PROVIDER_ID, {
       onDidChangeMcpServerDefinitions: didChangeEmitter.event,
       provideMcpServerDefinitions: async () => {
-        const { alwaysOn, endpointUrl } = getConfig();
-        if (!alwaysOn) {
-          return [];
-        }
+        // Keep the lightweight Crossea IDE-ON gateway registered even when alwaysOn is OFF
+        // so on-demand /crossea, /crossea-training, /crossea-ideation-coach & /crossea-session-report
+        // remain callable from AI chat while Hub trims tools/list to ALWAYS_ON_META_TOOLS in standby mode.
+        const { endpointUrl } = getConfig();
         const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
         const headers = savedKey ? { Authorization: `Bearer ${savedKey}` } : undefined;
         if (typeof vscode.McpHttpServerDefinition === 'function') {
@@ -295,8 +370,17 @@ function activate(context) {
               case 'setTrainingLevel':
                 await vscode.commands.executeCommand('crosseaIdeOn.setTrainingLevel', msg.level);
                 break;
+              case 'setTrainingFocus':
+                await vscode.commands.executeCommand('crosseaIdeOn.setTrainingFocus', msg.focus);
+                break;
               case 'generateTrainingPack':
                 await vscode.commands.executeCommand('crosseaIdeOn.generateTrainingPack');
+                break;
+              case 'runIdeationCoach':
+                await vscode.commands.executeCommand('crosseaIdeOn.runIdeationCoach');
+                break;
+              case 'compileSessionReport':
+                await vscode.commands.executeCommand('crosseaIdeOn.compileSessionReport');
                 break;
               case 'exportTrainingFormat':
                 await vscode.commands.executeCommand('crosseaIdeOn.exportTrainingFormat', msg.format);
@@ -547,6 +631,7 @@ function activate(context) {
       preset: localPreset,
       trainingMode: localTrainingMode,
       trainingLevel: localTrainingLevel,
+      trainingFocus: localTrainingFocus,
     } = getConfig();
     const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
     if (!savedKey) {
@@ -581,6 +666,10 @@ function activate(context) {
         }
         if (overview.profile.trainingLevel && overview.profile.trainingLevel !== localTrainingLevel) {
           await cfg.update('trainingLevel', overview.profile.trainingLevel, vscode.ConfigurationTarget.Global);
+          profileChanged = true;
+        }
+        if (overview.profile.trainingFocus && overview.profile.trainingFocus !== localTrainingFocus) {
+          await cfg.update('trainingFocus', overview.profile.trainingFocus, vscode.ConfigurationTarget.Global);
           profileChanged = true;
         }
       } finally {
@@ -759,6 +848,137 @@ function activate(context) {
       }
     }),
 
+    vscode.commands.registerCommand('crosseaIdeOn.setTrainingFocus', async (focusArg) => {
+      if (focusArg && normalizeTrainingFocus(focusArg, null)) {
+        await applyTrainingFocusSelection(focusArg);
+        return;
+      }
+      const { dict: t } = getMessages(selectedLocale);
+      const { trainingFocus: currentFocus } = getConfig();
+      const items = VALID_TRAINING_FOCUSES.map((id) => ({
+        label: getTrainingFocusLabel(id, t),
+        description: id === currentFocus ? 'Active' : id,
+        focusId: id,
+      }));
+      const picked = await vscode.window.showQuickPick(items, {
+        title: `${t.trainingTitle}: ${t.trainingFocusLabel || 'Focus Lens'}`,
+        placeHolder: getTrainingFocusLabel(currentFocus, t),
+      });
+      if (picked) {
+        await applyTrainingFocusSelection(picked.focusId);
+      }
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.runIdeationCoach', async (ideaArg) => {
+      const { dict: t } = getMessages(selectedLocale);
+      let ideaText = typeof ideaArg === 'string' ? ideaArg.trim() : '';
+      if (!ideaText) {
+        const entered = await vscode.window.showInputBox({
+          title: t.ideationPromptTitle || 'Crossea IDE-ON: Ideation-to-Plan Coach',
+          prompt: t.ideationPromptPlaceholder || 'Describe your idea or problem',
+          ignoreFocusOut: true,
+        });
+        if (entered === undefined) return;
+        ideaText = String(entered || '').trim();
+      }
+      const { trainingLevel, trainingFocus } = getConfig();
+      const editor = vscode.window.activeTextEditor;
+      const { baseDirUri, projectName } = getWorkspaceBaseDirUri(editor?.document?.fileName || '');
+      const effFocus = trainingFocus === 'all' ? 'ideation_plan' : trainingFocus;
+
+      const result = coachIdeationToPlan({
+        ideaText,
+        projectName,
+        focus: effFocus,
+        level: trainingLevel,
+        locale: selectedLocale,
+      });
+
+      const outDirUri = vscode.Uri.joinPath(baseDirUri, '.crossea-training');
+      await vscode.workspace.fs.createDirectory(outDirUri);
+      const htmlUri = vscode.Uri.joinPath(outDirUri, result.htmlFilename);
+      const motionUri = vscode.Uri.joinPath(outDirUri, result.motionJsonFilename);
+      await vscode.workspace.fs.writeFile(htmlUri, Buffer.from(result.htmlContent, 'utf8'));
+      await vscode.workspace.fs.writeFile(
+        motionUri,
+        Buffer.from(`${JSON.stringify(result.motionJson, null, 2)}\n`, 'utf8')
+      );
+
+      const curJournal = await loadSessionJournal(baseDirUri, projectName);
+      const nextJournal = recordIdeationToJournal(curJournal, {
+        ideaText,
+        readinessScore: result.readinessScore,
+      });
+      await persistSessionJournal(baseDirUri, nextJournal);
+      await renderSidebar();
+
+      if (vscode.window && typeof vscode.window.createWebviewPanel === 'function') {
+        const panel = vscode.window.createWebviewPanel(
+          'crosseaIdeOn.ideationCoach',
+          `${t.ideationPromptTitle || 'Ideation Coach'}: ${projectName}`,
+          vscode.ViewColumn ? vscode.ViewColumn.Beside : 2,
+          { enableScripts: false }
+        );
+        panel.webview.html = result.htmlContent;
+      }
+      vscode.window.showInformationMessage(
+        `${t.ideationGeneratedToast || 'Generated: '}.crossea-training/${result.htmlFilename} (${result.readinessScore}%)`
+      );
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.compileSessionReport', async () => {
+      const { dict: t } = getMessages(selectedLocale);
+      const { trainingLevel, trainingFocus } = getConfig();
+      const editor = vscode.window.activeTextEditor;
+      const { baseDirUri, projectName } = getWorkspaceBaseDirUri(editor?.document?.fileName || '');
+      const journal = await loadSessionJournal(baseDirUri, projectName);
+
+      const filesForReport = Array.isArray(journal.files) ? [...journal.files] : [];
+      if (filesForReport.length === 0 && editor && editor.document && isTrackableJournalFile(editor.document.fileName)) {
+        filesForReport.push({
+          filename: path.basename(editor.document.fileName || 'active-file.txt'),
+          language: editor.document.languageId || '',
+          code: editor.document.getText().slice(0, 14_000),
+        });
+      }
+
+      const report = compileSessionTrainingReport({
+        projectName: journal.projectName || projectName,
+        ideaSummary: journal.ideaSummary || '',
+        decisions: journal.decisions || [],
+        files: filesForReport,
+        checksRun: journal.checksRun || [],
+        deploySummary: journal.deploySummary || '',
+        focus: trainingFocus,
+        level: trainingLevel,
+        locale: selectedLocale,
+        generatePackFn: generateTrainingPack,
+      });
+
+      const outDirUri = vscode.Uri.joinPath(baseDirUri, '.crossea-training');
+      await vscode.workspace.fs.createDirectory(outDirUri);
+      const htmlUri = vscode.Uri.joinPath(outDirUri, report.htmlFilename);
+      const motionUri = vscode.Uri.joinPath(outDirUri, report.motionJsonFilename);
+      await vscode.workspace.fs.writeFile(htmlUri, Buffer.from(report.htmlContent, 'utf8'));
+      await vscode.workspace.fs.writeFile(
+        motionUri,
+        Buffer.from(`${JSON.stringify(report.motionJson, null, 2)}\n`, 'utf8')
+      );
+
+      if (vscode.window && typeof vscode.window.createWebviewPanel === 'function') {
+        const panel = vscode.window.createWebviewPanel(
+          'crosseaIdeOn.sessionReport',
+          `${t.sessionReportBtn || 'Session Report'}: ${report.projectName}`,
+          vscode.ViewColumn ? vscode.ViewColumn.Beside : 2,
+          { enableScripts: false }
+        );
+        panel.webview.html = report.htmlContent;
+      }
+      vscode.window.showInformationMessage(
+        `${t.sessionReportGeneratedToast || 'Compiled: '}.crossea-training/${report.htmlFilename}`
+      );
+    }),
+
     vscode.commands.registerCommand('crosseaIdeOn.generateTrainingPack', async () => {
       const { dict: t } = getMessages(selectedLocale);
       const editor = vscode.window.activeTextEditor;
@@ -768,7 +988,7 @@ function activate(context) {
       }
 
       const doc = editor.document;
-      const { trainingLevel } = getConfig();
+      const { trainingLevel, trainingFocus } = getConfig();
       const folders = vscode.workspace.workspaceFolders;
       const workspaceFolder =
         folders && folders.length > 0
@@ -783,6 +1003,7 @@ function activate(context) {
         code: doc.getText(),
         language: doc.languageId || '',
         level: trainingLevel,
+        focus: trainingFocus,
         locale: selectedLocale,
         projectName,
       });
@@ -858,7 +1079,7 @@ function activate(context) {
       let state = null;
       if (editor && editor.document) {
         const doc = editor.document;
-        const { trainingLevel } = getConfig();
+        const { trainingLevel, trainingFocus } = getConfig();
         const folders = vscode.workspace.workspaceFolders;
         const workspaceFolder =
           folders && folders.length > 0
@@ -874,6 +1095,7 @@ function activate(context) {
           code: doc.getText(),
           language: doc.languageId || '',
           level: trainingLevel,
+          focus: trainingFocus,
           locale: selectedLocale,
           projectName,
         });
@@ -1354,9 +1576,19 @@ function activate(context) {
           action: () => vscode.commands.executeCommand('crosseaIdeOn.runQuickAction'),
         },
         {
-          label: '$(mortar-board) トレーニング解説HTML＋Motion JSONを作成（開いているファイル）',
+          label: '$(mortar-board) トレーニング解説HTML＋Motion JSONを作成（OFF時も実行可）',
           description: '.crossea-training/ へ保存 + ライブプレビュー起動',
           action: () => vscode.commands.executeCommand('crosseaIdeOn.generateTrainingPack'),
+        },
+        {
+          label: '$(lightbulb) 想像⇒企画コーチ（8要素診断＋非コード実務ガイド・OFF時も実行可）',
+          description: 'バイブコーディング前に企画の不足要素と進め方を診断',
+          action: () => vscode.commands.executeCommand('crosseaIdeOn.runIdeationCoach'),
+        },
+        {
+          label: '$(notebook) 今回の開発まとめ総合レポートを作成（複数ファイル対応・OFF時も実行可）',
+          description: '選択中の焦点で企画・意思決定・変更ファイル・QAを1冊に統合',
+          action: () => vscode.commands.executeCommand('crosseaIdeOn.compileSessionReport'),
         },
         {
           label: '$(file-pdf) マルチ形式エクスポート（Slides / Word .docx / PowerPoint .pptx / PDF / MP4）',
@@ -1369,8 +1601,8 @@ function activate(context) {
           action: () => vscode.commands.executeCommand('crosseaIdeOn.exportGoogleDoc'),
         },
         {
-          label: '$(terminal) 全36カスタムコマンド検索（PC言語 ///・*** 註釈コピー）',
-          description: '8ジャンル36コマンドを QuickPick から1クリックコピー',
+          label: '$(terminal) 全38カスタムコマンド検索（PC言語 ///・*** 註釈コピー）',
+          description: '8ジャンル38コマンドを QuickPick から1クリックコピー',
           action: () => vscode.commands.executeCommand('crosseaIdeOn.openCommandPalette'),
         },
         {
@@ -1438,8 +1670,26 @@ function activate(context) {
     }),
 
     vscode.workspace.onDidSaveTextDocument((doc) => {
-      if (getConfig().alwaysOn) {
+      const cfg = getConfig();
+      if (cfg.alwaysOn) {
         auditDocument(doc, { includeServer: false, showToast: false }).catch(() => {});
+      }
+      if (cfg.trainingMode && doc && doc.fileName) {
+        const { baseDirUri, projectName } = getWorkspaceBaseDirUri(doc.fileName);
+        loadSessionJournal(baseDirUri, projectName)
+          .then((journal) => {
+            const rel = baseDirUri.fsPath
+              ? path.relative(baseDirUri.fsPath, doc.fileName) || path.basename(doc.fileName)
+              : path.basename(doc.fileName);
+            const updated = recordSavedFileToJournal(journal, {
+              filePath: rel,
+              code: doc.getText(),
+              language: doc.languageId || '',
+            });
+            return persistSessionJournal(baseDirUri, updated);
+          })
+          .then(() => renderSidebar())
+          .catch(() => {});
       }
     }),
 

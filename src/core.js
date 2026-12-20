@@ -12,6 +12,16 @@ const VALID_PRESETS = ['balanced', 'web_craft', 'mobile_app', 'native_game', 'ai
 const VALID_PRESET_SET = new Set(VALID_PRESETS);
 const VALID_TRAINING_LEVELS = ['beginner', 'student', 'new_hire'];
 const VALID_TRAINING_LEVEL_SET = new Set(VALID_TRAINING_LEVELS);
+const VALID_TRAINING_FOCUSES = [
+  'all',
+  'ideation_plan',
+  'pm_management',
+  'engineer_code',
+  'design_ux_content',
+  'qa_security',
+  'ship_growth_ops',
+];
+const VALID_TRAINING_FOCUS_SET = new Set(VALID_TRAINING_FOCUSES);
 const COUPON_CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]{2,39}$/;
 
 const TRUSTED_HOSTS = new Set([
@@ -47,6 +57,20 @@ function normalizeTrainingLevel(rawLevel, fallback = 'beginner') {
   const raw = String(rawLevel || '').trim().toLowerCase();
   const clean = raw === 'new-hire' || raw === 'newhire' ? 'new_hire' : raw;
   if (VALID_TRAINING_LEVEL_SET.has(clean)) {
+    return clean;
+  }
+  return fallback;
+}
+
+/**
+ * Normalize a training focus lens identifier against the 7 Crossea Series domains.
+ * @param {string | undefined | null} rawFocus
+ * @param {string | null} [fallback]
+ * @returns {string | null}
+ */
+function normalizeTrainingFocus(rawFocus, fallback = 'all') {
+  const clean = String(rawFocus || '').trim().toLowerCase().replaceAll('-', '_');
+  if (VALID_TRAINING_FOCUS_SET.has(clean)) {
     return clean;
   }
   return fallback;
@@ -265,6 +289,10 @@ async function fetchBillingOverview({ hubOrigin, apiKey, fetchImpl = globalThis.
       rawProfile.trainingLevel !== undefined
         ? normalizeTrainingLevel(rawProfile.trainingLevel, null)
         : undefined;
+    const parsedTrainingFocus =
+      rawProfile.trainingFocus !== undefined
+        ? normalizeTrainingFocus(rawProfile.trainingFocus, null)
+        : undefined;
     const recentActivity = normalizeRecentActivity(
       Array.isArray(data?.recentActivity) ? data.recentActivity : account.recentActivity
     );
@@ -279,6 +307,9 @@ async function fetchBillingOverview({ hubOrigin, apiKey, fetchImpl = globalThis.
     }
     if (parsedTrainingLevel) {
       parsedProfile.trainingLevel = parsedTrainingLevel;
+    }
+    if (parsedTrainingFocus) {
+      parsedProfile.trainingFocus = parsedTrainingFocus;
     }
 
     return {
@@ -342,6 +373,13 @@ async function updateCloudProfile({ hubOrigin, apiKey, patch = {}, fetchImpl = g
     }
     body.trainingLevel = validLevel;
   }
+  if (patch?.trainingFocus !== undefined) {
+    const validFocus = normalizeTrainingFocus(patch.trainingFocus, null);
+    if (!validFocus) {
+      return { ok: false, error: 'invalid_training_focus' };
+    }
+    body.trainingFocus = validFocus;
+  }
   if (Object.keys(body).length === 0) {
     return { ok: false, error: 'empty_patch' };
   }
@@ -374,11 +412,15 @@ async function updateCloudProfile({ hubOrigin, apiKey, patch = {}, fetchImpl = g
     const outTrainingMode =
       typeof prof.trainingMode === 'boolean' ? prof.trainingMode : body.trainingMode;
     const outTrainingLevel = normalizeTrainingLevel(prof.trainingLevel, body.trainingLevel || null);
+    const outTrainingFocus = normalizeTrainingFocus(prof.trainingFocus, body.trainingFocus || null);
     if (typeof outTrainingMode === 'boolean') {
       outProfile.trainingMode = outTrainingMode;
     }
     if (outTrainingLevel) {
       outProfile.trainingLevel = outTrainingLevel;
+    }
+    if (outTrainingFocus) {
+      outProfile.trainingFocus = outTrainingFocus;
     }
     return {
       ok: true,
@@ -682,9 +724,11 @@ module.exports = {
   AUTH_STATE_TTL_MS,
   VALID_PRESETS,
   VALID_TRAINING_LEVELS,
+  VALID_TRAINING_FOCUSES,
   COUPON_CODE_PATTERN,
   normalizePreset,
   normalizeTrainingLevel,
+  normalizeTrainingFocus,
   normalizeRecentActivity,
   resolveTrustedEndpoint,
   buildPortalUrls,

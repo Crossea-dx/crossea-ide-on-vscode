@@ -2,7 +2,7 @@
   "name": "crossea-ide-on",
   "displayName": "Crossea IDE-ON",
   "description": "Connect VS Code, Cursor & Windsurf to Crossea IDE-ON (Web, Mobile App Flutter/React Native/iOS/Android & Native/Game C++/C# — Bidirectional Cloud Sync, 1-Click Sign-In, Project Auto-Detect, Quick Actions & Inline Diagnostics).",
-  "version": "1.2.97",
+  "version": "1.2.981",
   "publisher": "crossea",
   "license": "MIT",
   "homepage": "https://www.crossea.info/site/ide-on",
@@ -59,7 +59,7 @@
   "main": "./src/extension.js",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "check": "node --check src/core.js && node --check src/i18n.js && node --check src/commandsCatalog.js && node --check src/projectDetector.js && node --check src/diagnostics.js && node --check src/trainingCurriculum.js && node --check src/trainingGenerator.js && node --check src/officeExporter.js && node --check src/sidebar.js && node --check src/extension.js",
+    "check": "node --check src/core.js && node --check src/i18n.js && node --check src/commandsCatalog.js && node --check src/projectDetector.js && node --check src/diagnostics.js && node --check src/trainingCurriculum.js && node --check src/trainingSessionCoach.js && node --check src/trainingGenerator.js && node --check src/officeExporter.js && node --check src/sidebar.js && node --check src/extension.js",
     "package": "node scripts/package-vsix.mjs"
   },
   "contributes": {
@@ -150,7 +150,7 @@
       },
       {
         "command": "crosseaIdeOn.openCommandPalette",
-        "title": "Crossea IDE-ON: Open 36 Custom Slash Commands (PC-Language Annotations)"
+        "title": "Crossea IDE-ON: Open 38 Custom Slash Commands (PC-Language Annotations)"
       },
       {
         "command": "crosseaIdeOn.redeemCoupon",
@@ -165,8 +165,20 @@
         "title": "Crossea IDE-ON: Set Training Audience Level (Beginner / Student / New Hire)"
       },
       {
+        "command": "crosseaIdeOn.setTrainingFocus",
+        "title": "Crossea IDE-ON: Select Training Focus Lens (7 Crossea Series Domains)"
+      },
+      {
         "command": "crosseaIdeOn.generateTrainingPack",
-        "title": "Crossea IDE-ON: Generate Training HTML + Motion JSON (Active File)"
+        "title": "Crossea IDE-ON: Generate Training HTML + Motion JSON (Active File — Works Even When OFF)"
+      },
+      {
+        "command": "crosseaIdeOn.runIdeationCoach",
+        "title": "Crossea IDE-ON: Run Ideation-to-Plan Coach (8 Elements + Non-Code Guide — Works Even When OFF)"
+      },
+      {
+        "command": "crosseaIdeOn.compileSessionReport",
+        "title": "Crossea IDE-ON: Compile Vibe-Coding Session Training Report (Multi-File — Works Even When OFF)"
       },
       {
         "command": "crosseaIdeOn.exportTrainingFormat",
@@ -223,6 +235,20 @@
             "new_hire"
           ],
           "description": "Audience level for Training Mode explanations (beginner, student, or new_hire; synced with Crossea Hub when signed in)."
+        },
+        "crosseaIdeOn.trainingFocus": {
+          "type": "string",
+          "default": "all",
+          "enum": [
+            "all",
+            "ideation_plan",
+            "pm_management",
+            "engineer_code",
+            "design_ux_content",
+            "qa_security",
+            "ship_growth_ops"
+          ],
+          "description": "Focus lens across all Crossea Series domains for Training Mode outputs, Ideation-to-Plan Coach, and Session Reports."
         },
         "crosseaIdeOn.endpointUrl": {
           "type": "string",

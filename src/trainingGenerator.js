@@ -15,6 +15,11 @@ const {
   buildExtraCurriculumQuizzes,
   buildTrainingResponseProtocol,
 } = require('./trainingCurriculum');
+const {
+  VALID_TRAINING_FOCUSES,
+  normalizeTrainingFocus,
+  buildFocusSpotlight,
+} = require('./trainingSessionCoach');
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -1558,6 +1563,7 @@ function renderTrainingHtml({
   programTheory,
   functionDeepDives,
   lifecyclePlaybook,
+  focusSpotlight,
   level,
   locale,
   projectName,
@@ -1712,15 +1718,17 @@ function renderTrainingHtml({
     .join('');
 
   const lcList = Array.isArray(lifecyclePlaybook) ? lifecyclePlaybook : [];
+  const defaultPhaseId = focusSpotlight && focusSpotlight.defaultPhaseId ? focusSpotlight.defaultPhaseId : (lcList[0]?.phaseId || '');
   const lcTabsHtml = lcList
-    .map(
-      (ph, idx) =>
-        `<button type="button" class="lc-tab${idx === 0 ? ' is-active' : ''}" role="tab" aria-selected="${idx === 0 ? 'true' : 'false'}" data-lc-tab="${escapeHtml(ph.phaseId)}">${escapeHtml(ph.stepNumber)}. ${escapeHtml(String(ph.title || '').split('（')[0].split('(')[0].trim())}</button>`
-    )
+    .map((ph, idx) => {
+      const isActive = ph.phaseId ? ph.phaseId === defaultPhaseId : idx === 0;
+      return `<button type="button" class="lc-tab${isActive ? ' is-active' : ''}" role="tab" aria-selected="${isActive ? 'true' : 'false'}" data-lc-tab="${escapeHtml(ph.phaseId)}">${escapeHtml(ph.stepNumber)}. ${escapeHtml(String(ph.title || '').split('（')[0].split('(')[0].trim())}</button>`;
+    })
     .join('');
   const lcPanelsHtml = lcList
-    .map(
-      (ph, idx) => `<article class="lc-panel${idx === 0 ? ' is-active' : ''}" data-lc-panel="${escapeHtml(ph.phaseId)}">
+    .map((ph, idx) => {
+      const isActive = ph.phaseId ? ph.phaseId === defaultPhaseId : idx === 0;
+      return `<article class="lc-panel${isActive ? ' is-active' : ''}" data-lc-panel="${escapeHtml(ph.phaseId)}">
         <div class="lc-head">
           <span class="chip">PHASE ${escapeHtml(ph.stepNumber)}</span>
           <h3>${escapeHtml(ph.title)}</h3>
@@ -1734,9 +1742,27 @@ function renderTrainingHtml({
           <div class="lc-box"><h4>${escapeHtml(curLabels.lcDeliverables)}</h4><ul>${(ph.deliverables || []).map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul></div>
           <div class="lc-box"><h4>${escapeHtml(curLabels.lcMindset)}</h4><p>${escapeHtml(ph.mindset)}</p><p class="lc-conn"><strong>${escapeHtml(curLabels.lcCodeConn)}:</strong> ${escapeHtml(ph.codeConnection)}</p></div>
         </div>
-      </article>`
-    )
+      </article>`;
+    })
     .join('');
+
+  const focusSpotlightHtml = focusSpotlight
+    ? `<section class="panel" id="focus-spotlight-section" aria-label="${escapeHtml(focusSpotlight.label)}">
+      <div class="panel-header">
+        <div>
+          <h2>${escapeHtml(isJa ? `出力の焦点（${focusSpotlight.label}）— 非コード作業 ＆ コード作業の要点` : `Focus Lens Spotlight (${focusSpotlight.label}) — Non-Code & Code Essentials`)}</h2>
+          <p class="panel-sub">${escapeHtml(focusSpotlight.tagline)} · ${escapeHtml(focusSpotlight.crosseaTools)}</p>
+        </div>
+        <span class="chip">${escapeHtml(focusSpotlight.shortLabel)}</span>
+      </div>
+      <p class="theory-intro">${escapeHtml(focusSpotlight.fileApplication)}</p>
+      <div class="lc-cols">
+        <div class="lc-box"><h4>${escapeHtml(isJa ? 'コード以外で考え・決めるべき作業' : 'Non-Code Decisions & Product Work')}</h4><ul>${(focusSpotlight.nonCodeWork || []).map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul></div>
+        <div class="lc-box"><h4>${escapeHtml(isJa ? 'コード・技術面で確認すべき要点' : 'Code & Technical Essentials')}</h4><ul>${(focusSpotlight.codeWork || []).map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul></div>
+      </div>
+      <p class="lc-conn"><strong>${escapeHtml(isJa ? '次の一手:' : 'Next Action:')}</strong> ${escapeHtml(focusSpotlight.nextAction)}</p>
+    </section>`
+    : '';
 
   const exportLabels = isJa
     ? {
@@ -2438,6 +2464,8 @@ function renderTrainingHtml({
       </div>
     </section>
 
+    ${focusSpotlightHtml}
+
     <section class="panel" id="theory-section" aria-label="${escapeHtml(curLabels.theoryHeading)}">
       <div class="panel-header">
         <div>
@@ -3043,11 +3071,13 @@ function generateTrainingPack({
   code = '',
   language = '',
   level = 'beginner',
+  focus = 'all',
   locale = 'ja',
   projectName = 'Workspace',
   nonce,
 } = {}) {
   const safeLevel = normalizeTrainingLevel(level, 'beginner');
+  const safeFocus = normalizeTrainingFocus(focus, 'all');
   const { locale: activeLocale, s } = getDocStrings(locale);
   const analysis = analyzeCodeStructure({ filename, code, language });
   const slug = toSafeSlug(analysis.filename);
@@ -3067,6 +3097,13 @@ function generateTrainingPack({
   const functionDeepDives = buildFunctionDeepDives({ analysis, code, level: safeLevel, locale: activeLocale });
   const lifecyclePlaybook = buildLifecyclePlaybook({ analysis, locale: activeLocale });
   const responseProtocol = buildTrainingResponseProtocol(safeLevel, activeLocale);
+  const focusSpotlight = buildFocusSpotlight({
+    focus: safeFocus,
+    filename: analysis.filename,
+    imports: analysis.imports,
+    level: safeLevel,
+    locale: activeLocale,
+  });
 
   const htmlContent = renderTrainingHtml({
     analysis,
@@ -3077,6 +3114,7 @@ function generateTrainingPack({
     programTheory,
     functionDeepDives,
     lifecyclePlaybook,
+    focusSpotlight,
     level: safeLevel,
     locale: activeLocale,
     projectName,
@@ -3086,6 +3124,8 @@ function generateTrainingPack({
 
   return {
     slug,
+    focus: safeFocus,
+    focusSpotlight,
     htmlFilename: `${slug}.training.html`,
     motionJsonFilename: `${slug}.motion.json`,
     motionJson,
@@ -3103,6 +3143,7 @@ function generateTrainingPack({
       language: analysis.language,
       languageLabel: analysis.languageLabel,
       level: safeLevel,
+      focus: safeFocus,
       locale: activeLocale,
       lineCount: analysis.lineCount,
       importCount: analysis.imports.length,
