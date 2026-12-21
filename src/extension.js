@@ -354,6 +354,28 @@ function activate(context) {
     } else if (!silent) {
       teamState.lastNotice = `Team sync fallback (${res.error || 'offline'})`;
     }
+    const roomsRes = await invokeHubTeamAction({
+      hubOrigin,
+      apiKey: savedKey,
+      toolName: 'ctm_manage_team_room',
+      args: { operation: 'list_rooms' },
+    });
+    if (roomsRes.ok && roomsRes.data && Array.isArray(roomsRes.data.rooms)) {
+      const rooms = roomsRes.data.rooms;
+      const activeRoom =
+        rooms.find((r) => r.teamId === teamState.teamId) ||
+        rooms.find((r) => r.teamId === projectId) ||
+        rooms[0] ||
+        null;
+      teamState = {
+        ...teamState,
+        rooms,
+        teamId: activeRoom ? activeRoom.teamId : teamState.teamId,
+        joinUrl: activeRoom ? activeRoom.joinUrl || teamState.joinUrl : teamState.joinUrl,
+        approvedMembers: activeRoom && Array.isArray(activeRoom.approvedMembers) ? activeRoom.approvedMembers : teamState.approvedMembers,
+        pendingRequests: activeRoom && Array.isArray(activeRoom.pendingRequests) ? activeRoom.pendingRequests : teamState.pendingRequests,
+      };
+    }
     await renderSidebar();
     return teamState;
   }
@@ -780,6 +802,27 @@ function activate(context) {
                 const nextTid = String(msg.teamId || '').trim();
                 if (nextTid) {
                   teamState = { ...teamState, teamId: nextTid, projectId: nextTid, lastNotice: `チーム切替: ${nextTid}` };
+                  const apiKey = await context.secrets.get(SECRET_STORAGE_KEY);
+                  if (apiKey) {
+                    const { hubOrigin } = getConfig();
+                    const roomRes = await invokeHubTeamAction({
+                      hubOrigin,
+                      apiKey,
+                      toolName: 'ctm_manage_team_room',
+                      args: { operation: 'get_room', teamId: nextTid },
+                    });
+                    if (roomRes.ok && roomRes.data?.room) {
+                      const r = roomRes.data.room;
+                      teamState = {
+                        ...teamState,
+                        teamId: r.teamId,
+                        projectId: r.teamId,
+                        joinUrl: r.joinUrl || teamState.joinUrl,
+                        approvedMembers: Array.isArray(r.approvedMembers) ? r.approvedMembers : [],
+                        pendingRequests: Array.isArray(r.pendingRequests) ? r.pendingRequests : [],
+                      };
+                    }
+                  }
                   teamProgressChannel.appendLine(
                     formatTeamTerminalLine({
                       kind: 'room_switched',
@@ -787,7 +830,7 @@ function activate(context) {
                       summary: `プロジェクト切替 -> ${nextTid}`,
                     })
                   );
-                  await renderSidebar();
+                  await refreshTeamBoard({ silent: true });
                 }
                 break;
               }
@@ -875,7 +918,11 @@ function activate(context) {
                     };
                     teamProgressChannel.appendLine(formatTeamTerminalLine({ kind: op, actorDisplayName: memberId, summary: teamState.lastNotice }));
                     await renderSidebar();
+                  } else {
+                    vscode.window.showWarningMessage(formatTeamApiError(res, '参加申請処理'));
                   }
+                } else {
+                  vscode.window.showInformationMessage('先にチームルームを開設・選択してください。');
                 }
                 break;
               }
@@ -895,19 +942,23 @@ function activate(context) {
                   })
                 );
                 teamProgressChannel.show(true);
-                if (apiKey && teamState.teamId) {
-                  const res = await invokeHubTeamAction({
-                    hubOrigin,
-                    apiKey,
-                    toolName: 'ctm_bootstrap_triage',
-                    args: { operation: 'analyze', teamId: teamState.teamId, localFiles },
-                  });
-                  if (res.ok && res.data) {
-                    const c = res.data.counts || {};
-                    const summary = `初期構築判定: synced=${c.synced || 0}, local最新=${c.local_newer || 0}, 本番FTP更新=${c.ftp_newer_prod_edit || 0}, 競合=${c.conflict_3way_merge || 0}`;
-                    teamProgressChannel.appendLine(formatTeamTerminalLine({ kind: 'bootstrap_result', actorDisplayName: 'Crossea', summary }));
-                    vscode.window.showInformationMessage(summary);
-                  }
+                if (!apiKey || !teamState.teamId) {
+                  vscode.window.showInformationMessage('先に「ルーム開設・Drive転送」を実行するとクラウド 4 者最新版判定が利用できます。');
+                  break;
+                }
+                const res = await invokeHubTeamAction({
+                  hubOrigin,
+                  apiKey,
+                  toolName: 'ctm_bootstrap_triage',
+                  args: { operation: 'analyze', teamId: teamState.teamId, localFiles },
+                });
+                if (res.ok && res.data) {
+                  const c = res.data.counts || {};
+                  const summary = `初期構築判定: synced=${c.synced || 0}, local最新=${c.local_newer || 0}, 本番FTP更新=${c.ftp_newer_prod_edit || 0}, 競合=${c.conflict_3way_merge || 0}`;
+                  teamProgressChannel.appendLine(formatTeamTerminalLine({ kind: 'bootstrap_result', actorDisplayName: 'Crossea', summary }));
+                  vscode.window.showInformationMessage(summary);
+                } else {
+                  vscode.window.showWarningMessage(formatTeamApiError(res, '4者最新版整理'));
                 }
                 break;
               }
@@ -930,8 +981,18 @@ function activate(context) {
                 const { hubOrigin } = getConfig();
                 const memberId = resolveCurrentTeamMemberId();
                 const activeFile = vscode.window.activeTextEditor?.document?.fileName || '';
-                if (op === 'launch_meet' && !apiKey) {
+                if (op === 'launch_meet' && (!apiKey || !teamState.teamId)) {
                   await vscode.env.openExternal(vscode.Uri.parse('https://meet.google.com/new'));
+                  break;
+                }
+                if (op === 'schedule_calendar' && (!apiKey || !teamState.teamId)) {
+                  await vscode.env.openExternal(
+                    vscode.Uri.parse('https://calendar.google.com/calendar/render?action=TEMPLATE&text=Crossea+Team+Sync')
+                  );
+                  break;
+                }
+                if (!apiKey || !teamState.teamId) {
+                  vscode.window.showInformationMessage('先に「ルーム開設・Drive転送」を実行してください。');
                   break;
                 }
                 if (apiKey && teamState.teamId) {
@@ -1392,9 +1453,42 @@ function activate(context) {
         return;
       }
       const cfg = vscode.workspace.getConfiguration('crosseaIdeOn');
-      const nextVal = !Boolean(cfg.get('baseAiEnabled', false));
-      await cfg.update('baseAiEnabled', nextVal, vscode.ConfigurationTarget.Global);
-      await syncProfileToCloud({ baseAiEnabled: nextVal });
+      const prevVal = Boolean(cfg.get('baseAiEnabled', false));
+      const nextVal = !prevVal;
+      isApplyingCloudProfile = true;
+      try {
+        await cfg.update('baseAiEnabled', nextVal, vscode.ConfigurationTarget.Global);
+      } finally {
+        isApplyingCloudProfile = false;
+      }
+      const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
+      if (savedKey) {
+        const { hubOrigin } = getConfig();
+        const upd = await updateCloudProfile({
+          hubOrigin,
+          apiKey: savedKey,
+          baseAiEnabled: nextVal,
+        });
+        if (!upd.ok) {
+          isApplyingCloudProfile = true;
+          try {
+            await cfg.update('baseAiEnabled', prevVal, vscode.ConfigurationTarget.Global);
+          } finally {
+            isApplyingCloudProfile = false;
+          }
+          vscode.window.showWarningMessage(
+            'ベース生成 AI の切替をクラウドへ同期できませんでした（プラン権限または接続を確認してください）。'
+          );
+          await renderSidebar();
+          return;
+        }
+        if (latestOverview && latestOverview.ok) {
+          latestOverview.baseAiEnabled = nextVal;
+          latestOverview.baseAiActiveBanner =
+            upd.baseAiActiveBanner ||
+            (nextVal ? 'クレジットを消費して Crossea IDE-ON 用生成 AI をベース AI で使用しています' : '');
+        }
+      }
       applyStatusBar();
       await renderSidebar();
       if (nextVal) {

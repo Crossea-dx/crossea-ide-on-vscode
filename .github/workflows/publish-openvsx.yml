@@ -55,4 +55,12 @@ jobs:
           VERSION="${{ steps.pkg.outputs.version }}"
           URL="https://open-vsx.org/api/crossea/crossea-ide-on/${VERSION}"
           echo "Checking ${URL} ..."
-          curl -fsSL "${URL}" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); if (d.version !== '${VERSION}') process.exit(1); console.log('Verified Open VSX live:', d.namespace + '.' + d.name, d.version);"
+          for i in 1 2 3 4 5; do
+            BODY="$(curl -fsSL "${URL}" || true)"
+            if [ -n "${BODY}" ] && printf '%s' "${BODY}" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); if (d.version !== '${VERSION}') process.exit(1); console.log('Verified Open VSX live:', d.namespace + '.' + d.name, d.version);"; then
+              exit 0
+            fi
+            echo "Attempt ${i}/5 waiting for Open VSX index..."
+            sleep 3
+          done
+          exit 1

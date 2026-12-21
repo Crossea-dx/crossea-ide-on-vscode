@@ -452,6 +452,12 @@ async function updateCloudProfile({ hubOrigin, apiKey, patch = {}, fetchImpl = g
       typeof prof.trainingMode === 'boolean' ? prof.trainingMode : body.trainingMode;
     const outTrainingLevel = normalizeTrainingLevel(prof.trainingLevel, body.trainingLevel || null);
     const outTrainingFocus = normalizeTrainingFocus(prof.trainingFocus, body.trainingFocus || null);
+    const outBaseAiEnabled =
+      typeof data.baseAiEnabled === 'boolean'
+        ? data.baseAiEnabled
+        : typeof prof.baseAiEnabled === 'boolean'
+          ? prof.baseAiEnabled
+          : body.baseAiEnabled;
     if (typeof outTrainingMode === 'boolean') {
       outProfile.trainingMode = outTrainingMode;
     }
@@ -461,9 +467,13 @@ async function updateCloudProfile({ hubOrigin, apiKey, patch = {}, fetchImpl = g
     if (outTrainingFocus) {
       outProfile.trainingFocus = outTrainingFocus;
     }
+    if (typeof outBaseAiEnabled === 'boolean') {
+      outProfile.baseAiEnabled = outBaseAiEnabled;
+    }
     return {
       ok: true,
       profile: outProfile,
+      baseAiActiveBanner: typeof data.baseAiActiveBanner === 'string' ? data.baseAiActiveBanner : '',
     };
   } catch {
     return { ok: false, error: 'network_error' };
