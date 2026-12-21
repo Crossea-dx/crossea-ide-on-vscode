@@ -107,6 +107,7 @@ function renderSidebarHtml({
   nonce,
   locale,
   alwaysOn = true,
+  baseAiEnabled = false,
   preset = 'balanced',
   trainingMode = false,
   trainingLevel = 'beginner',
@@ -119,7 +120,7 @@ function renderSidebarHtml({
   activeGenre = 'core',
   couponFeedback = null,
   teamState = null,
-  version = '1.3.0',
+  version = '1.3.1',
 }) {
   const { locale: activeLocale, dict: t } = getMessages(locale);
   const activePreset = normalizePreset(preset, 'balanced');
@@ -127,6 +128,64 @@ function renderSidebarHtml({
   const activeTrainingFocus = normalizeTrainingFocus(trainingFocus, 'all');
   const trackedCount = Math.max(0, Number(sessionTrackedFiles || 0));
   const isTrainingOn = Boolean(trainingMode);
+  const tierNorm = String(overview && overview.ok ? overview.tierId || 'free' : 'free').toLowerCase();
+  const baseAiEligible = Boolean(
+    overview &&
+      overview.ok &&
+      (typeof overview.baseAiEligible === 'boolean'
+        ? overview.baseAiEligible
+        : tierNorm === 'team' || tierNorm === 'business' || tierNorm === 'enterprise')
+  );
+  const isBaseAiOn = Boolean(baseAiEnabled && baseAiEligible);
+  const baseAiActiveBannerText =
+    activeLocale === 'ja'
+      ? 'クレジットを消費して Crossea IDE-ON 用生成 AI をベース AI で使用しています'
+      : 'Using Crossea IDE-ON Generative AI as Base AI (consuming credits at 1.5x rate)';
+  const baseAiLockedHint =
+    activeLocale === 'ja'
+      ? 'Business プラン以上で利用可能（Free / Basic はグレーアウト・BYO / 1.5x レート）'
+      : 'Available on Business / Enterprise plans (BYO & 1.5x Base AI Gateway)';
+  const teamRooms = Array.isArray(teamState?.rooms) ? teamState.rooms : [];
+  const activeTeamId = String(teamState?.teamId || teamState?.projectId || '');
+  const activeJoinUrl = String(teamState?.joinUrl || '');
+  const teamPendingRequests = Array.isArray(teamState?.pendingRequests)
+    ? teamState.pendingRequests.filter((r) => !r.status || r.status === 'pending')
+    : [];
+  const teamApprovedMembers = Array.isArray(teamState?.approvedMembers) ? teamState.approvedMembers : [];
+  const teamRoomsOptionsHtml =
+    teamRooms.length > 0
+      ? teamRooms
+          .map(
+            (r) =>
+              `<option value="${escapeHtml(r.teamId)}"${r.teamId === activeTeamId ? ' selected' : ''}>${escapeHtml(r.projectName || r.teamId)} (${escapeHtml(String(r.onlineCount || 0))} online)</option>`
+          )
+          .join('')
+      : `<option value="${escapeHtml(activeTeamId || 'default')}">${escapeHtml(activeTeamId || (activeLocale === 'ja' ? '現在のプロジェクト' : 'Current Project'))}</option>`;
+  const teamPendingRequestsHtml =
+    teamPendingRequests.length > 0
+      ? `<ul class="team-list" id="team-pending-list">${teamPendingRequests
+          .map(
+            (req) => `<li class="team-presence-item">
+              <span class="team-member">${escapeHtml(req.displayName || 'Guest')}</span>
+              <span class="team-path">${escapeHtml(req.oauthProvider || 'oauth')}</span>
+              <button type="button" class="cc-copy-btn" data-approve-join="${escapeHtml(req.requestId)}">${escapeHtml(activeLocale === 'ja' ? '許可' : 'Approve')}</button>
+              <button type="button" class="cc-copy-btn" data-reject-join="${escapeHtml(req.requestId)}">${escapeHtml(activeLocale === 'ja' ? '却下' : 'Reject')}</button>
+            </li>`
+          )
+          .join('')}</ul>`
+      : '';
+  const teamApprovedMembersHtml =
+    teamApprovedMembers.length > 0
+      ? `<ul class="team-list">${teamApprovedMembers
+          .map(
+            (m) => `<li class="team-presence-item">
+              <span class="team-member">${escapeHtml(m.displayName || m.memberId)}</span>
+              <span class="pill pill-off">${escapeHtml(m.role || 'member')}</span>
+              <span class="team-path">${escapeHtml(m.currentTask || m.sessionStatus || 'active')}</span>
+            </li>`
+          )
+          .join('')}</ul>`
+      : '';
   const quickActions = getQuickActions(activeLocale);
   const safeGenre = COMMAND_GENRE_IDS.has(String(activeGenre || '').trim().toLowerCase())
     ? String(activeGenre).trim().toLowerCase()
@@ -952,6 +1011,41 @@ function renderSidebarHtml({
       font-size: 10.5px;
       color: var(--muted);
     }
+    .base-ai-banner {
+      background: rgba(15, 92, 77, 0.22);
+      border: 1px solid var(--on-color);
+      border-left: 3px solid var(--on-color);
+      border-radius: 7px;
+      padding: 7px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--fg);
+      line-height: 1.4;
+    }
+    .switch.is-locked,
+    .switch:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      filter: grayscale(1);
+    }
+    .team-room-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--bg);
+    }
+    .team-select {
+      width: 100%;
+      background: var(--card);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 7px;
+      font-size: 11.5px;
+    }
   </style>
 </head>
 <body>
@@ -977,6 +1071,12 @@ function renderSidebarHtml({
       <button id="expand-all-btn" type="button" class="btn-link">${escapeHtml(t.expandAllBtn || 'Expand All')}</button>
       <button id="collapse-all-btn" type="button" class="btn-link">${escapeHtml(t.collapseAllBtn || 'Collapse All')}</button>
     </div>
+
+    ${
+      isBaseAiOn
+        ? `<div id="base-ai-active-banner" class="base-ai-banner" role="status" aria-live="polite">${escapeHtml(baseAiActiveBannerText)}</div>`
+        : ''
+    }
 
     ${detectedProjectBanner}
 
@@ -1007,6 +1107,25 @@ function renderSidebarHtml({
           </button>
         </div>
         <p class="muted">${escapeHtml(alwaysOn ? t.descOn : t.descOff)}</p>
+        <hr class="divider" />
+        <div class="row">
+          <div>
+            <div class="title">${escapeHtml(activeLocale === 'ja' ? 'ベース生成 AI（Crossea クレジット 1.5x）' : 'Base Generative AI (1.5x Credits)')}</div>
+            <div class="muted">${escapeHtml(baseAiEligible ? (isBaseAiOn ? baseAiActiveBannerText : (activeLocale === 'ja' ? 'ON でベース生成 AI を Crossea クレジットで実行' : 'Toggle ON to delegate Base AI using Crossea credits')) : baseAiLockedHint)}</div>
+          </div>
+          <button
+            id="base-ai-toggle-btn"
+            type="button"
+            role="switch"
+            aria-checked="${isBaseAiOn ? 'true' : 'false'}"
+            class="switch ${isBaseAiOn ? 'is-on' : ''} ${baseAiEligible ? '' : 'is-locked'}"
+            ${baseAiEligible ? '' : 'disabled aria-disabled="true"'}
+            title="${escapeHtml(baseAiEligible ? 'Business / Enterprise Base AI Gateway (1.5x)' : baseAiLockedHint)}"
+            aria-label="${escapeHtml(activeLocale === 'ja' ? 'ベース生成 AI を Crossea クレジットで使用' : 'Use Crossea AI as Base AI')}"
+          >
+            <span class="thumb"></span>
+          </button>
+        </div>
         <div class="card notice ${alwaysOn ? '' : 'notice-off'}">
           <p class="notice-title">${escapeHtml(t.slashNoticeTitle)}</p>
           <p class="muted" style="color: var(--fg);">${escapeHtml(t.slashNoticeBody)}</p>
@@ -1019,6 +1138,95 @@ function renderSidebarHtml({
         <div class="preset-grid" role="group" aria-label="${escapeHtml(t.presetTitle)}">
           ${presetButtons}
         </div>
+      </div>
+    </details>
+
+    <details class="acc-card acc-team" data-acc="team" aria-label="${escapeHtml(activeLocale === 'ja' ? 'チームアクション' : t.teamTitle)}">
+      <summary class="acc-summary">
+        <span class="acc-left"><span class="acc-chevron">▶</span><span>${escapeHtml(activeLocale === 'ja' ? 'チームアクション' : t.teamTitle)}</span></span>
+        <span class="acc-right" id="team-badge-wrap">
+          ${
+            teamOverlaps.length > 0 || teamConflicts.length > 0
+              ? `<span class="pill pill-admin">${escapeHtml(String(teamOverlaps.length + teamConflicts.length))}!</span>`
+              : `<span class="pill pill-on">${escapeHtml(String(teamPresences.length))}</span>`
+          }
+        </span>
+      </summary>
+      <div class="acc-body">
+        <div id="team-overlap-wrap">${teamOverlapBannerHtml}</div>
+        <div class="team-room-box">
+          <div class="row">
+            <span class="eyebrow">${escapeHtml(activeLocale === 'ja' ? 'プロジェクト選択・掛け持ち切替' : 'Project & Multi-Room Switcher')}</span>
+            <button id="team-select-folder-btn" type="button" class="btn-link">${escapeHtml(activeLocale === 'ja' ? 'フォルダ選択' : 'Pick Folder')}</button>
+          </div>
+          <select id="team-room-select" class="team-select" aria-label="Team Project">${teamRoomsOptionsHtml}</select>
+          <div class="coupon-row">
+            <input
+              id="team-id-input"
+              type="text"
+              class="team-chat-input"
+              value="${escapeHtml(activeTeamId)}"
+              placeholder="${escapeHtml(activeLocale === 'ja' ? 'チームID / チャットルームID（空欄で自動生成）' : 'Team ID / Chat Room ID (blank = random)')}"
+              maxlength="48"
+              autocomplete="off"
+            />
+            <select id="team-drive-mode-select" class="lang" aria-label="Drive Mode">
+              <option value="shared_drive">${escapeHtml(activeLocale === 'ja' ? '共有ドライブ優先' : 'Shared Drive')}</option>
+              <option value="my_drive">${escapeHtml(activeLocale === 'ja' ? 'マイドライブ' : 'My Drive')}</option>
+            </select>
+          </div>
+          <div class="grid2">
+            <button id="team-create-room-btn" type="button" class="btn btn-primary">${escapeHtml(activeLocale === 'ja' ? 'ルーム開設・Drive転送' : 'Create Room & Push')}</button>
+            <button id="team-copy-join-btn" type="button" class="btn btn-sec" data-join-url="${escapeHtml(activeJoinUrl)}">${escapeHtml(activeLocale === 'ja' ? '招待URLコピー' : 'Copy Join URL')}</button>
+          </div>
+          <div class="grid2">
+            <button id="team-bootstrap-btn" type="button" class="btn btn-sec">${escapeHtml(activeLocale === 'ja' ? '初期構築・最新版整理' : '4-Way Bootstrap')}</button>
+            <button id="team-terminal-btn" type="button" class="btn btn-sec">${escapeHtml(activeLocale === 'ja' ? '進捗ターミナル表示' : 'Progress Terminal')}</button>
+          </div>
+          <div class="grid2">
+            <button id="team-meet-btn" type="button" class="btn btn-sec">Google Meet</button>
+            <button id="team-calendar-btn" type="button" class="btn btn-sec">Google Calendar</button>
+          </div>
+          <div class="grid2">
+            <button id="team-start-work-btn" type="button" class="btn btn-sec">${escapeHtml(activeLocale === 'ja' ? '作業開始' : 'Start Work')}</button>
+            <button id="team-pause-btn" type="button" class="btn btn-sec">${escapeHtml(activeLocale === 'ja' ? '途中退出' : 'Pause')}</button>
+            <button id="team-complete-btn" type="button" class="btn btn-sec">${escapeHtml(activeLocale === 'ja' ? '完了退出' : 'Complete')}</button>
+            <button id="team-archive-btn" type="button" class="btn btn-sec">${escapeHtml(activeLocale === 'ja' ? '案件アーカイブ' : 'Archive')}</button>
+          </div>
+        </div>
+        ${teamPendingRequestsHtml ? `<div class="row"><span class="eyebrow">${escapeHtml(activeLocale === 'ja' ? '参加申請（承認待ち）' : 'Pending Join Requests')}</span></div>${teamPendingRequestsHtml}` : ''}
+        ${teamApprovedMembersHtml ? `<div class="row"><span class="eyebrow">${escapeHtml(activeLocale === 'ja' ? '参加メンバー' : 'Team Members')}</span></div>${teamApprovedMembersHtml}` : ''}
+        ${teamLinkedProjectsHtml}
+        <div class="row">
+          <span class="eyebrow">${escapeHtml(t.teamPresenceLabel)}</span>
+          <button id="team-refresh-btn" type="button" class="btn-link">${escapeHtml(t.refreshBtn)}</button>
+        </div>
+        <div id="team-presence-wrap">${teamPresenceHtml}</div>
+        <hr class="divider" />
+        ${teamChatHtml}
+        <div class="coupon-row">
+          <input
+            id="team-chat-input"
+            type="text"
+            class="team-chat-input"
+            placeholder="${escapeHtml(activeLocale === 'ja' ? '/crossea-chat @ユーザー名 メッセージ（Google Chat連動）' : t.teamChatPlaceholder)}"
+            maxlength="500"
+            autocomplete="off"
+            aria-label="${escapeHtml(t.teamChatPlaceholder)}"
+          />
+          <button id="team-chat-send-btn" type="button" class="btn btn-primary coupon-btn">${escapeHtml(t.teamSendBtn)}</button>
+        </div>
+        <button id="team-share-selection-btn" type="button" class="btn btn-primary">${escapeHtml(t.teamShareSelectionBtn)}</button>
+        <div class="grid2">
+          <button id="team-drive-sync-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamDriveSyncBtn)}</button>
+          <button id="team-resolve-conflict-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamResolveConflictsBtn)}${teamConflicts.length > 0 ? ` (${teamConflicts.length})` : ''}</button>
+          <button id="team-onboard-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamOnboardBtn)}</button>
+          <button id="team-overlap-radar-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamOverlapRadarBtn)}</button>
+          <button id="team-handoff-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamHandoffBtn)}</button>
+          <button id="team-sos-help-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamSosHelpBtn)}</button>
+        </div>
+        <button id="team-link-projects-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamLinkProjectsBtn || 'Cross-Link')}</button>
+        <p id="team-last-notice" class="team-notice">${escapeHtml(teamLastNotice)}</p>
       </div>
     </details>
 
@@ -1080,53 +1288,6 @@ function renderSidebarHtml({
       </div>
     </details>
 
-    <details class="acc-card acc-team" data-acc="team" aria-label="${escapeHtml(t.teamTitle)}">
-      <summary class="acc-summary">
-        <span class="acc-left"><span class="acc-chevron">▶</span><span>${escapeHtml(t.teamTitle)}</span></span>
-        <span class="acc-right" id="team-badge-wrap">
-          ${
-            teamOverlaps.length > 0 || teamConflicts.length > 0
-              ? `<span class="pill pill-admin">${escapeHtml(String(teamOverlaps.length + teamConflicts.length))}!</span>`
-              : `<span class="pill pill-on">${escapeHtml(String(teamPresences.length))}</span>`
-          }
-        </span>
-      </summary>
-      <div class="acc-body">
-        <div id="team-overlap-wrap">${teamOverlapBannerHtml}</div>
-        ${teamLinkedProjectsHtml}
-        <div class="row">
-          <span class="eyebrow">${escapeHtml(t.teamPresenceLabel)}</span>
-          <button id="team-refresh-btn" type="button" class="btn-link">${escapeHtml(t.refreshBtn)}</button>
-        </div>
-        <div id="team-presence-wrap">${teamPresenceHtml}</div>
-        <hr class="divider" />
-        ${teamChatHtml}
-        <div class="coupon-row">
-          <input
-            id="team-chat-input"
-            type="text"
-            class="team-chat-input"
-            placeholder="${escapeHtml(t.teamChatPlaceholder)}"
-            maxlength="500"
-            autocomplete="off"
-            aria-label="${escapeHtml(t.teamChatPlaceholder)}"
-          />
-          <button id="team-chat-send-btn" type="button" class="btn btn-primary coupon-btn">${escapeHtml(t.teamSendBtn)}</button>
-        </div>
-        <button id="team-share-selection-btn" type="button" class="btn btn-primary">${escapeHtml(t.teamShareSelectionBtn)}</button>
-        <div class="grid2">
-          <button id="team-drive-sync-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamDriveSyncBtn)}</button>
-          <button id="team-resolve-conflict-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamResolveConflictsBtn)}${teamConflicts.length > 0 ? ` (${teamConflicts.length})` : ''}</button>
-          <button id="team-onboard-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamOnboardBtn)}</button>
-          <button id="team-overlap-radar-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamOverlapRadarBtn)}</button>
-          <button id="team-handoff-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamHandoffBtn)}</button>
-          <button id="team-sos-help-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamSosHelpBtn)}</button>
-        </div>
-        <button id="team-link-projects-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamLinkProjectsBtn || 'Cross-Link')}</button>
-        <p id="team-last-notice" class="team-notice">${escapeHtml(teamLastNotice)}</p>
-      </div>
-    </details>
-
     <details class="acc-card" data-acc="quickActions">
       <summary class="acc-summary">
         <span class="acc-left"><span class="acc-chevron">▶</span><span>${escapeHtml(t.quickActionsTitle)}</span></span>
@@ -1177,6 +1338,7 @@ function renderSidebarHtml({
           <button id="charge-btn" type="button" class="btn ${hasApiKey ? 'btn-primary' : 'btn-sec'}">${escapeHtml(t.chargeBtn)}</button>
           <button id="pricing-btn" type="button" class="btn btn-sec">${escapeHtml(t.pricingBtn)}</button>
         </div>
+        <button id="shared-billing-btn" type="button" class="btn btn-sec">${escapeHtml(activeLocale === 'ja' ? '共用クレジット・メンバー管理' : 'Shared Credit Pool Admin')}</button>
         <button id="key-btn" type="button" class="btn btn-sec">
           ${escapeHtml(hasApiKey ? t.clearKeyBtn : t.manualKeyBtn)}
         </button>
@@ -1268,6 +1430,37 @@ function renderSidebarHtml({
     document.getElementById('expand-all-btn')?.addEventListener('click', () => setAllAccordions(true));
     document.getElementById('collapse-all-btn')?.addEventListener('click', () => setAllAccordions(false));
     document.getElementById('toggle-btn')?.addEventListener('click', () => send('toggleAlwaysOn'));
+    document.getElementById('base-ai-toggle-btn')?.addEventListener('click', () => {
+      const el = document.getElementById('base-ai-toggle-btn');
+      if (el && el.disabled) return;
+      send('toggleBaseAi');
+    });
+    document.getElementById('shared-billing-btn')?.addEventListener('click', () => send('openSharedBillingAdmin'));
+    document.getElementById('team-select-folder-btn')?.addEventListener('click', () => send('teamSelectFolder'));
+    document.getElementById('team-room-select')?.addEventListener('change', (ev) => send('teamSwitchRoom', { teamId: ev.target.value }));
+    document.getElementById('team-create-room-btn')?.addEventListener('click', () => {
+      const tid = document.getElementById('team-id-input')?.value || '';
+      const mode = document.getElementById('team-drive-mode-select')?.value || 'shared_drive';
+      send('teamCreateRoom', { teamId: tid, driveWorkspaceMode: mode });
+    });
+    document.getElementById('team-copy-join-btn')?.addEventListener('click', () => {
+      const url = document.getElementById('team-copy-join-btn')?.getAttribute('data-join-url') || '';
+      send('teamCopyJoinUrl', { joinUrl: url });
+    });
+    document.getElementById('team-bootstrap-btn')?.addEventListener('click', () => send('teamBootstrapTriage'));
+    document.getElementById('team-terminal-btn')?.addEventListener('click', () => send('teamShowTerminal'));
+    document.getElementById('team-meet-btn')?.addEventListener('click', () => send('teamLaunchMeet'));
+    document.getElementById('team-calendar-btn')?.addEventListener('click', () => send('teamScheduleCalendar'));
+    document.getElementById('team-start-work-btn')?.addEventListener('click', () => send('teamStartWork'));
+    document.getElementById('team-pause-btn')?.addEventListener('click', () => send('teamPauseSession'));
+    document.getElementById('team-complete-btn')?.addEventListener('click', () => send('teamCompleteSession'));
+    document.getElementById('team-archive-btn')?.addEventListener('click', () => send('teamArchiveRoom'));
+    document.querySelectorAll('[data-approve-join]').forEach((el) => {
+      el.addEventListener('click', () => send('teamApproveJoin', { requestId: el.getAttribute('data-approve-join') }));
+    });
+    document.querySelectorAll('[data-reject-join]').forEach((el) => {
+      el.addEventListener('click', () => send('teamRejectJoin', { requestId: el.getAttribute('data-reject-join') }));
+    });
     document.getElementById('training-toggle-btn')?.addEventListener('click', () => send('toggleTrainingMode'));
     document.getElementById('generate-training-btn')?.addEventListener('click', () => send('generateTrainingPack'));
     document.getElementById('generate-db-training-btn')?.addEventListener('click', () => send('generateDbTrainingPack'));

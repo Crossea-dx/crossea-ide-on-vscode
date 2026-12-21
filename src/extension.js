@@ -79,6 +79,9 @@ const {
   detectPresenceConflicts,
   invokeHubTeamAction,
   appendLocalTeamChat,
+  parseCrosseaChatCommand,
+  formatTeamTerminalLine,
+  buildChangeOnlyAiDigest,
 } = require('./teamCollabClient');
 
 const MCP_PROVIDER_ID = 'crossea.ide-on';
@@ -88,7 +91,10 @@ const SIDEBAR_VIEW_ID = 'crosseaIdeOn.controlPanel';
  * @param {import('vscode').ExtensionContext} context
  */
 function activate(context) {
-  const extensionVersion = String(context.extension?.packageJSON?.version || '1.3.0');
+  const extensionVersion = String(context.extension?.packageJSON?.version || '1.3.1');
+  const teamProgressChannel = vscode.window.createOutputChannel('Crossea Team Progress');
+  context.subscriptions.push(teamProgressChannel);
+  let lastPolledTeamSeq = 0;
   let latestOverview = null;
   let detectedProject = null;
   let lastNotifiedBillingState = 'ok';
@@ -111,6 +117,7 @@ function activate(context) {
   const getConfig = () => {
     const cfg = vscode.workspace.getConfiguration('crosseaIdeOn');
     const alwaysOn = Boolean(cfg.get('alwaysOn', true));
+    const baseAiEnabled = Boolean(cfg.get('baseAiEnabled', false));
     const preset = normalizePreset(cfg.get('preset', 'balanced'), 'balanced');
     const trainingMode = Boolean(cfg.get('trainingMode', false));
     const trainingLevel = normalizeTrainingLevel(cfg.get('trainingLevel', 'beginner'), 'beginner');
@@ -122,6 +129,7 @@ function activate(context) {
     const pollIntervalMs = Math.max(60, Math.min(3600, Number.isFinite(rawPoll) ? rawPoll : 300)) * 1000;
     return {
       alwaysOn,
+      baseAiEnabled,
       preset,
       trainingMode,
       trainingLevel,
@@ -280,6 +288,7 @@ function activate(context) {
       nonce,
       locale: selectedLocale,
       alwaysOn,
+      baseAiEnabled: getConfig().baseAiEnabled,
       preset,
       trainingMode,
       trainingLevel,
@@ -616,6 +625,12 @@ function activate(context) {
               case 'toggleAlwaysOn':
                 await vscode.commands.executeCommand('crosseaIdeOn.toggleAlwaysOn');
                 break;
+              case 'toggleBaseAi':
+                await vscode.commands.executeCommand('crosseaIdeOn.toggleBaseAi');
+                break;
+              case 'openSharedBillingAdmin':
+                await vscode.commands.executeCommand('crosseaIdeOn.openSharedBillingAdmin');
+                break;
               case 'toggleTrainingMode':
                 await vscode.commands.executeCommand('crosseaIdeOn.toggleTrainingMode');
                 break;
@@ -730,6 +745,233 @@ function activate(context) {
               case 'teamLinkProjects':
                 await vscode.commands.executeCommand('crosseaIdeOn.teamLinkProjects');
                 break;
+              case 'teamShowTerminal':
+                await vscode.commands.executeCommand('crosseaIdeOn.teamShowTerminal');
+                break;
+              case 'teamSelectFolder': {
+                const picked = await vscode.window.showOpenDialog({
+                  canSelectFiles: false,
+                  canSelectFolders: true,
+                  canSelectMany: false,
+                  openLabel: 'チームプロジェクトフォルダを選択',
+                });
+                if (picked && picked[0]) {
+                  const folderPath = picked[0].fsPath;
+                  const folderName = path.basename(folderPath);
+                  teamState = {
+                    ...teamState,
+                    projectId: folderName,
+                    teamId: teamState.teamId || folderName,
+                    lastNotice: `選択フォルダ: ${folderPath}`,
+                  };
+                  teamProgressChannel.appendLine(
+                    formatTeamTerminalLine({
+                      kind: 'folder_selected',
+                      actorDisplayName: resolveCurrentTeamMemberId(),
+                      summary: `作業フォルダを選択: ${folderName}`,
+                      filePath: folderPath,
+                    })
+                  );
+                  await renderSidebar();
+                }
+                break;
+              }
+              case 'teamSwitchRoom': {
+                const nextTid = String(msg.teamId || '').trim();
+                if (nextTid) {
+                  teamState = { ...teamState, teamId: nextTid, projectId: nextTid, lastNotice: `チーム切替: ${nextTid}` };
+                  teamProgressChannel.appendLine(
+                    formatTeamTerminalLine({
+                      kind: 'room_switched',
+                      actorDisplayName: resolveCurrentTeamMemberId(),
+                      summary: `プロジェクト切替 -> ${nextTid}`,
+                    })
+                  );
+                  await renderSidebar();
+                }
+                break;
+              }
+              case 'teamCreateRoom': {
+                const apiKey = await context.secrets.get(SECRET_STORAGE_KEY);
+                const { hubOrigin } = getConfig();
+                const memberId = resolveCurrentTeamMemberId();
+                const folderName =
+                  (vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0]?.name) ||
+                  teamState.projectId ||
+                  'crossea-project';
+                const payload = {
+                  operation: 'create',
+                  teamId: String(msg.teamId || '').trim() || undefined,
+                  projectName: folderName,
+                  driveWorkspaceMode: msg.driveWorkspaceMode === 'my_drive' ? 'my_drive' : 'shared_drive',
+                  parentLocalFolder: folderName,
+                  actorMemberId: memberId,
+                  actorDisplayName: memberId,
+                };
+                if (apiKey) {
+                  const res = await invokeHubTeamAction({
+                    hubOrigin,
+                    apiKey,
+                    toolName: 'ctm_manage_team_room',
+                    args: payload,
+                  });
+                  if (res.ok && res.data?.room) {
+                    const r = res.data.room;
+                    const existingRooms = Array.isArray(teamState.rooms) ? teamState.rooms.filter((x) => x.teamId !== r.teamId) : [];
+                    teamState = {
+                      ...teamState,
+                      teamId: r.teamId,
+                      projectId: r.teamId,
+                      joinUrl: r.joinUrl,
+                      approvedMembers: r.approvedMembers || [],
+                      pendingRequests: r.pendingRequests || [],
+                      rooms: [r, ...existingRooms],
+                      lastNotice: `ルーム開設完了: ${r.teamId}（招待URL発行済み）`,
+                    };
+                    teamProgressChannel.appendLine(formatTeamTerminalLine(res.data.event || { kind: 'room_created', actorDisplayName: memberId, summary: `ルーム ${r.teamId} を開設しました` }));
+                    teamProgressChannel.show(true);
+                    await renderSidebar();
+                  } else {
+                    vscode.window.showWarningMessage(formatTeamApiError(res, 'チームルーム開設'));
+                  }
+                } else {
+                  const localId = String(msg.teamId || '').trim() || `tm_${crypto.randomBytes(4).toString('hex')}`;
+                  const joinUrl = `${hubOrigin}/ide-on?teamJoin=${encodeURIComponent(localId)}`;
+                  teamState = { ...teamState, teamId: localId, projectId: localId, joinUrl, lastNotice: `ローカルルーム作成: ${localId}` };
+                  teamProgressChannel.appendLine(formatTeamTerminalLine({ kind: 'room_created', actorDisplayName: memberId, summary: `ローカルルーム ${localId} を作成` }));
+                  await renderSidebar();
+                }
+                break;
+              }
+              case 'teamCopyJoinUrl': {
+                const url = String(msg.joinUrl || teamState.joinUrl || '').trim();
+                if (!url) {
+                  vscode.window.showInformationMessage('先に「ルーム開設・Drive転送」を実行すると参加リンク URL が発行されます。');
+                } else {
+                  await vscode.env.clipboard.writeText(url);
+                  vscode.window.showInformationMessage(`参加リンク URL をコピーしました: ${url}`);
+                }
+                break;
+              }
+              case 'teamApproveJoin':
+              case 'teamRejectJoin': {
+                const apiKey = await context.secrets.get(SECRET_STORAGE_KEY);
+                const { hubOrigin } = getConfig();
+                const memberId = resolveCurrentTeamMemberId();
+                const op = msg.type === 'teamApproveJoin' ? 'approve_join' : 'reject_join';
+                if (apiKey && teamState.teamId && msg.requestId) {
+                  const res = await invokeHubTeamAction({
+                    hubOrigin,
+                    apiKey,
+                    toolName: 'ctm_manage_team_room',
+                    args: { operation: op, teamId: teamState.teamId, requestId: String(msg.requestId), actorMemberId: memberId },
+                  });
+                  if (res.ok && res.data?.room) {
+                    teamState = {
+                      ...teamState,
+                      approvedMembers: res.data.room.approvedMembers || [],
+                      pendingRequests: res.data.room.pendingRequests || [],
+                      lastNotice: op === 'approve_join' ? '参加申請を承認しました（Drive 編集権限付与）' : '参加申請を却下しました',
+                    };
+                    teamProgressChannel.appendLine(formatTeamTerminalLine({ kind: op, actorDisplayName: memberId, summary: teamState.lastNotice }));
+                    await renderSidebar();
+                  }
+                }
+                break;
+              }
+              case 'teamBootstrapTriage': {
+                const apiKey = await context.secrets.get(SECRET_STORAGE_KEY);
+                const { hubOrigin } = getConfig();
+                const folders = vscode.workspace.workspaceFolders || [];
+                const localFiles = collectMultiRootDriveManifestFiles(folders).map((f) => ({
+                  relativePath: f.relativePath,
+                  sha256: f.sha256,
+                }));
+                teamProgressChannel.appendLine(
+                  formatTeamTerminalLine({
+                    kind: 'bootstrap_triage',
+                    actorDisplayName: resolveCurrentTeamMemberId(),
+                    summary: `初期構築・4者最新版整理を実行（ローカル ${localFiles.length} ファイル）`,
+                  })
+                );
+                teamProgressChannel.show(true);
+                if (apiKey && teamState.teamId) {
+                  const res = await invokeHubTeamAction({
+                    hubOrigin,
+                    apiKey,
+                    toolName: 'ctm_bootstrap_triage',
+                    args: { operation: 'analyze', teamId: teamState.teamId, localFiles },
+                  });
+                  if (res.ok && res.data) {
+                    const c = res.data.counts || {};
+                    const summary = `初期構築判定: synced=${c.synced || 0}, local最新=${c.local_newer || 0}, 本番FTP更新=${c.ftp_newer_prod_edit || 0}, 競合=${c.conflict_3way_merge || 0}`;
+                    teamProgressChannel.appendLine(formatTeamTerminalLine({ kind: 'bootstrap_result', actorDisplayName: 'Crossea', summary }));
+                    vscode.window.showInformationMessage(summary);
+                  }
+                }
+                break;
+              }
+              case 'teamStartWork':
+              case 'teamPauseSession':
+              case 'teamCompleteSession':
+              case 'teamArchiveRoom':
+              case 'teamLaunchMeet':
+              case 'teamScheduleCalendar': {
+                const opMap = {
+                  teamStartWork: 'start_work',
+                  teamPauseSession: 'pause',
+                  teamCompleteSession: 'complete',
+                  teamArchiveRoom: 'archive',
+                  teamLaunchMeet: 'launch_meet',
+                  teamScheduleCalendar: 'schedule_calendar',
+                };
+                const op = opMap[msg.type];
+                const apiKey = await context.secrets.get(SECRET_STORAGE_KEY);
+                const { hubOrigin } = getConfig();
+                const memberId = resolveCurrentTeamMemberId();
+                const activeFile = vscode.window.activeTextEditor?.document?.fileName || '';
+                if (op === 'launch_meet' && !apiKey) {
+                  await vscode.env.openExternal(vscode.Uri.parse('https://meet.google.com/new'));
+                  break;
+                }
+                if (apiKey && teamState.teamId) {
+                  const res = await invokeHubTeamAction({
+                    hubOrigin,
+                    apiKey,
+                    toolName: 'ctm_session_lifecycle',
+                    args: {
+                      operation: op,
+                      teamId: teamState.teamId,
+                      actorMemberId: memberId,
+                      actorDisplayName: memberId,
+                      filePath: activeFile ? path.basename(activeFile) : undefined,
+                    },
+                  });
+                  if (res.ok && res.data) {
+                    if (res.data.event) {
+                      teamProgressChannel.appendLine(formatTeamTerminalLine(res.data.event));
+                      const digest = buildChangeOnlyAiDigest([res.data.event], lastPolledTeamSeq);
+                      if (digest.hasChanges) {
+                        lastPolledTeamSeq = digest.latestSeq;
+                        vscode.window.showInformationMessage(`Crossea Team: ${res.data.event.summary}`);
+                      }
+                    }
+                    if (op === 'launch_meet' && res.data.googleMeetUrl) {
+                      await vscode.env.openExternal(vscode.Uri.parse(String(res.data.googleMeetUrl)));
+                    }
+                    if (op === 'schedule_calendar' && res.data.googleCalendarUrl) {
+                      await vscode.env.openExternal(vscode.Uri.parse(String(res.data.googleCalendarUrl)));
+                    }
+                    teamProgressChannel.show(true);
+                  } else {
+                    vscode.window.showWarningMessage(formatTeamApiError(res, `Team ${op}`));
+                  }
+                } else {
+                  teamProgressChannel.appendLine(formatTeamTerminalLine({ kind: op, actorDisplayName: memberId, summary: `ローカル実行: ${op}` }));
+                  teamProgressChannel.show(true);
+                }
+                break;
+              }
               case 'teamOpenCodeRef': {
                 const folders = vscode.workspace.workspaceFolders || [];
                 const resolvedRef = resolveCodeRefToWorkspaceFolder(msg.filePath || '', folders);
@@ -939,6 +1181,7 @@ function activate(context) {
       trainingMode: localTrainingMode,
       trainingLevel: localTrainingLevel,
       trainingFocus: localTrainingFocus,
+      baseAiEnabled: localBaseAiEnabled,
     } = getConfig();
     const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
     if (!savedKey) {
@@ -977,6 +1220,14 @@ function activate(context) {
         }
         if (overview.profile.trainingFocus && overview.profile.trainingFocus !== localTrainingFocus) {
           await cfg.update('trainingFocus', overview.profile.trainingFocus, vscode.ConfigurationTarget.Global);
+          profileChanged = true;
+        }
+        const remoteBaseAi =
+          typeof overview.baseAiEnabled === 'boolean'
+            ? overview.baseAiEnabled
+            : overview.profile.baseAiEnabled;
+        if (typeof remoteBaseAi === 'boolean' && remoteBaseAi !== localBaseAiEnabled) {
+          await cfg.update('baseAiEnabled', remoteBaseAi, vscode.ConfigurationTarget.Global);
           profileChanged = true;
         }
       } finally {
@@ -1123,6 +1374,47 @@ function activate(context) {
       applyStatusBar();
       await renderSidebar();
       await syncProfileToCloud({ alwaysOn: nextVal });
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.toggleBaseAi', async () => {
+      const tierNorm = String(latestOverview && latestOverview.ok ? latestOverview.tierId || 'free' : 'free').toLowerCase();
+      const eligible = Boolean(
+        latestOverview &&
+          latestOverview.ok &&
+          (typeof latestOverview.baseAiEligible === 'boolean'
+            ? latestOverview.baseAiEligible
+            : tierNorm === 'team' || tierNorm === 'business' || tierNorm === 'enterprise')
+      );
+      if (!eligible) {
+        vscode.window.showWarningMessage(
+          'ベース生成 AI の Crossea クレジット利用（1.5倍レート）は Business プラン以上で利用可能です。'
+        );
+        return;
+      }
+      const cfg = vscode.workspace.getConfiguration('crosseaIdeOn');
+      const nextVal = !Boolean(cfg.get('baseAiEnabled', false));
+      await cfg.update('baseAiEnabled', nextVal, vscode.ConfigurationTarget.Global);
+      await syncProfileToCloud({ baseAiEnabled: nextVal });
+      applyStatusBar();
+      await renderSidebar();
+      if (nextVal) {
+        vscode.window.showInformationMessage(
+          'クレジットを消費して Crossea IDE-ON 用生成 AI をベース AI で使用しています（1.5倍レート適用）'
+        );
+      }
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.openSharedBillingAdmin', async () => {
+      const { hubOrigin } = getConfig();
+      const urls = buildPortalUrls(hubOrigin);
+      const targetUrl =
+        (latestOverview && latestOverview.ok && latestOverview.sharedBillingAdminUrl) ||
+        urls.sharedBillingAdminUrl;
+      await vscode.env.openExternal(vscode.Uri.parse(targetUrl));
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.teamShowTerminal', async () => {
+      teamProgressChannel.show(false);
     }),
 
     vscode.commands.registerCommand('crosseaIdeOn.toggleTrainingMode', async () => {
@@ -2071,9 +2363,19 @@ function activate(context) {
         );
         return;
       }
-      const { masked } = redactSnippetForTeam(text, { maxChars: 1200 });
+      const parsedChat = parseCrosseaChatCommand(text);
+      const masked = parsedChat.isChatCommand ? parsedChat.formattedText : parsedChat.message;
       const projectId = resolveTeamProjectId();
       const selfMemberId = resolveCurrentTeamMemberId();
+      teamProgressChannel.appendLine(
+        formatTeamTerminalLine({
+          kind: 'chat_message',
+          actorDisplayName: selfMemberId,
+          summary: parsedChat.isChatCommand
+            ? `[Google Chat 連動] ${masked}`
+            : masked,
+        })
+      );
       const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
       if (savedKey) {
         const { hubOrigin } = getConfig();

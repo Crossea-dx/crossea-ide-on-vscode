@@ -735,6 +735,57 @@ function appendLocalTeamChat(state, { senderDisplayName = 'Me', text, codeRef = 
   };
 }
 
+/**
+ * Parse `/crossea-chat @username message` command for Google Chat + Team Chat bidirectional messaging.
+ * Masks secrets/PII before transmission.
+ * @param {string} rawText
+ */
+function parseCrosseaChatCommand(rawText) {
+  const trimmed = String(rawText || '').trim();
+  const m = /^\/crossea-chat(?:\s+@([A-Za-z0-9_.\-\u3040-\u9fff]{1,60}))?\s+([\s\S]+)$/i.exec(trimmed);
+  if (!m) {
+    const { masked, redactionsCount } = redactSnippetForTeam(trimmed, { maxChars: 1200 });
+    return { isChatCommand: false, targetUser: '', message: masked, redactionsCount };
+  }
+  const targetUser = String(m[1] || '').trim();
+  const { masked, redactionsCount } = redactSnippetForTeam(String(m[2] || '').trim(), { maxChars: 1200 });
+  return {
+    isChatCommand: true,
+    targetUser,
+    message: masked,
+    formattedText: targetUser ? `@${targetUser} ${masked}` : masked,
+    redactionsCount,
+  };
+}
+
+/**
+ * Format a Team activity event into a detailed terminal line showing who started/is working on what.
+ * @param {{ createdAt?: string, kind?: string, actorDisplayName?: string, summary?: string, filePath?: string }} ev
+ */
+function formatTeamTerminalLine(ev) {
+  const ts = String(ev?.createdAt || new Date().toISOString()).slice(11, 19);
+  const kind = String(ev?.kind || 'EVENT').toUpperCase();
+  const actor = String(ev?.actorDisplayName || 'Member');
+  const summary = String(ev?.summary || '');
+  const fp = ev?.filePath ? ` (${ev.filePath})` : '';
+  return `[${ts}] [${kind}] ${actor}: ${summary}${fp}`;
+}
+
+/**
+ * Build a change-only AI conversation digest (returns empty string when no new events arrived).
+ * @param {Array<{ seq?: number, kind?: string, summary?: string }>} events
+ * @param {number} lastSeq
+ */
+function buildChangeOnlyAiDigest(events, lastSeq = 0) {
+  const list = Array.isArray(events) ? events.filter((e) => Number(e?.seq || 0) > Number(lastSeq || 0)) : [];
+  if (list.length === 0) {
+    return { hasChanges: false, latestSeq: Number(lastSeq || 0), digest: '', newEvents: [] };
+  }
+  const latestSeq = Math.max(...list.map((e) => Number(e?.seq || 0)));
+  const digest = list.map((e) => `[${String(e.kind || 'update')}] ${String(e.summary || '')}`).join('\n');
+  return { hasChanges: true, latestSeq, digest, newEvents: list };
+}
+
 module.exports = {
   TEAM_TOOL_NAME_RE,
   containsRawSecretForTeam,
@@ -752,4 +803,7 @@ module.exports = {
   detectNestedDownstreamFailure,
   invokeHubTeamAction,
   appendLocalTeamChat,
+  parseCrosseaChatCommand,
+  formatTeamTerminalLine,
+  buildChangeOnlyAiDigest,
 };

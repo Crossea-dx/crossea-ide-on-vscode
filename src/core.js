@@ -156,8 +156,9 @@ function buildPortalUrls(hubOrigin, opts = {}) {
   return {
     setupHubUrl: `${origin}/ide-on`,
     pricingUrl: `${origin}/pricing?${params.toString()}`,
-    topUpUrl: `${origin}/pricing?${params.toString()}#topup`,
+    topUpUrl: `${origin}/pricing?${params.toString()}#topup-heading`,
     billingPortalUrl: `${origin}/`,
+    sharedBillingAdminUrl: `${origin}/billing/team`,
     guideUrl: GUIDE_URL,
     commandsUrl: `${GUIDE_URL}#commands`,
   };
@@ -312,6 +313,23 @@ async function fetchBillingOverview({ hubOrigin, apiKey, fetchImpl = globalThis.
       parsedProfile.trainingFocus = parsedTrainingFocus;
     }
 
+    const tierId = String(account.tierId || data?.tierId || 'free').toLowerCase();
+    const baseAiEligible =
+      typeof data?.baseAiEligible === 'boolean'
+        ? data.baseAiEligible
+        : typeof account.baseAiEligible === 'boolean'
+          ? account.baseAiEligible
+          : Boolean(account.isHq || tierId === 'team' || tierId === 'business' || tierId === 'enterprise');
+    const byokEligible =
+      typeof data?.byokEligible === 'boolean'
+        ? data.byokEligible
+        : typeof account.byokEligible === 'boolean'
+          ? account.byokEligible
+          : baseAiEligible;
+    const baseAiEnabled = Boolean(
+      (typeof data?.baseAiEnabled === 'boolean' ? data.baseAiEnabled : rawProfile.baseAiEnabled) && baseAiEligible
+    );
+
     return {
       ok: true,
       tenantId: String(data?.tenantId || ''),
@@ -320,15 +338,28 @@ async function fetchBillingOverview({ hubOrigin, apiKey, fetchImpl = globalThis.
         email: account.email ? String(account.email) : '',
         displayName: account.displayName ? String(account.displayName) : '',
       },
-      tierId: String(account.tierId || data?.tierId || 'free').toLowerCase(),
+      tierId,
       planName: String(account.planName || ''),
       creditBalance: Number.isFinite(Number(account.creditBalance)) ? Number(account.creditBalance) : 0,
       monthlyCredits: Number.isFinite(Number(account.monthlyCredits)) ? Number(account.monthlyCredits) : 50,
       topUpBalance: Number.isFinite(Number(rawTopUp)) ? Number(rawTopUp) : 0,
       billingState: String(account.billingState || 'ok'),
       pricingUrl: String(account.pricingUrl || buildPortalUrls(safeOrigin).pricingUrl),
+      sharedBillingAdminUrl: String(
+        account.sharedBillingAdminUrl || buildPortalUrls(safeOrigin).sharedBillingAdminUrl
+      ),
       lowBalanceWarning: account.lowBalanceWarning ? String(account.lowBalanceWarning) : null,
       activeToolCount: Number(data?.activeToolCount || 0),
+      baseAiEligible,
+      byokEligible,
+      baseAiEnabled,
+      baseAiGatewayMultiplier: Number(data?.baseAiGatewayMultiplier || 1.5),
+      baseAiActiveBanner: String(
+        data?.baseAiActiveBanner ||
+          (baseAiEnabled
+            ? 'クレジットを消費して Crossea IDE-ON 用生成 AI をベース AI で使用しています'
+            : '')
+      ),
       profile: parsedProfile,
       recentActivity,
     };
@@ -360,6 +391,9 @@ async function updateCloudProfile({ hubOrigin, apiKey, patch = {}, fetchImpl = g
   const body = {};
   if (typeof patch?.alwaysOn === 'boolean') {
     body.alwaysOn = patch.alwaysOn;
+  }
+  if (typeof patch?.baseAiEnabled === 'boolean') {
+    body.baseAiEnabled = patch.baseAiEnabled;
   }
   if (patch?.preset !== undefined) {
     const validPreset = normalizePreset(patch.preset, null);

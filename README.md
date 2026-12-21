@@ -60,8 +60,8 @@ Instead of juggling a dozen disconnected extensions and MCP servers, **Crossea I
 
 ## Plans & Credit Transparency / 料金・クレジット
 
-- **Free (50 cr/month, auto-reset on the 1st / 月 50 cr 無料)**: Pre-release audits, offline inline diagnostics, DB & FTP safe sync, project specs/planning, and training/document basics. Panel/settings/read/rollback actions are `0 cr`.
-- **Builder / Team / Enterprise**: Unlocks advanced production defense (virtual patching), terminology-aware localization, visual/video production, team governance, and higher monthly credits. Top up anytime at [hub.crossea.info/pricing](https://hub.crossea.info/pricing) and resume immediately without restarting your IDE.
+- **Free (50 cr/month, auto-reset on the 1st / 月 50 cr 無料)**: All 15 Crossea products unlocked with zero feature locks (plus free all-user Reference Hub including Adobe/Blender/C++/C#). Panel/settings/read/rollback actions are `0 cr`.
+- **Basic (Builder) / Business (Team) / Enterprise**: All 15 products unlocked with progressively lower per-credit unit rates (Basic ¥7.25/cr → Business ¥5.92/cr → Enterprise ¥4.99/cr), unlimited seats, and OAuth Shared Credit Group management (`hub.crossea.info/billing/team`). **Business & Enterprise** additionally unlock BYOK and the **Base Generative AI Toggle (1.5x gateway multiplier)**. Top up anytime at [hub.crossea.info/pricing](https://hub.crossea.info/pricing) and resume immediately without restarting your IDE.
 
 ---
 

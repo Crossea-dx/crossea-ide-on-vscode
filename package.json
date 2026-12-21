@@ -2,7 +2,7 @@
   "name": "crossea-ide-on",
   "displayName": "Crossea IDE-ON",
   "description": "AI writes your code. Crossea IDE-ON audits, ships, protects & operates it — 1 lightweight MCP extension for security/UI audits, safe DB/FTP deploy, ops defense, docs/video export & GA4 growth (0 tokens while OFF).",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "publisher": "crossea",
   "license": "MIT",
   "homepage": "https://www.crossea.info/site/ide-on",
@@ -148,6 +148,18 @@
         "title": "Crossea IDE-ON: Toggle Always-ON / OFF"
       },
       {
+        "command": "crosseaIdeOn.toggleBaseAi",
+        "title": "Crossea IDE-ON: Toggle Base Generative AI Mode (Business+ 1.5x Credits)"
+      },
+      {
+        "command": "crosseaIdeOn.openSharedBillingAdmin",
+        "title": "Crossea IDE-ON: Open Shared Credit Group & Member Usage Admin"
+      },
+      {
+        "command": "crosseaIdeOn.teamShowTerminal",
+        "title": "Crossea Team: Open Real-Time Team Progress Terminal"
+      },
+      {
         "command": "crosseaIdeOn.openCommands",
         "title": "Crossea IDE-ON: Open Command Table"
       },
@@ -255,6 +267,11 @@
           "type": "boolean",
           "default": true,
           "description": "Always keep Crossea IDE-ON active. Even when OFF, type /crossea in chat to work conversationally."
+        },
+        "crosseaIdeOn.baseAiEnabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "[Business / Enterprise Only] Use Crossea IDE-ON Generative AI as Base AI using Crossea credits (1.5x gateway multiplier). Greyed out on Free & Basic plans."
         },
         "crosseaIdeOn.preset": {
           "type": "string",
