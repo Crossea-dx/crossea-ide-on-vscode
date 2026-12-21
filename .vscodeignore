@@ -2,9 +2,11 @@
 .vscode/**
 .vscode-test/**
 antigravity-plugin/**
+mcp-registry/**
 test/**
 scripts/**
 dist/**
 PUBLISH-MARKETPLACE.md
+ANTIGRAVITY-PUBLISHING.md
 *.vsix
 .gitignore

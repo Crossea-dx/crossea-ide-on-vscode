@@ -1,0 +1,62 @@
+name: Publish to Official MCP Registry (Channel 3 - info.crossea/ide-on)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  publish-mcp:
+    name: Validate & Publish info.crossea/ide-on to Official MCP Registry
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate server.json schema & rules
+        run: node mcp-registry/validate-server-json.mjs
+
+      - name: Check MCP_REGISTRY_PRIVATE_KEY secret availability
+        id: check_key
+        env:
+          MCP_PRIVATE_KEY: ${{ secrets.MCP_REGISTRY_PRIVATE_KEY }}
+        run: |
+          if [ -n "${MCP_PRIVATE_KEY}" ]; then
+            echo "has_key=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "has_key=false" >> "${GITHUB_OUTPUT}"
+            echo "::notice::MCP_REGISTRY_PRIVATE_KEY secret is not configured in GitHub Actions; skipping CI publish. Run scripts/publish-antigravity-all.ps1 -Channel mcp-registry locally or add MCP_REGISTRY_PRIVATE_KEY secret."
+          fi
+
+      - name: Download official mcp-publisher CLI
+        if: steps.check_key.outputs.has_key == 'true'
+        run: |
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" -o /tmp/mcp-publisher.tar.gz
+          tar -xzf /tmp/mcp-publisher.tar.gz -C /tmp
+          chmod +x /tmp/mcp-publisher
+
+      - name: Authenticate & Publish to Official MCP Registry
+        if: steps.check_key.outputs.has_key == 'true'
+        working-directory: mcp-registry
+        env:
+          MCP_PRIVATE_KEY: ${{ secrets.MCP_REGISTRY_PRIVATE_KEY }}
+        run: |
+          /tmp/mcp-publisher login dns --domain crossea.info
+          /tmp/mcp-publisher validate server.json
+          /tmp/mcp-publisher publish
+
+      - name: Verify live MCP Registry version
+        if: steps.check_key.outputs.has_key == 'true'
+        run: |
+          VERSION="$(node -p "require('./mcp-registry/server.json').version")"
+          curl -fsSL "https://registry.modelcontextprotocol.io/v0/servers?search=info.crossea" | \
+            node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); const hit = (d.servers||[]).find(s => s.server?.name === 'info.crossea/ide-on' && s.server?.version === '${VERSION}'); if (!hit) { console.error('Version ${VERSION} not found yet'); process.exit(1); } console.log('Verified Official MCP Registry live:', hit.server.name, hit.server.version);"

@@ -1,0 +1,83 @@
+name: Publish Antigravity Plugin Release (Channel 1 - Official Agent Plugin)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag override (default: v<package.json version>)'
+        required: false
+        default: ''
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  release:
+    name: Validate, Package & Publish Antigravity Plugin Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js & Python
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Verify version parity across all 3 channels
+        id: ver
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          PLUGIN_VER="$(node -p "require('./antigravity-plugin/plugin.json').version")"
+          MCP_VER="$(node -p "require('./mcp-registry/server.json').version")"
+          if [ "${VERSION}" != "${PLUGIN_VER}" ] || [ "${VERSION}" != "${MCP_VER}" ]; then
+            echo "Version mismatch: package.json=${VERSION}, plugin.json=${PLUGIN_VER}, server.json=${MCP_VER}" >&2
+            exit 1
+          fi
+          TAG="${{ github.event.inputs.tag }}"
+          if [ -z "${TAG}" ]; then
+            TAG="v${VERSION}"
+          fi
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+
+      - name: Run extension checks, tests & VSIX build
+        run: |
+          npm run check
+          npm test
+          npm run package
+
+      - name: Validate MCP Registry manifest
+        run: node mcp-registry/validate-server-json.mjs
+
+      - name: Validate & package Antigravity official plugin ZIP + submission manifest
+        run: python3 antigravity-plugin/package-plugin.py
+
+      - name: Upload or update GitHub Release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${{ steps.ver.outputs.version }}"
+          TAG="${{ steps.ver.outputs.tag }}"
+          ASSETS=(
+            "dist/crossea-ide-on-${VERSION}.vsix"
+            "antigravity-plugin/dist/crossea-ide-on-antigravity-${VERSION}.zip"
+            "antigravity-plugin/dist/crossea-ide-on-antigravity-${VERSION}.zip.sha256"
+            "antigravity-plugin/dist/marketplace-submission.json"
+            "mcp-registry/server.json"
+          )
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${ASSETS[@]}" --clobber
+          else
+            gh release create "${TAG}" "${ASSETS[@]}" \
+              --title "Crossea IDE-ON ${TAG} (VS Code + Antigravity Plugin + MCP Registry)" \
+              --generate-notes
+          fi

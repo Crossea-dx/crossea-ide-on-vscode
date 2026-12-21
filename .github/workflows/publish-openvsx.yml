@@ -1,4 +1,4 @@
-name: Publish to Open VSX
+name: Publish to Open VSX (Channel 2 - Antigravity / Cursor / Windsurf)
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ on:
 
 jobs:
   publish:
-    name: Build & Publish to Open VSX (OIDC)
+    name: Build & Publish to Open VSX
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -28,8 +28,31 @@ jobs:
           npm run check
           npm test
 
-      - name: Package VSIX
-        run: npm run package
+      - name: Package exact versioned VSIX
+        id: pkg
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          npm run package
+          VSIX="dist/crossea-ide-on-${VERSION}.vsix"
+          test -f "${VSIX}"
+          echo "vsix=${VSIX}" >> "${GITHUB_OUTPUT}"
 
-      - name: Publish to Open VSX (Trusted Publisher / OIDC)
-        run: npx -y ovsx publish dist/crossea-ide-on-*.vsix --trusted-publishing
+      - name: Publish to Open VSX (PAT if configured, otherwise OIDC Trusted Publishing)
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          if [ -n "${OVSX_PAT}" ]; then
+            echo "Publishing via OVSX_PAT secret..."
+            npx -y ovsx publish "${{ steps.pkg.outputs.vsix }}" -p "${OVSX_PAT}"
+          else
+            echo "Publishing via Open VSX OIDC Trusted Publishing..."
+            npx -y ovsx publish "${{ steps.pkg.outputs.vsix }}" --trusted-publishing
+          fi
+
+      - name: Verify live Open VSX API
+        run: |
+          VERSION="${{ steps.pkg.outputs.version }}"
+          URL="https://open-vsx.org/api/crossea/crossea-ide-on/${VERSION}"
+          echo "Checking ${URL} ..."
+          curl -fsSL "${URL}" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); if (d.version !== '${VERSION}') process.exit(1); console.log('Verified Open VSX live:', d.namespace + '.' + d.name, d.version);"

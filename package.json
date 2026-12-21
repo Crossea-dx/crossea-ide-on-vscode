@@ -60,7 +60,10 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "check": "node --check src/core.js && node --check src/i18n.js && node --check src/commandsCatalog.js && node --check src/projectDetector.js && node --check src/diagnostics.js && node --check src/trainingCurriculum.js && node --check src/trainingSessionCoach.js && node --check src/trainingGenerator.js && node --check src/officeExporter.js && node --check src/teamCollabClient.js && node --check src/sidebar.js && node --check src/extension.js",
-    "package": "node scripts/package-vsix.mjs"
+    "package": "node scripts/package-vsix.mjs",
+    "package:antigravity": "python antigravity-plugin/package-plugin.py",
+    "validate:mcp-registry": "node mcp-registry/validate-server-json.mjs",
+    "publish:antigravity:dryrun": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/publish-antigravity-all.ps1 -Channel all -DryRun"
   },
   "contributes": {
     "viewsContainers": {

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 import zipfile
 from pathlib import Path
 
@@ -33,6 +34,31 @@ BUNDLE_FILES = [
 ]
 
 
+def _check_skill_frontmatter(skill_path: Path) -> None:
+    text = skill_path.read_text(encoding="utf-8")
+    if not text.startswith("---"):
+        raise SystemExit(f"Missing YAML frontmatter in {skill_path}")
+    parts = text.split("---", 2)
+    if len(parts) < 3 or "name:" not in parts[1] or "description:" not in parts[1]:
+        raise SystemExit(f"Invalid YAML frontmatter (requires name & description) in {skill_path}")
+
+
+def _check_version_parity(src: Path, version: str) -> None:
+    candidates = [
+        src.parent / "package.json",
+        src.parent / "vscode-extension" / "package.json",
+        src.parent / "mcp-registry" / "server.json",
+    ]
+    for cand in candidates:
+        if cand.is_file():
+            data = json.loads(cand.read_text(encoding="utf-8"))
+            other_ver = str(data.get("version", ""))
+            if other_ver and other_ver != version:
+                raise SystemExit(
+                    f"Version mismatch: plugin.json={version} vs {cand.name}={other_ver}"
+                )
+
+
 def main() -> int:
     src = Path(__file__).resolve().parent
     dist = src / "dist"
@@ -46,6 +72,11 @@ def main() -> int:
     logo = str(pj["logo"])
     if not (src / logo).is_file():
         raise SystemExit(f"Missing logo asset: {logo}")
+    if len(pj.get("suggestedPrompts", [])) > 3:
+        raise SystemExit("suggestedPrompts must contain at most 3 prompts")
+
+    _check_skill_frontmatter(src / "skills/crossea-ide-on/SKILL.md")
+    _check_version_parity(src, version)
 
     mc = json.loads((src / "mcp_config.json").read_text(encoding="utf-8"))
     srv_url = mc["mcpServers"]["crossea-ide-on"]["serverUrl"]
@@ -61,10 +92,48 @@ def main() -> int:
             zf.write(p, arcname=f"crossea-ide-on/{rel}")
 
     sha = hashlib.sha256(zip_path.read_bytes()).hexdigest()
-    (dist / f"{zip_path.name}.sha256").write_text(f"{sha}  {zip_path.name}\n", encoding="utf-8")
+    sha_path = dist / f"{zip_path.name}.sha256"
+    sha_path.write_text(f"{sha}  {zip_path.name}\n", encoding="utf-8")
+
+    submission = {
+        "schemaVersion": "1.0.0",
+        "pluginName": pj["name"],
+        "displayName": pj["displayName"],
+        "version": version,
+        "description": pj["description"],
+        "author": pj["author"],
+        "homepage": pj["homepage"],
+        "repository": pj["repository"],
+        "sourceDirectory": "antigravity-plugin",
+        "mcpServer": {
+            "name": "crossea-ide-on",
+            "transport": "streamable-http",
+            "serverUrl": srv_url,
+            "auth": "oauth2.1-pkce-dcr",
+            "mcpRegistryId": "info.crossea/ide-on",
+        },
+        "distribution": {
+            "githubRelease": f"https://github.com/Crossea-dx/crossea-ide-on-vscode/releases/tag/v{version}",
+            "archiveFile": zip_path.name,
+            "archiveUrl": f"https://github.com/Crossea-dx/crossea-ide-on-vscode/releases/download/v{version}/{zip_path.name}",
+            "sha256": sha,
+            "openVsxExtensionId": "crossea.crossea-ide-on",
+            "vsCodeMarketplaceId": "crossea.crossea-ide-on",
+        },
+        "bundledComponents": {
+            "skills": ["crossea-ide-on"],
+            "rules": ["rules/AGENTS.md"],
+            "mcpServers": ["crossea-ide-on"],
+            "logo": logo,
+        },
+    }
+    sub_path = dist / "marketplace-submission.json"
+    sub_path.write_text(json.dumps(submission, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
     print(f"OK: Built {zip_path} ({zip_path.stat().st_size} bytes, sha256={sha})")
+    print(f"OK: Wrote {sub_path}")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())
