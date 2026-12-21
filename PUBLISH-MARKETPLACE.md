@@ -9,17 +9,17 @@ cd c:\dev\crossea-suite\crossea-ide-on-distribution\vscode-extension
 npm run check
 npm test
 npm run package
-# -> dist\crossea-ide-on-1.1.1.vsix が生成されます
+# -> dist\crossea-ide-on-1.3.0.vsix が生成されます
 ```
 
 > 公式 CLI（`@vscode/vsce`）で再生成する場合：
 > ```powershell
-> npx -y @vscode/vsce package -o dist\crossea-ide-on-1.1.1.vsix
+> npx -y @vscode/vsce package -o dist\crossea-ide-on-1.3.0.vsix
 > ```
 
 ローカルの VS Code / Cursor で動作を事前確認するには：
 ```powershell
-code --install-extension .\dist\crossea-ide-on-1.1.1.vsix
+code --install-extension .\dist\crossea-ide-on-1.3.0.vsix
 ```
 
 ---
@@ -29,11 +29,11 @@ code --install-extension .\dist\crossea-ide-on-1.1.1.vsix
 1. **Microsoft / Azure DevOps パブリッシャー作成**（初回のみ）
    - [Visual Studio Marketplace Publisher Management](https://marketplace.visualstudio.com/manage) にログインし、Publisher ID `crossea` を作成します。
    - [Azure DevOps](https://dev.azure.com/) の User Settings → Personal Access Tokens から、Organization: `All accessible organizations`、Scope: `Marketplace -> Manage` の PAT を発行します。
-2. **公開コマンド実行**（Web UI から `dist\crossea-ide-on-1.1.1.vsix` をドラッグ＆ドロップ公開することも可能です）
+2. **公開コマンド実行**（Web UI から `dist\crossea-ide-on-1.3.0.vsix` をドラッグ＆ドロップ公開することも可能です）
    ```powershell
    cd c:\dev\crossea-suite\crossea-ide-on-distribution\vscode-extension
    npx -y @vscode/vsce login crossea
-   npx -y @vscode/vsce publish --packagePath .\dist\crossea-ide-on-1.1.1.vsix
+   npx -y @vscode/vsce publish --packagePath .\dist\crossea-ide-on-1.3.0.vsix
    ```
 
 ---
@@ -50,7 +50,7 @@ code --install-extension .\dist\crossea-ide-on-1.1.1.vsix
 2. **公開コマンド実行**
    ```powershell
    cd c:\dev\crossea-suite\crossea-ide-on-distribution\vscode-extension
-   npx -y ovsx publish .\dist\crossea-ide-on-1.1.1.vsix -p <OPEN_VSX_TOKEN>
+   npx -y ovsx publish .\dist\crossea-ide-on-1.3.0.vsix -p <OPEN_VSX_TOKEN>
    ```
 
 ---

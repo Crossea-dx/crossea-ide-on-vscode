@@ -583,7 +583,7 @@ test('package.json v1.2.97 declares all commands, editor context menu, preset & 
   const extSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'extension.js'), 'utf8');
 
   assert.equal(pkg.name, 'crossea-ide-on');
-  assert.equal(pkg.version, '1.2.982');
+  assert.equal(pkg.version, '1.3.0');
   assert.match(pkg.scripts.check, /src\/commandsCatalog\.js/);
   assert.match(pkg.scripts.check, /src\/trainingSessionCoach\.js/);
   assert.match(pkg.scripts.check, /src\/trainingGenerator\.js/);
@@ -815,7 +815,7 @@ test('commandsCatalog exposes all 36 custom slash commands across 8 genres inclu
     COMMAND_GENRES.map((g) => g.id),
     expectedGenres
   );
-  assert.equal(CUSTOM_COMMANDS.length, 38);
+  assert.equal(CUSTOM_COMMANDS.length, 42);
 
   const expectedByGenre = {
     core: [
@@ -830,13 +830,13 @@ test('commandsCatalog exposes all 36 custom slash commands across 8 genres inclu
       '/crossea-export',
       '/crossea-session-report',
     ],
-    plan: ['/crossea-mind', '/crossea-spec', '/crossea-wbs', '/crossea-standup', '/crossea-ideation-coach'],
-    web: ['/crossea-design', '/crossea-web', '/crossea-ux', '/crossea-seo'],
+    plan: ['/crossea-mind', '/crossea-spec', '/crossea-wbs', '/crossea-standup', '/crossea-ideation-coach', '/crossea-team'],
+    web: ['/crossea-design', '/crossea-web', '/crossea-ux', '/crossea-seo', '/crossea-visual'],
     mobile: ['/crossea-mobile', '/crossea-mobile-audit', '/crossea-mobile-cve', '/crossea-mobile-ci'],
     native: ['/crossea-native', '/crossea-game', '/crossea-native-ci'],
     security: ['/crossea-audit', '/crossea-cve', '/crossea-patch', '/crossea-qa'],
     ship: ['/crossea-db', '/crossea-ftp', '/crossea-deploy', '/crossea-health'],
-    grow: ['/crossea-translate', '/crossea-motion', '/crossea-tube', '/crossea-growth'],
+    grow: ['/crossea-translate', '/crossea-motion', '/crossea-tube', '/crossea-growth', '/crossea-cms', '/crossea-editor'],
   };
 
   for (const genreId of expectedGenres) {
@@ -852,7 +852,7 @@ test('commandsCatalog exposes all 36 custom slash commands across 8 genres inclu
     }
   }
 
-  assert.equal(getCommandsByGenre('all', 'ja').length, 38);
+  assert.equal(getCommandsByGenre('all', 'ja').length, 42);
 
   const adminCommands = CUSTOM_COMMANDS.filter((c) => c.adminOnly);
   assert.deepEqual(
@@ -1748,7 +1748,7 @@ test('v1.2.97 renderSidebarHtml renders token-proportional activity ledger (-3 c
     },
   });
 
-  assert.match(htmlDefault, /v1\.2\.982/);
+  assert.match(htmlDefault, /v1\.3\.0/);
   assert.match(htmlDefault, /-3 cr \(9\.4k tok\)/);
   assert.match(htmlDefault, /-1 cr \(850 tok\)/);
   assert.match(htmlDefault, /\+500 cr/);
@@ -1776,7 +1776,7 @@ test('v1.2.97 renderSidebarHtml renders token-proportional activity ledger (-3 c
 
 test('v1.2.97 commandsCatalog aligns all 36 command credit hints (only 5 control/billing/coupon commands are 0 cr)', () => {
   const bySlash = new Map(CUSTOM_COMMANDS.map((c) => [c.slash, c]));
-  assert.equal(CUSTOM_COMMANDS.length, 38);
+  assert.equal(CUSTOM_COMMANDS.length, 42);
 
   for (const cmd of CUSTOM_COMMANDS) {
     assert.ok(
@@ -1934,7 +1934,7 @@ test('v1.2.981 7 Focus Lenses, Ideation Coach, Session Journal ZDR, Accordion Cu
     locale: 'ja',
   });
   assert.equal(coach.ok, true);
-  assert.equal(coach.version, '1.2.982');
+  assert.equal(coach.version, '1.3.0');
   assert.equal(coach.elements.length, 8);
   assert.ok(coach.detectedCount >= 1);
   assert.ok(coach.missingCount >= 1);
@@ -1987,9 +1987,9 @@ test('v1.2.981 7 Focus Lenses, Ideation Coach, Session Journal ZDR, Accordion Cu
     trainingMode: false,
     trainingFocus: 'pm_management',
     sessionTrackedFiles: 3,
-    version: '1.2.982',
+    version: '1.3.0',
   });
-  assert.match(offHtml, /v1\.2\.982/);
+  assert.match(offHtml, /v1\.3\.0/);
   assert.match(offHtml, /<details class="acc-card" data-acc="status"/);
   assert.match(offHtml, /<details class="acc-card acc-training[^"]*" data-acc="training"/);
   assert.match(offHtml, /<details class="acc-card" data-acc="balance"/);
@@ -2034,7 +2034,7 @@ test('v1.2.981 7 Focus Lenses, Ideation Coach, Session Journal ZDR, Accordion Cu
   assert.equal(upd.profile.trainingFocus, 'ideation_plan');
 });
 
-test('v1.2.982 Crossea DB Wiremap / Drift / Rules / Perf / Migration Training Pack integration & sidebar button', () => {
+test('v1.3.0 Crossea DB Wiremap / Drift / Rules / Perf / Migration Training Pack integration & sidebar button', () => {
   const { generateDbTrainingPack } = require('../src/trainingSessionCoach');
   const synthKey = ['tdc', 'live', 'dbsecretkey123456789'].join('_');
   const dbPack = generateDbTrainingPack({
@@ -2079,7 +2079,7 @@ test('v1.2.982 Crossea DB Wiremap / Drift / Rules / Perf / Migration Training Pa
   });
 
   assert.equal(dbPack.ok, true);
-  assert.equal(dbPack.version, '1.2.982');
+  assert.equal(dbPack.version, '1.3.0');
   assert.equal(dbPack.metrics.entities, 2);
   assert.equal(dbPack.metrics.drifts, 1);
   assert.equal(dbPack.metrics.rulesIssues, 1);
@@ -2099,8 +2099,8 @@ test('v1.2.982 Crossea DB Wiremap / Drift / Rules / Perf / Migration Training Pa
     locale: 'ja',
     alwaysOn: false,
     trainingMode: false,
-    version: '1.2.982',
+    version: '1.3.0',
   });
   assert.match(sidebarHtml, /id="generate-db-training-btn"/);
-  assert.match(sidebarHtml, /v1\.2\.982/);
+  assert.match(sidebarHtml, /v1\.3\.0/);
 });

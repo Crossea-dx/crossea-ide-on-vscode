@@ -2,7 +2,7 @@
   "name": "crossea-ide-on",
   "displayName": "Crossea IDE-ON",
   "description": "AI writes your code. Crossea IDE-ON audits, ships, protects & operates it — 1 lightweight MCP extension for security/UI audits, safe DB/FTP deploy, ops defense, docs/video export & GA4 growth (0 tokens while OFF).",
-  "version": "1.2.982",
+  "version": "1.3.0",
   "publisher": "crossea",
   "license": "MIT",
   "homepage": "https://www.crossea.info/site/ide-on",
@@ -59,7 +59,7 @@
   "main": "./src/extension.js",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "check": "node --check src/core.js && node --check src/i18n.js && node --check src/commandsCatalog.js && node --check src/projectDetector.js && node --check src/diagnostics.js && node --check src/trainingCurriculum.js && node --check src/trainingSessionCoach.js && node --check src/trainingGenerator.js && node --check src/officeExporter.js && node --check src/sidebar.js && node --check src/extension.js",
+    "check": "node --check src/core.js && node --check src/i18n.js && node --check src/commandsCatalog.js && node --check src/projectDetector.js && node --check src/diagnostics.js && node --check src/trainingCurriculum.js && node --check src/trainingSessionCoach.js && node --check src/trainingGenerator.js && node --check src/officeExporter.js && node --check src/teamCollabClient.js && node --check src/sidebar.js && node --check src/extension.js",
     "package": "node scripts/package-vsix.mjs"
   },
   "contributes": {
@@ -150,7 +150,7 @@
       },
       {
         "command": "crosseaIdeOn.openCommandPalette",
-        "title": "Crossea IDE-ON: Open 38 Custom Slash Commands (PC-Language Annotations)"
+        "title": "Crossea IDE-ON: Open 42 Custom Slash Commands (PC-Language Annotations)"
       },
       {
         "command": "crosseaIdeOn.redeemCoupon",
@@ -191,6 +191,42 @@
       {
         "command": "crosseaIdeOn.exportGoogleDoc",
         "title": "Crossea IDE-ON: Export to Google Docs / Slides / Sheets"
+      },
+      {
+        "command": "crosseaIdeOn.teamSendChat",
+        "title": "Crossea Team: Send Team Chat Message (Zero-Secret Guarded)"
+      },
+      {
+        "command": "crosseaIdeOn.teamShareSelection",
+        "title": "Crossea Team: Share Selected Code Lines to Team Chat (Masked)"
+      },
+      {
+        "command": "crosseaIdeOn.teamSyncDrive",
+        "title": "Crossea Team: Sync Project Google Drive Manifest (SHA-256)"
+      },
+      {
+        "command": "crosseaIdeOn.teamResolveConflicts",
+        "title": "Crossea Team: Inspect & Resolve Merge Conflicts / 1-Click Rollback"
+      },
+      {
+        "command": "crosseaIdeOn.teamOnboardEnv",
+        "title": "Crossea Team: Run Member Environment Onboarding (Drive + Zero-Secret .env Guide)"
+      },
+      {
+        "command": "crosseaIdeOn.teamOverlapRadar",
+        "title": "Crossea Team: Run Branch & Presence Overlap Radar"
+      },
+      {
+        "command": "crosseaIdeOn.teamGenerateHandoff",
+        "title": "Crossea Team: Generate End-of-Session Handoff Pack / Async Standup"
+      },
+      {
+        "command": "crosseaIdeOn.teamRequestSosHelp",
+        "title": "Crossea Team: Route Skill & Workload SOS Help Request"
+      },
+      {
+        "command": "crosseaIdeOn.teamLinkProjects",
+        "title": "Crossea Team: Manage Cross-Project Links & Unified Project ID"
       }
     ],
     "menus": {
@@ -202,6 +238,10 @@
         {
           "command": "crosseaIdeOn.generateTrainingPack",
           "group": "crossea@2"
+        },
+        {
+          "command": "crosseaIdeOn.teamShareSelection",
+          "group": "crossea@3"
         }
       ]
     },
@@ -265,6 +305,16 @@
           "minimum": 60,
           "maximum": 3600,
           "description": "How often (in seconds) to refresh live credit balance in the status bar when an API key is saved."
+        },
+        "crosseaIdeOn.teamMemberId": {
+          "type": "string",
+          "default": "",
+          "description": "Optional Crossea Team member ID override. When empty, a deterministic per-user member ID is derived from your signed-in account email, user ID, or local git/OS username."
+        },
+        "crosseaIdeOn.teamProjectId": {
+          "type": "string",
+          "default": "",
+          "description": "Optional unified Crossea Team project ID override for multi-root or multi-window cross-repository collaboration (e.g. shotengai-tokyo001). When empty, defaults to the first workspace folder name."
         }
       }
     }

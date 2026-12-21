@@ -3,6 +3,7 @@
 const { execFile } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const vscode = require('vscode');
 const {
@@ -63,6 +64,22 @@ const {
   fetchServerQuickAudit,
   mergeDiagnostics,
 } = require('./diagnostics');
+const {
+  containsRawSecretForTeam,
+  redactSnippetForTeam,
+  sanitizeEnvExampleForTeam,
+  resolveDeterministicTeamMemberId,
+  collectLocalDriveManifestFiles,
+  collectMultiRootDriveManifestFiles,
+  resolveMultiRootTeamPath,
+  resolveCodeRefToWorkspaceFolder,
+  normalizeTeamRelativePath,
+  buildMaskedCodeRef,
+  createLocalTeamState,
+  detectPresenceConflicts,
+  invokeHubTeamAction,
+  appendLocalTeamChat,
+} = require('./teamCollabClient');
 
 const MCP_PROVIDER_ID = 'crossea.ide-on';
 const SIDEBAR_VIEW_ID = 'crosseaIdeOn.controlPanel';
@@ -71,7 +88,7 @@ const SIDEBAR_VIEW_ID = 'crosseaIdeOn.controlPanel';
  * @param {import('vscode').ExtensionContext} context
  */
 function activate(context) {
-  const extensionVersion = String(context.extension?.packageJSON?.version || '1.2.982');
+  const extensionVersion = String(context.extension?.packageJSON?.version || '1.3.0');
   let latestOverview = null;
   let detectedProject = null;
   let lastNotifiedBillingState = 'ok';
@@ -85,6 +102,9 @@ function activate(context) {
   let couponFeedback = null;
   let latestTrainingState = null;
   let sessionJournal = null;
+  let teamState = createLocalTeamState('prj-platform-v2');
+  let presenceDebounceTimer = null;
+  let cachedGitUser = '';
   const authStateManager = createAuthStateManager();
   const findingsByUri = new Map();
 
@@ -95,11 +115,105 @@ function activate(context) {
     const trainingMode = Boolean(cfg.get('trainingMode', false));
     const trainingLevel = normalizeTrainingLevel(cfg.get('trainingLevel', 'beginner'), 'beginner');
     const trainingFocus = normalizeTrainingFocus(cfg.get('trainingFocus', 'all'), 'all');
+    const teamMemberId = String(cfg.get('teamMemberId', '') || '').trim();
+    const teamProjectId = String(cfg.get('teamProjectId', '') || '').trim();
     const { endpointUrl, hubOrigin } = resolveTrustedEndpoint(cfg.get('endpointUrl'));
     const rawPoll = Number(cfg.get('pollIntervalSeconds', 300));
     const pollIntervalMs = Math.max(60, Math.min(3600, Number.isFinite(rawPoll) ? rawPoll : 300)) * 1000;
-    return { alwaysOn, preset, trainingMode, trainingLevel, trainingFocus, endpointUrl, hubOrigin, pollIntervalMs };
+    return {
+      alwaysOn,
+      preset,
+      trainingMode,
+      trainingLevel,
+      trainingFocus,
+      teamMemberId,
+      teamProjectId,
+      endpointUrl,
+      hubOrigin,
+      pollIntervalMs,
+    };
   };
+
+  function runGitReadOnly(cwd, args, timeoutMs = 2000) {
+    return new Promise((resolve) => {
+      try {
+        execFile(
+          'git',
+          args,
+          { cwd: cwd || process.cwd(), timeout: timeoutMs, windowsHide: true, maxBuffer: 256 * 1024 },
+          (err, stdout) => {
+            if (err) {
+              resolve('');
+              return;
+            }
+            resolve(String(stdout || '').trim());
+          }
+        );
+      } catch {
+        resolve('');
+      }
+    });
+  }
+
+  async function getLocalGitContext(cwd) {
+    const branch = (await runGitReadOnly(cwd, ['rev-parse', '--abbrev-ref', 'HEAD'])) || 'main';
+    const statusRaw = await runGitReadOnly(cwd, ['status', '--porcelain']);
+    const changedPaths = [];
+    if (statusRaw) {
+      for (const line of statusRaw.split(/\r?\n/)) {
+        if (line.length < 4) continue;
+        const rawPath = line.slice(3).trim().split(' -> ').pop();
+        if (rawPath) {
+          changedPaths.push(normalizeTeamRelativePath(rawPath));
+        }
+      }
+    }
+    if (!cachedGitUser) {
+      cachedGitUser = await runGitReadOnly(cwd, ['config', '--get', 'user.name']);
+    }
+    return { branch, changedPaths: Array.from(new Set(changedPaths)).slice(0, 100) };
+  }
+
+  function resolveCurrentTeamMemberId() {
+    const { teamMemberId } = getConfig();
+    let osUser = '';
+    try {
+      osUser = os.userInfo().username || '';
+    } catch {
+      osUser = '';
+    }
+    return resolveDeterministicTeamMemberId({
+      configuredMemberId: teamMemberId,
+      accountEmail: latestOverview && latestOverview.ok ? latestOverview.account?.email : '',
+      userId: latestOverview && latestOverview.ok ? latestOverview.userId : '',
+      gitUser: cachedGitUser,
+      osUser,
+    });
+  }
+
+  function formatTeamApiError(res, fallbackPrefix) {
+    const detail = res && res.detail ? String(res.detail) : '';
+    if (res && res.error === 'unauthorized') {
+      return detail || `${fallbackPrefix}: 認証が必要です（401 Unauthorized）。サインインし直してください。`;
+    }
+    if (res && res.error === 'forbidden') {
+      return detail || `${fallbackPrefix}: 権限または mcp:tools スコープが不足しています（403 Forbidden）。`;
+    }
+    return detail || `${fallbackPrefix} (${(res && res.error) || 'error'})`;
+  }
+
+  function postTeamPresenceUpdateToWebview() {
+    if (!activeSidebarView || !activeSidebarView.webview) return;
+    activeSidebarView.webview
+      .postMessage({
+        type: 'teamStateUpdate',
+        presenceOverlaps: teamState.presenceOverlaps || [],
+        presencesCount: Array.isArray(teamState.presences) ? teamState.presences.length : 0,
+        pendingConflictsCount: Array.isArray(teamState.pendingConflicts) ? teamState.pendingConflicts.length : 0,
+        lastNotice: teamState.lastNotice || '',
+      })
+      .then(undefined, () => {});
+  }
 
   function getWorkspaceBaseDirUri(fallbackFilePath = '') {
     const folders = vscode.workspace.workspaceFolders;
@@ -177,8 +291,145 @@ function activate(context) {
       hasApiKey,
       activeGenre: activeCommandGenre,
       couponFeedback,
+      teamState,
       version: extensionVersion,
     });
+  }
+
+  function resolveTeamProjectId() {
+    // Plan A: Explicit unified projectId override for multi-root or multi-window cross-repo collaboration
+    const configured = String(getConfig().teamProjectId || '').trim();
+    if (configured) {
+      return configured.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 64) || 'prj-platform-v2';
+    }
+    const folders = vscode.workspace.workspaceFolders;
+    if (folders && folders.length > 0 && folders[0].name) {
+      return String(folders[0].name).replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 64) || 'prj-platform-v2';
+    }
+    return teamState.projectId || 'prj-platform-v2';
+  }
+
+  async function refreshTeamBoard({ silent = true } = {}) {
+    const projectId = resolveTeamProjectId();
+    teamState.projectId = projectId;
+    const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
+    if (!savedKey) {
+      await renderSidebar();
+      return teamState;
+    }
+    const { hubOrigin } = getConfig();
+    const res = await invokeHubTeamAction({
+      hubOrigin,
+      apiKey: savedKey,
+      toolName: 'ctm_get_team_board',
+      args: { projectId },
+    });
+    if (res.ok && res.data && typeof res.data === 'object') {
+      teamState = {
+        ...teamState,
+        projectId,
+        mode: 'cloud_synced',
+        members: Array.isArray(res.data.members) ? res.data.members : teamState.members,
+        presences: Array.isArray(res.data.presences) ? res.data.presences : teamState.presences,
+        presenceOverlaps: Array.isArray(res.data.presenceOverlaps)
+          ? res.data.presenceOverlaps
+          : teamState.presenceOverlaps,
+        pendingConflicts: Array.isArray(res.data.pendingConflicts)
+          ? res.data.pendingConflicts
+          : teamState.pendingConflicts,
+        linkedProjects: Array.isArray(res.data.linkedProjects)
+          ? res.data.linkedProjects
+          : teamState.linkedProjects || [],
+        recentChat: Array.isArray(res.data.recentChat) ? res.data.recentChat : teamState.recentChat,
+      };
+    } else if (!silent) {
+      teamState.lastNotice = `Team sync fallback (${res.error || 'offline'})`;
+    }
+    await renderSidebar();
+    return teamState;
+  }
+
+  async function publishActiveEditorPresence(editor, { fromAutoTabSwitch = false } = {}) {
+    if (!editor || !editor.document || !editor.document.fileName) return;
+    // C-5: Ignore non-file URI schemes (output:, git:, untitled:, vscode-userdata:, etc.)
+    if (editor.document.uri && editor.document.uri.scheme !== 'file') return;
+    // C-5: Respect alwaysOn setting for automatic tab-switch presence heartbeats
+    if (fromAutoTabSwitch && !getConfig().alwaysOn) return;
+
+    const projectId = resolveTeamProjectId();
+    const folders = vscode.workspace.workspaceFolders || [];
+    const resolvedMulti = !editor.document.isUntitled
+      ? resolveMultiRootTeamPath(editor.document.fileName, folders)
+      : {
+          relativePath: normalizeTeamRelativePath(path.basename(editor.document.fileName || 'untitled.txt')),
+          folderName: '',
+          folderFsPath: getWorkspaceBaseDirUri(editor.document.fileName).baseDirUri.fsPath,
+        };
+    const rel = resolvedMulti.relativePath;
+    const startLine = (editor.selection?.start?.line ?? 0) + 1;
+    const endLine = (editor.selection?.end?.line ?? 0) + 1;
+    teamState.activeFile = rel;
+
+    const gitCtx = await getLocalGitContext(
+      resolvedMulti.folderFsPath || getWorkspaceBaseDirUri(editor.document.fileName).baseDirUri.fsPath
+    );
+    const selfMemberId = resolveCurrentTeamMemberId();
+
+    const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
+    if (!savedKey) {
+      const localOverlaps = detectPresenceConflicts(teamState.presences, selfMemberId, rel);
+      teamState.presenceOverlaps = localOverlaps.map((o) => ({
+        filePathA: rel,
+        memberA: 'You',
+        filePathB: o.filePath,
+        memberB: o.displayName || o.memberId,
+      }));
+      postTeamPresenceUpdateToWebview();
+      return;
+    }
+
+    const { hubOrigin } = getConfig();
+    const res = await invokeHubTeamAction({
+      hubOrigin,
+      apiKey: savedKey,
+      toolName: 'ctm_update_presence',
+      args: {
+        projectId,
+        memberId: selfMemberId,
+        filePath: rel,
+        startLine,
+        endLine,
+        branch: gitCtx.branch,
+        activity: 'editing',
+      },
+    });
+    if (res.ok && res.data) {
+      if (res.data.hasConflictWarning) {
+        const others = Array.isArray(res.data.overlappingPresences) ? res.data.overlappingPresences : [];
+        const owners = Array.isArray(res.data.conflictingOwners) ? res.data.conflictingOwners : [];
+        teamState.presenceOverlaps = [
+          ...others.map((o) => ({
+            filePathA: rel,
+            memberA: 'You',
+            filePathB: o.filePath,
+            memberB: o.displayName || o.memberId,
+          })),
+          ...owners.map((ow) => ({
+            filePathA: rel,
+            memberA: 'You',
+            filePathB: Array.isArray(ow.ownedPaths) ? ow.ownedPaths[0] || rel : rel,
+            memberB: ow.assigneeMemberId || 'owner',
+          })),
+        ];
+        vscode.window.showWarningMessage(
+          `Crossea Team: 同時編集警告 — ${rel} は他メンバーが編集中または所有中です。`
+        );
+      } else {
+        teamState.presenceOverlaps = [];
+      }
+    }
+    // M-5: Incremental postMessage update so presence heartbeats never wipe #team-chat-input draft!
+    postTeamPresenceUpdateToWebview();
   }
 
   async function syncProfileToCloud(patch) {
@@ -449,12 +700,63 @@ function activate(context) {
               case 'openCommandPalette':
                 await vscode.commands.executeCommand('crosseaIdeOn.openCommandPalette');
                 break;
+              case 'teamRefreshBoard':
+                await refreshTeamBoard({ silent: false });
+                break;
+              case 'teamSendChat':
+                await vscode.commands.executeCommand('crosseaIdeOn.teamSendChat', msg.text);
+                break;
+              case 'teamShareSelection':
+                await vscode.commands.executeCommand('crosseaIdeOn.teamShareSelection');
+                break;
+              case 'teamSyncDrive':
+                await vscode.commands.executeCommand('crosseaIdeOn.teamSyncDrive');
+                break;
+              case 'teamResolveConflicts':
+                await vscode.commands.executeCommand('crosseaIdeOn.teamResolveConflicts');
+                break;
+              case 'teamOnboardEnv':
+                await vscode.commands.executeCommand('crosseaIdeOn.teamOnboardEnv');
+                break;
+              case 'teamOverlapRadar':
+                await vscode.commands.executeCommand('crosseaIdeOn.teamOverlapRadar');
+                break;
+              case 'teamGenerateHandoff':
+                await vscode.commands.executeCommand('crosseaIdeOn.teamGenerateHandoff');
+                break;
+              case 'teamRequestSosHelp':
+                await vscode.commands.executeCommand('crosseaIdeOn.teamRequestSosHelp');
+                break;
+              case 'teamLinkProjects':
+                await vscode.commands.executeCommand('crosseaIdeOn.teamLinkProjects');
+                break;
+              case 'teamOpenCodeRef': {
+                const folders = vscode.workspace.workspaceFolders || [];
+                const resolvedRef = resolveCodeRefToWorkspaceFolder(msg.filePath || '', folders);
+                if (resolvedRef.matched && resolvedRef.resolvedFullPath) {
+                  try {
+                    const targetUri = vscode.Uri.file(resolvedRef.resolvedFullPath);
+                    const doc = await vscode.workspace.openTextDocument(targetUri);
+                    const editor = await vscode.window.showTextDocument(doc);
+                    const sLine = Math.max(0, Math.min((doc.lineCount || 1) - 1, Number(msg.startLine || 1) - 1));
+                    const eLine = Math.max(sLine, Math.min((doc.lineCount || 1) - 1, Number(msg.endLine || sLine + 1) - 1));
+                    const range = new vscode.Range(sLine, 0, eLine, 0);
+                    editor.selection = new vscode.Selection(range.start, range.end);
+                    editor.revealRange(range, vscode.TextEditorRevealType.InCenter);
+                  } catch {
+                    vscode.window.showWarningMessage(
+                      `Crossea Team: ファイルを開けませんでした (${resolvedRef.relativeInsideFolder})。`
+                    );
+                  }
+                }
+                break;
+              }
               default:
                 break;
             }
           });
           refreshDetectedProject()
-            .then(() => renderSidebar())
+            .then(() => refreshTeamBoard({ silent: true }))
             .catch(() => renderSidebar().catch(() => {}));
         },
       })
@@ -478,6 +780,7 @@ function activate(context) {
           await context.secrets.store(SECRET_STORAGE_KEY, parsed.apiKey);
           didChangeEmitter.fire();
           await refreshBalance({ notifyOnLow: false });
+          await refreshTeamBoard({ silent: true });
           vscode.window.showInformationMessage(t.signInSuccessToast);
         },
       })
@@ -733,6 +1036,10 @@ function activate(context) {
       if (pollTimer) {
         clearInterval(pollTimer);
         pollTimer = null;
+      }
+      if (presenceDebounceTimer) {
+        clearTimeout(presenceDebounceTimer);
+        presenceDebounceTimer = null;
       }
     },
   });
@@ -1579,6 +1886,7 @@ function activate(context) {
       await context.secrets.store(SECRET_STORAGE_KEY, entered.trim());
       didChangeEmitter.fire();
       await refreshBalance({ notifyOnLow: false });
+      await refreshTeamBoard({ silent: true });
       if (latestOverview && latestOverview.ok) {
         vscode.window.showInformationMessage(
           `Crossea IDE-ON 残高表示を有効化しました（${latestOverview.tierId.toUpperCase()} / 残り ${latestOverview.creditBalance} cr）。`
@@ -1746,6 +2054,702 @@ function activate(context) {
       }
     }),
 
+    vscode.commands.registerCommand('crosseaIdeOn.teamSendChat', async (textArg) => {
+      let text = typeof textArg === 'string' ? textArg.trim() : '';
+      if (!text) {
+        const entered = await vscode.window.showInputBox({
+          title: 'Crossea Team: Send Message',
+          prompt: 'チームチャットへ送信するメッセージを入力（Zero-Secret 自動検査）',
+          ignoreFocusOut: true,
+        });
+        if (!entered) return;
+        text = entered.trim();
+      }
+      if (containsRawSecretForTeam(text)) {
+        vscode.window.showErrorMessage(
+          'Zero-Secret Guard: APIキー・トークン・秘密鍵が含まれているため送信を遮断しました。'
+        );
+        return;
+      }
+      const { masked } = redactSnippetForTeam(text, { maxChars: 1200 });
+      const projectId = resolveTeamProjectId();
+      const selfMemberId = resolveCurrentTeamMemberId();
+      const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
+      if (savedKey) {
+        const { hubOrigin } = getConfig();
+        const res = await invokeHubTeamAction({
+          hubOrigin,
+          apiKey: savedKey,
+          toolName: 'ctm_post_chat_message',
+          args: {
+            projectId,
+            threadId: 'general',
+            channel: 'internal',
+            senderMemberId: selfMemberId,
+            text: masked,
+          },
+        });
+        if (res.ok) {
+          teamState.lastNotice = 'チームチャットへ送信しました（Cloud 同期済み）';
+          await refreshTeamBoard({ silent: true });
+          return;
+        }
+        const errText = formatTeamApiError(res, 'チームチャット送信失敗');
+        teamState.lastNotice = errText;
+        await renderSidebar();
+        vscode.window.showWarningMessage(`Crossea Team: ${errText}`);
+        return;
+      }
+      const localRes = appendLocalTeamChat(teamState, { senderDisplayName: 'Me', text: masked });
+      teamState = { ...localRes.state, lastNotice: 'ローカルチームチャットへ記録しました' };
+      await renderSidebar();
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.teamShareSelection', async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor || !editor.document) {
+        vscode.window.showWarningMessage('Crossea Team: 共有するファイルを開いてから実行してください。');
+        return;
+      }
+      const folders = vscode.workspace.workspaceFolders || [];
+      const resolvedMulti = !editor.document.isUntitled
+        ? resolveMultiRootTeamPath(editor.document.fileName, folders)
+        : {
+            relativePath: normalizeTeamRelativePath(path.basename(editor.document.fileName || 'untitled.txt')),
+            folderName: '',
+            folderFsPath: getWorkspaceBaseDirUri(editor.document.fileName).baseDirUri.fsPath,
+          };
+      const rel = resolvedMulti.relativePath;
+      const sel = editor.selection;
+      const startLine = (sel?.start?.line ?? 0) + 1;
+      const endLine = (sel?.end?.line ?? 0) + 1;
+      const selectedText = sel && !sel.isEmpty
+        ? editor.document.getText(sel)
+        : editor.document.lineAt(Math.max(0, startLine - 1)).text;
+      const gitCtx = await getLocalGitContext(
+        resolvedMulti.folderFsPath || getWorkspaceBaseDirUri(editor.document.fileName).baseDirUri.fsPath
+      );
+      const codeRef = buildMaskedCodeRef({
+        filePath: rel,
+        startLine,
+        endLine,
+        selectedText,
+        branch: gitCtx.branch,
+      });
+      const summaryText = `コード行共有: ${codeRef.filePath}:L${codeRef.startLine}-L${codeRef.endLine}${codeRef.redactionsCount > 0 ? ` (Zero-Secret/PII ${codeRef.redactionsCount}件自動マスク済み)` : ''}`;
+      const projectId = resolveTeamProjectId();
+      const selfMemberId = resolveCurrentTeamMemberId();
+      const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
+      if (savedKey) {
+        const { hubOrigin } = getConfig();
+        const res = await invokeHubTeamAction({
+          hubOrigin,
+          apiKey: savedKey,
+          toolName: 'ctm_post_chat_message',
+          args: {
+            projectId,
+            threadId: 'code-review',
+            channel: 'internal',
+            senderMemberId: selfMemberId,
+            text: summaryText,
+            codeRef: {
+              filePath: codeRef.filePath,
+              startLine: codeRef.startLine,
+              endLine: codeRef.endLine,
+              branch: codeRef.branch,
+              snippet: codeRef.snippet,
+            },
+          },
+        });
+        if (res.ok) {
+          teamState.lastNotice = `共有完了: ${codeRef.filePath}:L${codeRef.startLine}-L${codeRef.endLine}`;
+          await refreshTeamBoard({ silent: true });
+          vscode.window.showInformationMessage(`Crossea Team: ${summaryText}`);
+          return;
+        }
+        const errText = formatTeamApiError(res, 'コード行共有失敗');
+        vscode.window.showWarningMessage(`Crossea Team: ${errText}`);
+        return;
+      }
+      const localRes = appendLocalTeamChat(teamState, {
+        senderDisplayName: 'Me',
+        text: summaryText,
+        codeRef,
+      });
+      teamState = { ...localRes.state, lastNotice: `マスク共有完了: ${codeRef.filePath}:L${codeRef.startLine}` };
+      await renderSidebar();
+      vscode.window.showInformationMessage(`Crossea Team: ${summaryText}`);
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.teamSyncDrive', async () => {
+      const projectId = resolveTeamProjectId();
+      const selfMemberId = resolveCurrentTeamMemberId();
+      const { baseDirUri } = getWorkspaceBaseDirUri('');
+      const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
+      if (savedKey) {
+        const { hubOrigin } = getConfig();
+        // C-3 & Plan A: Compute real SHA-256 localFiles across single or multi-root workspace folders
+        const folders = vscode.workspace.workspaceFolders || [];
+        const localFiles =
+          folders.length > 1
+            ? collectMultiRootDriveManifestFiles(folders)
+            : collectLocalDriveManifestFiles(baseDirUri.fsPath);
+        const res = await invokeHubTeamAction({
+          hubOrigin,
+          apiKey: savedKey,
+          toolName: 'ctm_sync_drive_manifest',
+          args: {
+            projectId,
+            actorMemberId: selfMemberId,
+            localFiles,
+          },
+        });
+        if (res.ok) {
+          const s = res.data?.summary || {};
+          if (res.data?.failClosedBlocked && res.data?.failClosedReason) {
+            teamState.lastNotice = `Drive同期保護 (Fail-Closed): ${res.data.failClosedReason}`;
+            await refreshTeamBoard({ silent: true });
+            vscode.window.showWarningMessage(`Crossea Team: ${teamState.lastNotice}`);
+            return;
+          }
+          teamState.lastNotice = `Drive同期完了 (ローカル:${localFiles.length} / 取得:${s.pullCount || 0} / 送信:${s.pushCount || 0} / 競合:${s.conflictCount || 0})`;
+          await refreshTeamBoard({ silent: true });
+          vscode.window.showInformationMessage(`Crossea Team: ${teamState.lastNotice}`);
+          return;
+        }
+        const errText = formatTeamApiError(res, 'Drive同期失敗');
+        teamState.lastNotice = errText;
+        await renderSidebar();
+        vscode.window.showWarningMessage(`Crossea Team: ${errText}`);
+        return;
+      }
+      await executeQuickActionPrompt(
+        `/crossea ctm_sync_drive_manifest を使ってプロジェクト ${projectId} の Google Drive SHA-256 差分同期と競合チェックを実行してください`
+      );
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.teamResolveConflicts', async () => {
+      const projectId = resolveTeamProjectId();
+      const selfMemberId = resolveCurrentTeamMemberId();
+      const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
+      if (savedKey) {
+        const { hubOrigin } = getConfig();
+        const res = await invokeHubTeamAction({
+          hubOrigin,
+          apiKey: savedKey,
+          toolName: 'ctm_resolve_merge_conflict',
+          args: { projectId, action: 'list', actorMemberId: selfMemberId },
+        });
+        if (!res.ok || !res.data) {
+          const errText = formatTeamApiError(res, '競合一覧の取得に失敗');
+          vscode.window.showWarningMessage(`Crossea Team: ${errText}`);
+          return;
+        }
+        const pendingList = Array.isArray(res.data.conflicts)
+          ? res.data.conflicts.filter((c) => c.status === 'pending_resolution')
+          : [];
+        const snapshots = Array.isArray(res.data.snapshots) ? res.data.snapshots : [];
+        teamState.pendingConflicts = pendingList;
+        teamState.lastNotice = `未解決競合: ${pendingList.length} 件 / スナップショット: ${snapshots.length} 件`;
+        await renderSidebar();
+
+        // M-5: Interactive QuickPick for conflict resolution, 1-click rollback, and active-file Git conflict AI explainer
+        const pickItems = [
+          ...pendingList.map((c) => ({
+            label: `$(warning) 競合解決: ${c.targetId} (${c.kind})`,
+            description: `ID: ${c.conflictId} / ${(c.conflictingFields || []).length} 件`,
+            kind: 'conflict',
+            conflict: c,
+          })),
+          ...snapshots.slice(0, 10).map((s) => ({
+            label: `$(history) 1クリックロールバック: ${s.docId} (v${s.version})`,
+            description: `${s.snapshotId} — ${s.reason || ''}`,
+            kind: 'rollback',
+            snapshot: s,
+          })),
+          {
+            label: '$(sparkle) 現在ファイルの Git 衝突マーカーを AI 解説 (ctm_explain_code_conflict)',
+            description: 'Zero-Secret 自動マスク付き意味的衝突解説',
+            kind: 'explain_git',
+          },
+        ];
+
+        const chosen = await vscode.window.showQuickPick(pickItems, {
+          title: `Crossea Team: 競合解決・ロールバック (${projectId})`,
+          placeHolder: teamState.lastNotice,
+        });
+        if (!chosen) return;
+
+        if (chosen.kind === 'conflict') {
+          const strategy = await vscode.window.showQuickPick(
+            [
+              { label: 'ours（自分の変更を採用）', choice: 'ours' },
+              { label: 'theirs（相手 / Drive 側の変更を採用）', choice: 'theirs' },
+              { label: 'base（マージ前の基準値に戻す）', choice: 'base' },
+            ],
+            { title: `解決方針を選択: ${chosen.conflict.targetId}` }
+          );
+          if (!strategy) return;
+          const fields = Array.isArray(chosen.conflict.conflictingFields)
+            ? chosen.conflict.conflictingFields
+            : [{ fieldPath: chosen.conflict.targetId }];
+          const resolveRes = await invokeHubTeamAction({
+            hubOrigin,
+            apiKey: savedKey,
+            toolName: 'ctm_resolve_merge_conflict',
+            args: {
+              projectId,
+              action: 'resolve',
+              conflictId: chosen.conflict.conflictId,
+              actorMemberId: selfMemberId,
+              resolutions: fields.map((f) => ({ fieldPath: f.fieldPath, choice: strategy.choice })),
+            },
+          });
+          if (resolveRes.ok) {
+            teamState.lastNotice = `競合 ${chosen.conflict.targetId} を '${strategy.choice}' で解決しました`;
+            await refreshTeamBoard({ silent: true });
+            vscode.window.showInformationMessage(`Crossea Team: ${teamState.lastNotice}`);
+          } else {
+            vscode.window.showWarningMessage(`Crossea Team: ${formatTeamApiError(resolveRes, '競合解決失敗')}`);
+          }
+          return;
+        }
+
+        if (chosen.kind === 'rollback') {
+          const rbRes = await invokeHubTeamAction({
+            hubOrigin,
+            apiKey: savedKey,
+            toolName: 'ctm_resolve_merge_conflict',
+            args: {
+              projectId,
+              action: 'rollback',
+              snapshotId: chosen.snapshot.snapshotId,
+              actorMemberId: selfMemberId,
+            },
+          });
+          if (rbRes.ok) {
+            teamState.lastNotice = `スナップショット ${chosen.snapshot.snapshotId} へロールバック完了`;
+            await refreshTeamBoard({ silent: true });
+            vscode.window.showInformationMessage(`Crossea Team: ${teamState.lastNotice}`);
+          } else {
+            vscode.window.showWarningMessage(`Crossea Team: ${formatTeamApiError(rbRes, 'ロールバック失敗')}`);
+          }
+          return;
+        }
+
+        if (chosen.kind === 'explain_git') {
+          const editor = vscode.window.activeTextEditor;
+          if (!editor || !editor.document) {
+            vscode.window.showWarningMessage('Crossea Team: 衝突ファイルをエディタで開いてから実行してください。');
+            return;
+          }
+          const folders = vscode.workspace.workspaceFolders || [];
+          const rel = !editor.document.isUntitled
+            ? resolveMultiRootTeamPath(editor.document.fileName, folders).relativePath
+            : normalizeTeamRelativePath(path.basename(editor.document.fileName || 'untitled.txt'));
+          const safeCode = redactSnippetForTeam(editor.document.getText(), { maxChars: 24000 }).masked;
+          const expRes = await invokeHubTeamAction({
+            hubOrigin,
+            apiKey: savedKey,
+            toolName: 'ctm_explain_code_conflict',
+            args: { projectId, filePath: rel, conflictedCode: safeCode, allowAi: true },
+          });
+          if (expRes.ok && expRes.data) {
+            const summary = String(expRes.data.summary || '衝突解析完了');
+            const detail = expRes.data.aiExplanation ? `\n\n${expRes.data.aiExplanation}` : '';
+            teamState.lastNotice = summary;
+            await renderSidebar();
+            vscode.window.showInformationMessage(`Crossea Team: ${summary}${detail.slice(0, 240)}`);
+          } else {
+            vscode.window.showWarningMessage(`Crossea Team: ${formatTeamApiError(expRes, '衝突解説失敗')}`);
+          }
+          return;
+        }
+        return;
+      }
+      await executeQuickActionPrompt(
+        `/crossea ctm_resolve_merge_conflict でプロジェクト ${projectId} の未解決マージ競合とロールバック候補を確認してください`
+      );
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.teamOnboardEnv', async () => {
+      const projectId = resolveTeamProjectId();
+      const selfMemberId = resolveCurrentTeamMemberId();
+      const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
+      const editor = vscode.window.activeTextEditor;
+      const { baseDirUri } = getWorkspaceBaseDirUri(editor?.document?.fileName || '');
+      const folders = vscode.workspace.workspaceFolders || [];
+      const envParts = [];
+      const targetFolders = folders.length > 0 ? folders : [{ name: '', uri: baseDirUri }];
+      for (const f of targetFolders) {
+        try {
+          const envUri = vscode.Uri.joinPath(f.uri, '.env.example');
+          const raw = await vscode.workspace.fs.readFile(envUri);
+          // H-8: Scrub any accidental secrets on the client BEFORE transmitting over network to Hub
+          const scrubbed = sanitizeEnvExampleForTeam(Buffer.from(raw).toString('utf8')).sanitized;
+          if (scrubbed.trim()) {
+            envParts.push(targetFolders.length > 1 ? `# === ${f.name || 'repo'} ===\n${scrubbed}` : scrubbed);
+          }
+        } catch {
+          // Folder has no .env.example
+        }
+      }
+      const envExampleContent = envParts.join('\n\n');
+      if (savedKey) {
+        const { hubOrigin } = getConfig();
+        const res = await invokeHubTeamAction({
+          hubOrigin,
+          apiKey: savedKey,
+          toolName: 'ctm_onboard_member_env',
+          args: {
+            projectId,
+            memberId: selfMemberId,
+            autoRegisterIfMissing: true,
+            envExampleContent,
+          },
+        });
+        if (res.ok && res.data?.envSetupGuide?.markdownGuide) {
+          const outUri = vscode.Uri.joinPath(baseDirUri, '.crossea-training', 'team-onboarding-guide.md');
+          await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(baseDirUri, '.crossea-training'));
+          await vscode.workspace.fs.writeFile(
+            outUri,
+            Buffer.from(String(res.data.envSetupGuide.markdownGuide), 'utf8')
+          );
+          teamState.lastNotice = 'Zero-Secret オンボーディングガイドを生成しました';
+          await renderSidebar();
+          // M-5: Offer 1-click open file option
+          const picked = await vscode.window.showInformationMessage(
+            'Crossea Team: .crossea-training/team-onboarding-guide.md を生成しました。',
+            'ファイルを開く'
+          );
+          if (picked === 'ファイルを開く') {
+            const doc = await vscode.workspace.openTextDocument(outUri);
+            await vscode.window.showTextDocument(doc);
+          }
+          return;
+        }
+        const errText = formatTeamApiError(res, 'オンボーディング生成失敗');
+        vscode.window.showWarningMessage(`Crossea Team: ${errText}`);
+        return;
+      }
+      await executeQuickActionPrompt(
+        `/crossea ctm_onboard_member_env でプロジェクト ${projectId} のメンバー向け Google Drive 同期＆Zero-Secret 環境構築ガイドを作成してください`
+      );
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.teamOverlapRadar', async () => {
+      const projectId = resolveTeamProjectId();
+      const selfMemberId = resolveCurrentTeamMemberId();
+      const { baseDirUri } = getWorkspaceBaseDirUri('');
+      const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
+      if (savedKey) {
+        const { hubOrigin } = getConfig();
+        // M-5 & Plan A: Feed real local Git branches + modified files across single or multi-root workspace folders
+        const folders = vscode.workspace.workspaceFolders || [];
+        const scanTargets = folders.length > 0 ? folders : [{ name: '', uri: baseDirUri }];
+        const branches = [];
+        const branchLabels = [];
+        for (const f of scanTargets) {
+          const fRoot = f && f.uri && f.uri.fsPath ? f.uri.fsPath : '';
+          if (!fRoot) continue;
+          const gitCtx = await getLocalGitContext(fRoot);
+          const fName = String((f && f.name) || path.basename(fRoot)).replace(/[^A-Za-z0-9._-]/g, '-');
+          branchLabels.push(scanTargets.length > 1 ? `${fName}:${gitCtx.branch}` : gitCtx.branch);
+          if (gitCtx.changedPaths.length > 0) {
+            const prefixedPaths =
+              scanTargets.length > 1
+                ? gitCtx.changedPaths.map((p) => normalizeTeamRelativePath(`${fName}/${p}`))
+                : gitCtx.changedPaths;
+            branches.push({
+              branch: scanTargets.length > 1 ? `${fName}/${gitCtx.branch}` : gitCtx.branch,
+              memberId: selfMemberId,
+              changedPaths: prefixedPaths,
+            });
+          }
+        }
+        const res = await invokeHubTeamAction({
+          hubOrigin,
+          apiKey: savedKey,
+          toolName: 'ctm_forecast_branch_overlap',
+          args: { projectId, branches },
+        });
+        if (res.ok && res.data) {
+          teamState.lastNotice = `Overlap Radar (${branchLabels.join(', ') || 'main'}): リスク ${String(res.data.overallRisk || 'low').toUpperCase()} (${Number(res.data.overlapCount || 0)} 件)`;
+          await renderSidebar();
+          vscode.window.showInformationMessage(`Crossea Team: ${teamState.lastNotice}`);
+          return;
+        }
+        const errText = formatTeamApiError(res, 'Overlap Radar 実行失敗');
+        vscode.window.showWarningMessage(`Crossea Team: ${errText}`);
+        return;
+      }
+      await executeQuickActionPrompt(
+        `/crossea ctm_forecast_branch_overlap でプロジェクト ${projectId} のブランチ衝突予報（Overlap Radar）を実行してください`
+      );
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.teamGenerateHandoff', async () => {
+      const projectId = resolveTeamProjectId();
+      const selfMemberId = resolveCurrentTeamMemberId();
+      const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
+      if (savedKey) {
+        const { hubOrigin } = getConfig();
+        const res = await invokeHubTeamAction({
+          hubOrigin,
+          apiKey: savedKey,
+          toolName: 'ctm_generate_standup_and_handoff',
+          args: { projectId, mode: 'handoff', memberId: selfMemberId },
+        });
+        if (res.ok && res.data?.markdown) {
+          const { baseDirUri } = getWorkspaceBaseDirUri('');
+          const outDir = vscode.Uri.joinPath(baseDirUri, '.crossea-training');
+          await vscode.workspace.fs.createDirectory(outDir);
+          const outUri = vscode.Uri.joinPath(outDir, 'team-handoff-pack.md');
+          await vscode.workspace.fs.writeFile(outUri, Buffer.from(String(res.data.markdown), 'utf8'));
+          teamState.lastNotice = '作業終了ハンドオフパックを保存しました';
+          await renderSidebar();
+          const picked = await vscode.window.showInformationMessage(
+            'Crossea Team: .crossea-training/team-handoff-pack.md を保存しました。',
+            'ファイルを開く'
+          );
+          if (picked === 'ファイルを開く') {
+            const doc = await vscode.workspace.openTextDocument(outUri);
+            await vscode.window.showTextDocument(doc);
+          }
+          return;
+        }
+        const errText = formatTeamApiError(res, 'ハンドオフ生成失敗');
+        vscode.window.showWarningMessage(`Crossea Team: ${errText}`);
+        return;
+      }
+      await executeQuickActionPrompt(
+        `/crossea ctm_generate_standup_and_handoff でプロジェクト ${projectId} の作業終了ハンドオフパックを作成してください`
+      );
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.teamRequestSosHelp', async () => {
+      const projectId = resolveTeamProjectId();
+      const selfMemberId = resolveCurrentTeamMemberId();
+      const summary = await vscode.window.showInputBox({
+        title: 'Crossea Team: SOS Help Routing',
+        prompt: '詰まっている課題・必要なスキルを入力してください（スキル＆負荷ベースで最適候補を自動推薦）',
+        ignoreFocusOut: true,
+      });
+      if (!summary) return;
+      if (containsRawSecretForTeam(summary)) {
+        vscode.window.showErrorMessage('Zero-Secret Guard: 秘密情報が含まれているため中止しました。');
+        return;
+      }
+      const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
+      if (savedKey) {
+        const { hubOrigin } = getConfig();
+        const res = await invokeHubTeamAction({
+          hubOrigin,
+          apiKey: savedKey,
+          toolName: 'ctm_route_sos_help',
+          args: { projectId, requesterMemberId: selfMemberId, summary },
+        });
+        if (res.ok && res.data) {
+          const rec = res.data.recommendedHelper;
+          teamState.lastNotice = rec
+            ? `SOS推薦: ${rec.displayName} (${rec.role} / score:${rec.routingScore})`
+            : 'SOS ルーティング候補なし';
+          await renderSidebar();
+          vscode.window.showInformationMessage(`Crossea Team: ${teamState.lastNotice}`);
+          return;
+        }
+        const errText = formatTeamApiError(res, 'SOS ヘルプ探索失敗');
+        vscode.window.showWarningMessage(`Crossea Team: ${errText}`);
+        return;
+      }
+      await executeQuickActionPrompt(
+        `/crossea ctm_route_sos_help でプロジェクト ${projectId} の SOS ヘルプ候補を検索してください: ${redactSnippetForTeam(summary).masked}`
+      );
+    }),
+
+    vscode.commands.registerCommand('crosseaIdeOn.teamLinkProjects', async () => {
+      const projectId = resolveTeamProjectId();
+      const selfMemberId = resolveCurrentTeamMemberId();
+      const actionPick = await vscode.window.showQuickPick(
+        [
+          {
+            label: '1. 他プロジェクトを横断リンク（親⇄子 / 対等連動）',
+            description: '例: shotengai-dx ⇄ tokyo001（契約変更自動通知＆共有スレッド）',
+            action: 'link',
+          },
+          {
+            label: '2. 横断プロジェクトレーダーを表示（Cross-Board）',
+            description: '連動中の全プロジェクトのプレゼンス・未合意契約・共有スレッドを一覧確認',
+            action: 'cross_board',
+          },
+          {
+            label: '3. 横断共有スレッドへメッセージ投稿',
+            description: 'リンク先プロジェクトとリアルタイム同期される社内専用スレッドへ投稿',
+            action: 'cross_chat',
+          },
+          {
+            label: '4. 統合プロジェクト ID を設定（案A：複数リポを 1 プロジェクト化）',
+            description: `現在: ${projectId}（crosseaIdeOn.teamProjectId を設定）`,
+            action: 'set_unified_id',
+          },
+        ],
+        { title: `Crossea Team 横断プロジェクト管理 (${projectId})`, ignoreFocusOut: true }
+      );
+      if (!actionPick) return;
+
+      if (actionPick.action === 'set_unified_id') {
+        const nextId = await vscode.window.showInputBox({
+          title: '統合プロジェクト ID（crosseaIdeOn.teamProjectId）',
+          prompt: '複数フォルダ／ウィンドウで統一したい projectId を入力（空欄でフォルダ名自動判定に戻す）',
+          value: getConfig().teamProjectId || projectId,
+          ignoreFocusOut: true,
+        });
+        if (nextId === undefined) return;
+        const cleanId = nextId.trim().replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 64);
+        await vscode.workspace
+          .getConfiguration('crosseaIdeOn')
+          .update('teamProjectId', cleanId, vscode.ConfigurationTarget.Workspace);
+        teamState.lastNotice = cleanId
+          ? `統合プロジェクト ID を '${cleanId}' に設定しました`
+          : '統合プロジェクト ID を自動判定に戻しました';
+        await refreshTeamBoard({ silent: true });
+        vscode.window.showInformationMessage(`Crossea Team: ${teamState.lastNotice}`);
+        return;
+      }
+
+      const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
+      if (!savedKey) {
+        vscode.window.showWarningMessage('Crossea Team: 横断プロジェクト管理にはサインイン（APIキー設定）が必要です。');
+        return;
+      }
+      const { hubOrigin } = getConfig();
+
+      if (actionPick.action === 'link') {
+        const targetProjectId = await vscode.window.showInputBox({
+          title: '横断リンク先プロジェクト ID',
+          prompt: 'リンクする相手プロジェクト ID（例: tokyo001 や shotengai-dx）を入力してください',
+          ignoreFocusOut: true,
+        });
+        if (!targetProjectId || !targetProjectId.trim()) return;
+        const relPick = await vscode.window.showQuickPick(
+          [
+            { label: 'parent_child', description: '親（プラットフォーム本体）→ 子（地域サイト等・契約変更を子へ自動通知）' },
+            { label: 'peer_sync', description: '対等連動（双方向に契約変更を自動通知）' },
+            { label: 'dependency', description: '依存関係リンク' },
+          ],
+          { title: 'プロジェクト間の関係種別を選択', ignoreFocusOut: true }
+        );
+        if (!relPick) return;
+        const res = await invokeHubTeamAction({
+          hubOrigin,
+          apiKey: savedKey,
+          toolName: 'ctm_manage_project_links',
+          args: {
+            projectId,
+            action: 'link',
+            targetProjectId: targetProjectId.trim(),
+            relation: relPick.label,
+            broadcastContracts: true,
+            sharePresenceRadar: true,
+            actorMemberId: selfMemberId,
+          },
+        });
+        if (res.ok && res.data?.link) {
+          teamState.lastNotice = `横断リンク完了: ${projectId} ⇄ ${res.data.link.targetProjectId} (thread: ${res.data.link.sharedThreadId})`;
+          await refreshTeamBoard({ silent: true });
+          vscode.window.showInformationMessage(`Crossea Team: ${teamState.lastNotice}`);
+          return;
+        }
+        vscode.window.showWarningMessage(`Crossea Team: ${formatTeamApiError(res, '横断リンク失敗')}`);
+        return;
+      }
+
+      if (actionPick.action === 'cross_board') {
+        const res = await invokeHubTeamAction({
+          hubOrigin,
+          apiKey: savedKey,
+          toolName: 'ctm_manage_project_links',
+          args: { projectId, action: 'cross_board', actorMemberId: selfMemberId },
+        });
+        if (res.ok && res.data) {
+          const projs = Array.isArray(res.data.projects) ? res.data.projects : [];
+          const summaryLines = projs.map(
+            (p) => `${p.projectId}(${p.relation}): 編集中${p.activePresenceCount} / 未合意契約${p.openContractCount} / 競合${p.pendingConflictCount}`
+          );
+          teamState.lastNotice = `横断レーダー (${projs.length}PJ): ${summaryLines.join(' | ')}`;
+          await refreshTeamBoard({ silent: true });
+          vscode.window.showInformationMessage(`Crossea Team: ${teamState.lastNotice}`);
+          return;
+        }
+        vscode.window.showWarningMessage(`Crossea Team: ${formatTeamApiError(res, '横断レーダー取得失敗')}`);
+        return;
+      }
+
+      if (actionPick.action === 'cross_chat') {
+        const linked = Array.isArray(teamState.linkedProjects) ? teamState.linkedProjects : [];
+        let targetPid = '';
+        if (linked.length > 0) {
+          const pick = await vscode.window.showQuickPick(
+            linked.map((lp) => ({ label: lp.projectId, description: `thread: ${lp.sharedThreadId}` })),
+            { title: '横断共有スレッドの相手プロジェクトを選択', ignoreFocusOut: true }
+          );
+          if (!pick) return;
+          targetPid = pick.label;
+        } else {
+          const entered = await vscode.window.showInputBox({
+            title: '相手プロジェクト ID',
+            prompt: 'リンク済みの相手プロジェクト ID を入力してください',
+            ignoreFocusOut: true,
+          });
+          if (!entered || !entered.trim()) return;
+          targetPid = entered.trim();
+        }
+        const rawText = await vscode.window.showInputBox({
+          title: `横断チャット送信 (${projectId} ⇄ ${targetPid})`,
+          prompt: '社内横断スレッドへ送信するメッセージ（Zero-Secret 自動検査）',
+          ignoreFocusOut: true,
+        });
+        if (!rawText || !rawText.trim()) return;
+        if (containsRawSecretForTeam(rawText)) {
+          vscode.window.showErrorMessage('Zero-Secret Guard: 秘密情報が含まれているため送信を遮断しました。');
+          return;
+        }
+        const res = await invokeHubTeamAction({
+          hubOrigin,
+          apiKey: savedKey,
+          toolName: 'ctm_post_chat_message',
+          args: {
+            projectId,
+            targetProjectId: targetPid,
+            channel: 'internal',
+            senderMemberId: selfMemberId,
+            text: redactSnippetForTeam(rawText, { maxChars: 1200 }).masked,
+          },
+        });
+        if (res.ok) {
+          teamState.lastNotice = `横断スレッドへ送信しました (${projectId} ⇄ ${targetPid})`;
+          await refreshTeamBoard({ silent: true });
+          vscode.window.showInformationMessage(`Crossea Team: ${teamState.lastNotice}`);
+          return;
+        }
+        vscode.window.showWarningMessage(`Crossea Team: ${formatTeamApiError(res, '横断チャット送信失敗')}`);
+      }
+    }),
+
+    // C-5: Debounce active editor tab switches (2000ms), ignore non-file URIs, and respect alwaysOn
+    vscode.window.onDidChangeActiveTextEditor((editor) => {
+      if (presenceDebounceTimer) {
+        clearTimeout(presenceDebounceTimer);
+        presenceDebounceTimer = null;
+      }
+      if (!editor || !editor.document || editor.document.uri?.scheme !== 'file') return;
+      if (!getConfig().alwaysOn) return;
+      presenceDebounceTimer = setTimeout(() => {
+        presenceDebounceTimer = null;
+        publishActiveEditorPresence(editor, { fromAutoTabSwitch: true }).catch(() => {});
+      }, 2000);
+    }),
+
     vscode.workspace.onDidSaveTextDocument((doc) => {
       const cfg = getConfig();
       if (cfg.alwaysOn) {
@@ -1789,6 +2793,12 @@ function activate(context) {
         schedulePolling();
         applyStatusBar();
         refreshBalance({ notifyOnLow: false }).catch(() => {});
+        if (
+          ev.affectsConfiguration('crosseaIdeOn.teamProjectId') ||
+          ev.affectsConfiguration('crosseaIdeOn.teamMemberId')
+        ) {
+          refreshTeamBoard({ silent: true }).catch(() => {});
+        }
       }
     })
   );
@@ -1798,7 +2808,9 @@ function activate(context) {
   refreshDetectedProject()
     .then(() => renderSidebar())
     .catch(() => {});
-  refreshBalance({ notifyOnLow: false }).catch(() => {});
+  refreshBalance({ notifyOnLow: false })
+    .then(() => refreshTeamBoard({ silent: true }))
+    .catch(() => {});
 }
 
 function deactivate() {}

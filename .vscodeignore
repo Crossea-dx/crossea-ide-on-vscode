@@ -1,6 +1,7 @@
 .github/**
 .vscode/**
 .vscode-test/**
+antigravity-plugin/**
 test/**
 scripts/**
 dist/**

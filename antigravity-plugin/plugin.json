@@ -1,0 +1,21 @@
+{
+  "name": "crossea-ide-on",
+  "displayName": "Crossea IDE-ON",
+  "version": "1.3.0",
+  "description": "Unified MCP gateway for all 15 multi-tenant Crossea Suite products (Plan, Create, Ship, Protect, Grow), Crossea Team collaboration, Crossea-Base runtime model/API SSOT, and 42 localized slash commands.",
+  "author": {
+    "name": "Crossea Inc.",
+    "url": "https://www.crossea.info"
+  },
+  "homepage": "https://hub.crossea.info/ide-on",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Crossea-dx/crossea-ide-on-vscode"
+  },
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Open the Crossea IDE-ON Control Panel to toggle modules, check balance, and pick a workflow",
+    "Run a full Crossea Ops & Shield security, SAIF, and Anti-AI-Slop audit on this workspace",
+    "Start a Crossea Team board for this repository with ownership guards and Zero-Secret chat"
+  ]
+}

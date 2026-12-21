@@ -118,6 +118,7 @@ const INCLUDED_FILES = [
   'src/trainingSessionCoach.js',
   'src/trainingGenerator.js',
   'src/officeExporter.js',
+  'src/teamCollabClient.js',
   'src/sidebar.js',
   'src/extension.js',
   'assets/icon.png',

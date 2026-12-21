@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 - 2026-12-21
+- **All 15 Multi-Tenant Products Live**: Full multi-tenant SaaS rollout across Plan / Create / Ship / Protect / Grow including **Crossea Team** (`ctm_*`, 25 collaboration tools), **Crossea Growth**, **Crossea Visual**, **Crossea Motion**, **Crossea Tube**, **Crossea Translate**, **Crossea Editor**, **Crossea CMS**, **Crossea PM**, **Crossea Mind**, **Crossea Project**, **Crossea Ops & Shield**, **Crossea DB**, and **Crossea FTP**.
+- **Crossea-Base 3-Layer Foundation**: Runtime signed ETag manifest (`/api/v1/base/manifest`), role-based AI model resolution (`resolveModel`), Gemini 4 guardrails, 7-state hybrid billing (`metered_active` / `metered_alert_80`), and automated cross-suite Drift Gate.
+- **42 Genre-Tabbed Custom Slash Commands (10 Languages)**: Added `/crossea-team`, `/crossea-visual`, `/crossea-cms`, and `/crossea-editor` with full 10-language `///` and `***` annotations synced across VS Code, Antigravity MCP App, and Crossea Hub.
+- **Antigravity Plugin & Universal IDE Bundle**: Added official Antigravity plugin distribution (`antigravity-plugin/`) alongside VSIX (VS Code Marketplace / Open VSX) and Official MCP Registry (`info.crossea/ide-on` v1.3.0).
+
 ## 1.2.982
 - **Crossea DB v1.2.982 Seamless Integration (`src/trainingSessionCoach.js`, `src/sidebar.js`, `src/extension.js`, `src/commandsCatalog.js`)**:
   - Added `generateDbTrainingPack()` & `crosseaIdeOn.generateDbTrainingPack` command (plus sidebar button `#generate-db-training-btn`, works even when OFF) converting Crossea DB Wiremap (4-layer + domain-grouped ER), Schema Drift reports, Security Rules & Performance/Cost Audits, and SQL Migration Diff + Auto-Rollback SQL into a **Zero-PII HTML textbook** and **Collision-Free Motion DSL v2.0 JSON**.

@@ -3,7 +3,7 @@
 const path = require('node:path');
 const { resolveLocale } = require('./i18n');
 
-const TRAINING_COACH_VERSION = '1.2.982';
+const TRAINING_COACH_VERSION = '1.3.0';
 
 const VALID_TRAINING_FOCUSES = [
   'all',
@@ -1024,7 +1024,7 @@ function compileSessionTrainingReport({
 }
 
 /**
- * Generate a Crossea DB v1.2.982 Training Pack (Zero-PII HTML Textbook + Collision-Free Motion DSL v2.0 JSON)
+ * Generate a Crossea DB v1.3.0 Training Pack (Zero-PII HTML Textbook + Collision-Free Motion DSL v2.0 JSON)
  * from Crossea DB outputs: Wiremap model, Schema Drift report, Security Rules audit,
  * Performance/Cost audit, and SQL Migration Diff + Auto-Rollback SQL.
  * Works on-demand even when BOTH alwaysOn=false and trainingMode=false.

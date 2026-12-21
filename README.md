@@ -51,7 +51,7 @@ Instead of juggling a dozen disconnected extensions and MCP servers, **Crossea I
 
 ## Built-In IDE Experience / IDE 内の操作体験
 
-- **Left Sidebar Control Panel (10 Languages / 10言語対応)**: Always-ON / OFF toggle, 1-click mode presets (`balanced`, `web_craft`, `mobile_app`, `native_game`, `ai_gemini4`), project stack auto-detection, live credit & token-usage ledger, and 36 genre-tabbed slash commands (`/crossea`, `/crossea-audit`, `/crossea-cve`, `/crossea-db`, `/crossea-ftp`, `/crossea-training`, `/crossea-growth`, etc.).
+- **Left Sidebar Control Panel (10 Languages / 10言語対応)**: Always-ON / OFF toggle, 1-click mode presets (`balanced`, `web_craft`, `mobile_app`, `native_game`, `ai_gemini4`), project stack auto-detection, live credit & token-usage ledger, and 42 genre-tabbed slash commands (`/crossea`, `/crossea-audit`, `/crossea-cve`, `/crossea-db`, `/crossea-ftp`, `/crossea-training`, `/crossea-growth`, etc.).
 - **4 Guided Standard Courses (`ide_run_standard_course`)**: Run end-to-end workflows (`vibe_to_commercial`, `release_to_growth_blast`, `weekly_growth_loop`, `native_systems_release`) in one command.
 - **Broad Stack Support / 対応技術**: Web / SaaS (Next.js, React, Vue, Svelte, Node, Python), Mobile (Flutter, React Native, iOS Swift, Android Kotlin), and Native / Game (.NET C#, ISO C++17/20/23, Unity, Unreal Engine, Embedded RTOS).
 - **Optional Local Companion (`crossea mcp`)**: Pair with `@crossea/local-companion` when you also want local filesystem DB/FTP/editing tools unified under the same single IDE connection.

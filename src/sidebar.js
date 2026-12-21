@@ -118,7 +118,8 @@ function renderSidebarHtml({
   hasApiKey = false,
   activeGenre = 'core',
   couponFeedback = null,
-  version = '1.2.982',
+  teamState = null,
+  version = '1.3.0',
 }) {
   const { locale: activeLocale, dict: t } = getMessages(locale);
   const activePreset = normalizePreset(preset, 'balanced');
@@ -271,6 +272,63 @@ function renderSidebarHtml({
           })
           .join('')}</ul>`
       : `<p class="muted">${escapeHtml(t.recentActivityEmpty)}</p>`;
+
+  const safeTeam = teamState && typeof teamState === 'object' ? teamState : {};
+  const teamPresences = Array.isArray(safeTeam.presences) ? safeTeam.presences.slice(0, 6) : [];
+  const teamOverlaps = Array.isArray(safeTeam.presenceOverlaps) ? safeTeam.presenceOverlaps : [];
+  const teamConflicts = Array.isArray(safeTeam.pendingConflicts) ? safeTeam.pendingConflicts : [];
+  const teamLinkedProjects = Array.isArray(safeTeam.linkedProjects) ? safeTeam.linkedProjects.slice(0, 6) : [];
+  const teamMessages = Array.isArray(safeTeam.recentChat) ? safeTeam.recentChat.slice(-6) : [];
+  const teamLastNotice = typeof safeTeam.lastNotice === 'string' ? safeTeam.lastNotice : '';
+
+  const teamLinkedProjectsHtml =
+    teamLinkedProjects.length > 0
+      ? `<div class="team-links-box"><span class="eyebrow">${escapeHtml(t.teamLinkedProjectsLabel || 'Linked Projects')}</span><div class="preset-grid">${teamLinkedProjects
+          .map(
+            (lp) =>
+              `<span class="pill pill-accent" title="${escapeHtml(lp.sharedThreadId || '')}">⇄ ${escapeHtml(lp.projectId || '')}${lp.openContractsCount > 0 ? ` (${escapeHtml(String(lp.openContractsCount))}!)` : ''}</span>`
+          )
+          .join('')}</div></div>`
+      : '';
+
+  const teamOverlapBannerHtml =
+    teamOverlaps.length > 0
+      ? `<div class="team-warn" role="alert"><strong>${escapeHtml(t.teamCollisionWarnPrefix)} (${teamOverlaps.length})</strong><div class="muted" style="color: var(--fg);">${teamOverlaps
+          .slice(0, 3)
+          .map((o) => `${escapeHtml(o.memberA || '')} ⇄ ${escapeHtml(o.memberB || '')}: <code>${escapeHtml(o.filePathA || o.filePath || '')}</code>`)
+          .join('<br/>')}</div></div>`
+      : '';
+
+  const teamPresenceHtml =
+    teamPresences.length > 0
+      ? `<ul class="team-list">${teamPresences
+          .map(
+            (p) => `<li class="team-presence-item">
+              <span class="status-dot ${p.activity === 'editing' ? 'status-ok' : 'status-warn'}" aria-hidden="true"></span>
+              <span class="team-member">${escapeHtml(p.displayName || p.memberId || 'member')}</span>
+              <code class="team-path">${escapeHtml(p.filePath || '')}${p.startLine ? `:L${escapeHtml(p.startLine)}` : ''}</code>
+            </li>`
+          )
+          .join('')}</ul>`
+      : `<p class="muted">${escapeHtml(t.teamPresenceEmpty)}</p>`;
+
+  const teamChatHtml =
+    teamMessages.length > 0
+      ? `<ul class="team-chat-list">${teamMessages
+          .map((m) => {
+            const sLine = Math.max(1, Number(m.codeRef?.startLine || 1));
+            const eLine = Math.max(sLine, Number(m.codeRef?.endLine || sLine));
+            const ref = m.codeRef && m.codeRef.filePath
+              ? `<div class="team-code-ref"><button type="button" class="team-code-ref-btn" data-open-code-ref="${escapeHtml(m.codeRef.filePath)}" data-start-line="${escapeHtml(sLine)}" data-end-line="${escapeHtml(eLine)}"><code>${escapeHtml(m.codeRef.filePath)}:L${escapeHtml(sLine)}-L${escapeHtml(eLine)}</code></button></div>`
+              : '';
+            return `<li class="team-chat-item">
+              <div class="team-chat-meta"><strong>${escapeHtml(m.senderDisplayName || m.senderMemberId || 'Member')}</strong><span>${escapeHtml(formatShortTimestamp(m.createdAt))}</span></div>
+              <div class="team-chat-body">${escapeHtml(m.text || '')}</div>
+              ${ref}
+            </li>`;
+          })
+          .join('')}</ul>`
+      : `<p class="muted">${escapeHtml(t.teamChatPlaceholder)}</p>`;
 
   return `<!doctype html>
 <html lang="${escapeHtml(activeLocale)}">
@@ -805,6 +863,95 @@ function renderSidebarHtml({
       flex-direction: column;
       gap: 5px;
     }
+    .acc-card.acc-team {
+      border-left: 3px solid var(--on-color);
+    }
+    .team-warn {
+      background: rgba(217, 144, 38, 0.18);
+      border: 1px solid var(--warn-color);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 11px;
+    }
+    .team-list,
+    .team-chat-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .team-presence-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 4px 7px;
+      font-size: 11px;
+      min-width: 0;
+    }
+    .team-member { font-weight: 600; flex-shrink: 0; }
+    .team-path {
+      font-family: var(--vscode-editor-font-family, monospace);
+      font-size: 10.5px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .team-chat-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 7px;
+      font-size: 11px;
+    }
+    .team-chat-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+    .team-chat-body {
+      color: var(--fg);
+      word-break: break-word;
+    }
+    .team-code-ref {
+      margin-top: 3px;
+      font-size: 10px;
+      color: var(--vscode-textLink-foreground, #4ea8c3);
+    }
+    .team-code-ref-btn {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    .team-code-ref-btn:hover {
+      opacity: 0.85;
+    }
+    .team-chat-input {
+      flex: 1;
+      min-width: 0;
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 11.5px;
+    }
+    .team-notice {
+      margin: 0;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
   </style>
 </head>
 <body>
@@ -930,6 +1077,53 @@ function renderSidebarHtml({
           <button type="button" class="export-chip-btn" data-export-format="mp4">${escapeHtml(t.exportMp4Btn)}</button>
           <button type="button" class="export-chip-btn" data-export-format="google_docs">${escapeHtml(t.exportGoogleDocsBtn)}</button>
         </div>
+      </div>
+    </details>
+
+    <details class="acc-card acc-team" data-acc="team" aria-label="${escapeHtml(t.teamTitle)}">
+      <summary class="acc-summary">
+        <span class="acc-left"><span class="acc-chevron">▶</span><span>${escapeHtml(t.teamTitle)}</span></span>
+        <span class="acc-right" id="team-badge-wrap">
+          ${
+            teamOverlaps.length > 0 || teamConflicts.length > 0
+              ? `<span class="pill pill-admin">${escapeHtml(String(teamOverlaps.length + teamConflicts.length))}!</span>`
+              : `<span class="pill pill-on">${escapeHtml(String(teamPresences.length))}</span>`
+          }
+        </span>
+      </summary>
+      <div class="acc-body">
+        <div id="team-overlap-wrap">${teamOverlapBannerHtml}</div>
+        ${teamLinkedProjectsHtml}
+        <div class="row">
+          <span class="eyebrow">${escapeHtml(t.teamPresenceLabel)}</span>
+          <button id="team-refresh-btn" type="button" class="btn-link">${escapeHtml(t.refreshBtn)}</button>
+        </div>
+        <div id="team-presence-wrap">${teamPresenceHtml}</div>
+        <hr class="divider" />
+        ${teamChatHtml}
+        <div class="coupon-row">
+          <input
+            id="team-chat-input"
+            type="text"
+            class="team-chat-input"
+            placeholder="${escapeHtml(t.teamChatPlaceholder)}"
+            maxlength="500"
+            autocomplete="off"
+            aria-label="${escapeHtml(t.teamChatPlaceholder)}"
+          />
+          <button id="team-chat-send-btn" type="button" class="btn btn-primary coupon-btn">${escapeHtml(t.teamSendBtn)}</button>
+        </div>
+        <button id="team-share-selection-btn" type="button" class="btn btn-primary">${escapeHtml(t.teamShareSelectionBtn)}</button>
+        <div class="grid2">
+          <button id="team-drive-sync-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamDriveSyncBtn)}</button>
+          <button id="team-resolve-conflict-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamResolveConflictsBtn)}${teamConflicts.length > 0 ? ` (${teamConflicts.length})` : ''}</button>
+          <button id="team-onboard-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamOnboardBtn)}</button>
+          <button id="team-overlap-radar-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamOverlapRadarBtn)}</button>
+          <button id="team-handoff-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamHandoffBtn)}</button>
+          <button id="team-sos-help-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamSosHelpBtn)}</button>
+        </div>
+        <button id="team-link-projects-btn" type="button" class="btn btn-sec">${escapeHtml(t.teamLinkProjectsBtn || 'Cross-Link')}</button>
+        <p id="team-last-notice" class="team-notice">${escapeHtml(teamLastNotice)}</p>
       </div>
     </details>
 
@@ -1124,6 +1318,48 @@ function renderSidebarHtml({
       el.addEventListener('click', () => send('copyCustomCommand', { commandId: el.getAttribute('data-copy-command') }));
     });
     document.getElementById('open-command-palette-btn')?.addEventListener('click', () => send('openCommandPalette'));
+    const teamChatInput = document.getElementById('team-chat-input');
+    if (teamChatInput && typeof savedState.teamChatDraft === 'string' && savedState.teamChatDraft) {
+      teamChatInput.value = savedState.teamChatDraft;
+    }
+    teamChatInput?.addEventListener('input', () => {
+      const cur = (vscode.getState && vscode.getState()) || {};
+      if (vscode.setState) vscode.setState({ ...cur, teamChatDraft: String(teamChatInput.value || '') });
+    });
+    const submitTeamChat = () => {
+      if (!teamChatInput) return;
+      const text = String(teamChatInput.value || '').trim();
+      if (!text) return;
+      send('teamSendChat', { text });
+      teamChatInput.value = '';
+      const cur = (vscode.getState && vscode.getState()) || {};
+      if (vscode.setState) vscode.setState({ ...cur, teamChatDraft: '' });
+    };
+    document.getElementById('team-chat-send-btn')?.addEventListener('click', submitTeamChat);
+    teamChatInput?.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        submitTeamChat();
+      }
+    });
+    document.querySelectorAll('[data-open-code-ref]').forEach((el) => {
+      el.addEventListener('click', () => {
+        send('teamOpenCodeRef', {
+          filePath: el.getAttribute('data-open-code-ref'),
+          startLine: Number(el.getAttribute('data-start-line') || 1),
+          endLine: Number(el.getAttribute('data-end-line') || 1),
+        });
+      });
+    });
+    document.getElementById('team-refresh-btn')?.addEventListener('click', () => send('teamRefreshBoard'));
+    document.getElementById('team-share-selection-btn')?.addEventListener('click', () => send('teamShareSelection'));
+    document.getElementById('team-drive-sync-btn')?.addEventListener('click', () => send('teamSyncDrive'));
+    document.getElementById('team-resolve-conflict-btn')?.addEventListener('click', () => send('teamResolveConflicts'));
+    document.getElementById('team-onboard-btn')?.addEventListener('click', () => send('teamOnboardEnv'));
+    document.getElementById('team-overlap-radar-btn')?.addEventListener('click', () => send('teamOverlapRadar'));
+    document.getElementById('team-handoff-btn')?.addEventListener('click', () => send('teamGenerateHandoff'));
+    document.getElementById('team-sos-help-btn')?.addEventListener('click', () => send('teamRequestSosHelp'));
+    document.getElementById('team-link-projects-btn')?.addEventListener('click', () => send('teamLinkProjects'));
     window.addEventListener('message', (ev) => {
       const msg = ev.data;
       if (msg && msg.type === 'couponFeedback') {
@@ -1134,6 +1370,44 @@ function renderSidebarHtml({
         }
         if (msg.ok && couponInput) {
           couponInput.value = '';
+        }
+      }
+      if (msg && msg.type === 'teamStateUpdate') {
+        const overlapWrap = document.getElementById('team-overlap-wrap');
+        const badgeWrap = document.getElementById('team-badge-wrap');
+        const noticeEl = document.getElementById('team-last-notice');
+        const overlaps = Array.isArray(msg.presenceOverlaps) ? msg.presenceOverlaps : [];
+        const conflictsCount = Number(msg.pendingConflictsCount || 0);
+        const presencesCount = Number(msg.presencesCount || 0);
+        if (overlapWrap) {
+          overlapWrap.textContent = '';
+          if (overlaps.length > 0) {
+            const box = document.createElement('div');
+            box.className = 'team-warn';
+            box.setAttribute('role', 'alert');
+            const strong = document.createElement('strong');
+            strong.textContent = ${JSON.stringify(t.teamCollisionWarnPrefix)} + ' (' + overlaps.length + ')';
+            box.appendChild(strong);
+            overlaps.slice(0, 3).forEach((o) => {
+              const line = document.createElement('div');
+              line.className = 'muted';
+              line.style.color = 'var(--fg)';
+              line.textContent = (o.memberA || '') + ' ⇄ ' + (o.memberB || '') + ': ' + (o.filePathA || o.filePath || '');
+              box.appendChild(line);
+            });
+            overlapWrap.appendChild(box);
+          }
+        }
+        if (badgeWrap) {
+          badgeWrap.textContent = '';
+          const pill = document.createElement('span');
+          const warnTotal = overlaps.length + conflictsCount;
+          pill.className = warnTotal > 0 ? 'pill pill-admin' : 'pill pill-on';
+          pill.textContent = warnTotal > 0 ? String(warnTotal) + '!' : String(presencesCount);
+          badgeWrap.appendChild(pill);
+        }
+        if (noticeEl && typeof msg.lastNotice === 'string') {
+          noticeEl.textContent = msg.lastNotice;
         }
       }
     });

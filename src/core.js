@@ -315,6 +315,11 @@ async function fetchBillingOverview({ hubOrigin, apiKey, fetchImpl = globalThis.
     return {
       ok: true,
       tenantId: String(data?.tenantId || ''),
+      userId: String(account.userId || data?.userId || ''),
+      account: {
+        email: account.email ? String(account.email) : '',
+        displayName: account.displayName ? String(account.displayName) : '',
+      },
       tierId: String(account.tierId || data?.tierId || 'free').toLowerCase(),
       planName: String(account.planName || ''),
       creditBalance: Number.isFinite(Number(account.creditBalance)) ? Number(account.creditBalance) : 0,
