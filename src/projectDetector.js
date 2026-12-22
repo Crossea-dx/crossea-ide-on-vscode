@@ -1,4 +1,8 @@
 'use strict';
+/// [Crossea 註釈] Crossea IDE-ON 配布パッケージ（VS Code / Antigravity 拡張・サイドバー） — vscode-extension\src\projectDetector.js
+/// 役割: vscode-extension\src\projectDetector.js モジュール（担当領域: UI・画面描画・フロントエンド）
+/// 主要定義: 関数/コンポーネント: detectProjectStack, detectWorkspaceProjectStack, scanDir
+/*** 重要要件・データ連動・セキュリティ制約: XSS防止(エスケープ)およびAnti-AI-Slop/WCAG品質基準を遵守 ***/
 
 const path = require('node:path');
 

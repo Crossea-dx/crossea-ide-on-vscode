@@ -1,3 +1,8 @@
+/// [Crossea 註釈] Crossea IDE-ON 配布パッケージ（VS Code / Antigravity 拡張・サイドバー） — vscode-extension\mcp-registry\validate-server-json.mjs
+/// 役割: vscode-extension\mcp-registry\validate-server-json.mjs モジュール（担当領域: 外部API・Webhook・HTTP通信・CLI・デプロイ・自動化スクリプト）
+/// 主要定義: 関数/コンポーネント: validateServerJson
+/*** 重要要件・データ連動・セキュリティ制約: 外部入力/URL/パスの検証・タイムアウト・秘匿情報非露出を厳守 ***/
+
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';

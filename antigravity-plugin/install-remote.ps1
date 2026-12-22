@@ -1,3 +1,8 @@
+# /// [Crossea 註釈] Crossea IDE-ON 配布パッケージ（VS Code / Antigravity 拡張・サイドバー） — vscode-extension\antigravity-plugin\install-remote.ps1
+# /// 役割: PowerShell 運用・CLI スクリプト（担当領域: 外部API・Webhook・HTTP通信・セキュリティ・秘匿情報保護・監査・FTP/SFTP・ファイル同期・CLI・デプロイ・自動化スクリプト）
+# /// 主要定義: CLI/運用自動化エントリーポイント
+# *** 重要要件・データ連動・セキュリティ制約: 外部入力/URL/パスの検証・タイムアウト・秘匿情報非露出を厳守 ***
+
 param(
   [string]$Version = "latest",
   [string]$Repo = "Crossea-dx/crossea-ide-on-vscode"

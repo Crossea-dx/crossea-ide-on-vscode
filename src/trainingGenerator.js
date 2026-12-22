@@ -1,4 +1,8 @@
 'use strict';
+/// [Crossea 註釈] Crossea IDE-ON 配布パッケージ（VS Code / Antigravity 拡張・サイドバー） — vscode-extension\src\trainingGenerator.js
+/// 役割: vscode-extension\src\trainingGenerator.js モジュール（担当領域: 認証・OAuth・セッション・DB・永続化(Firestore/SQL/JSON)・外部API・Webhook・HTTP通信・セキュリティ・秘匿情報保護・監査）
+/// 主要定義: 関数/コンポーネント: escapeHtml, safeJsonForScript, toSafeSlug, detectLanguage, getDocStrings, redactSecretsZdr, analyzeCodeStructure, buildCollisionFreeMotionDsl
+/*** 重要要件・データ連動・セキュリティ制約: 認証/テナント境界・署名検証(HMAC/CUP)をバイパスしない / 外部入力/URL/パスの検証・タイムアウト・秘匿情報非露出を厳守 / XSS防止(エスケープ)およびAnti-AI-Slop/WCAG品質基準を遵守 ***/
 
 const crypto = require('node:crypto');
 const path = require('node:path');

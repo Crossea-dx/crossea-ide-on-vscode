@@ -64,12 +64,13 @@ test('teamCollabClient redacts secrets & PII before sharing code snippets (Zero-
   assert.equal(normalizeTeamRelativePath('D:\\external\\dir\\file.ts'), 'external/dir/file.ts');
   assert.equal(normalizeTeamRelativePath('Untitled-1'), 'Untitled-1');
 
-  // Verify additional aligned secret patterns (Anthropic/OpenAI, Stripe webhook, Slack, StudioOps)
+  // Verify additional aligned secret patterns (Anthropic/OpenAI, Stripe webhook, Slack, Crossea Ops)
   const synthAnth = ['sk', 'ant', 'api03_demo_secret_token_12345678'].join('-');
   const synthWh = ['whsec', 'demo_webhook_secret_1234567890'].join('_');
   const synthSlack = ['xoxb', '1234567890', 'abcdefghij'].join('-');
-  const synthSo = ['so', 'live', 'studioops_key_123456'].join('_');
-  for (const s of [synthAnth, synthWh, synthSlack, synthSo]) {
+  const synthSo = ['so', 'live', 'crossea_ops_key_123456'].join('_');
+  const synthCop = ['cop', 'live', 'crossea_ops_key_123456'].join('_');
+  for (const s of [synthAnth, synthWh, synthSlack, synthSo, synthCop]) {
     assert.equal(containsRawSecretForTeam(`token=${s}`), true);
     assert.ok(!redactSnippetForTeam(`token=${s}`).masked.includes(s));
   }

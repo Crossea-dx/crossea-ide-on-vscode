@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+/// [Crossea 註釈] Crossea IDE-ON 配布パッケージ（VS Code / Antigravity 拡張・サイドバー） — vscode-extension\scripts\package-vsix.mjs
+/// 役割: vscode-extension\scripts\package-vsix.mjs モジュール（担当領域: 外部API・Webhook・HTTP通信・UI・画面描画・フロントエンド）
+/// 主要定義: 関数/コンポーネント: crc32, xmlEscape, buildZip
+/*** 重要要件・データ連動・セキュリティ制約: 外部入力/URL/パスの検証・タイムアウト・秘匿情報非露出を厳守 / XSS防止(エスケープ)およびAnti-AI-Slop/WCAG品質基準を遵守 ***/
+
 /**
  * Zero-dependency Open Packaging Conventions (OPC) `.vsix` builder for Crossea IDE-ON.
  * Produces a valid VS Code Marketplace / Open VSX compatible `.vsix` archive

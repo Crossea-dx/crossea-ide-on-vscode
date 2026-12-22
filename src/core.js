@@ -1,4 +1,8 @@
 'use strict';
+/// [Crossea 註釈] Crossea IDE-ON 配布パッケージ（VS Code / Antigravity 拡張・サイドバー） — vscode-extension\src\core.js
+/// 役割: vscode-extension\src\core.js モジュール（担当領域: 課金・クレジット精算・認証・OAuth・セッション・テナント隔離・署名検証(CUP/HMAC)・外部API・Webhook・HTTP通信）
+/// 主要定義: 関数/コンポーネント: normalizePreset, normalizeTrainingLevel, normalizeTrainingFocus, normalizeRecentActivity, resolveTrustedEndpoint, buildPortalUrls, createAuthStateManager, prune
+/*** 重要要件・データ連動・セキュリティ制約: 課金/残高操作は Fail-Closed・冪等性・監査ログ整合を維持 / 認証/テナント境界・署名検証(HMAC/CUP)をバイパスしない / 外部入力/URL/パスの検証・タイムアウト・秘匿情報非露出を厳守 ***/
 
 const crypto = require('node:crypto');
 

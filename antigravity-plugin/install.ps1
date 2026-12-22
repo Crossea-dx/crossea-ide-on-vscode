@@ -1,3 +1,8 @@
+# /// [Crossea 註釈] Crossea IDE-ON 配布パッケージ（VS Code / Antigravity 拡張・サイドバー） — vscode-extension\antigravity-plugin\install.ps1
+# /// 役割: PowerShell 運用・CLI スクリプト（担当領域: 認証・OAuth・セッション・生成AI(Gemini/LLM)・プロンプト）
+# /// 主要定義: CLI/運用自動化エントリーポイント
+# *** 重要要件・データ連動・セキュリティ制約: 認証/テナント境界・署名検証(HMAC/CUP)をバイパスしない / 現行SDK(google-genai/@google/genai)とGemini 4規約(thinking_level)を遵守 ***
+
 $ErrorActionPreference = 'Stop'
 $SrcDir = $PSScriptRoot
 $DstDir = Join-Path $env:USERPROFILE ".gemini\config\plugins\crossea-ide-on"

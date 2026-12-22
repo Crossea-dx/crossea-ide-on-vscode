@@ -1,3 +1,8 @@
+# /// [Crossea 註釈] Crossea IDE-ON 配布パッケージ（VS Code / Antigravity 拡張・サイドバー） — vscode-extension\scripts\publish-antigravity-all.ps1
+# /// 役割: PowerShell 運用・CLI スクリプト（担当領域: 認証・OAuth・セッション・生成AI(Gemini/LLM)・プロンプト・外部API・Webhook・HTTP通信・セキュリティ・秘匿情報保護・監査）
+# /// 主要定義: 関数: Assert-LastExitCode
+# *** 重要要件・データ連動・セキュリティ制約: 認証/テナント境界・署名検証(HMAC/CUP)をバイパスしない / 現行SDK(google-genai/@google/genai)とGemini 4規約(thinking_level)を遵守 / 外部入力/URL/パスの検証・タイムアウト・秘匿情報非露出を厳守 ***
+
 <#
 .SYNOPSIS
   Unified 3-Channel Antigravity Upload & Verification Orchestrator for Crossea IDE-ON.

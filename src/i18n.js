@@ -1,4 +1,8 @@
 'use strict';
+/// [Crossea 註釈] Crossea IDE-ON 配布パッケージ（VS Code / Antigravity 拡張・サイドバー） — vscode-extension\src\i18n.js
+/// 役割: vscode-extension\src\i18n.js モジュール（担当領域: 課金・クレジット精算・認証・OAuth・セッション・生成AI(Gemini/LLM)・プロンプト・外部API・Webhook・HTTP通信）
+/// 主要定義: 関数/コンポーネント: cleanRawLocaleCandidate, getRuntimeIntlLocale, resolveLocale, detectSystemLocale, getLocaleLabel, getMessages, getQuickActions
+/*** 重要要件・データ連動・セキュリティ制約: 課金/残高操作は Fail-Closed・冪等性・監査ログ整合を維持 / 認証/テナント境界・署名検証(HMAC/CUP)をバイパスしない / 現行SDK(google-genai/@google/genai)とGemini 4規約(thinking_level)を遵守 ***/
 
 const SUPPORTED_LOCALES = [
   { id: 'ja', label: '日本語' },

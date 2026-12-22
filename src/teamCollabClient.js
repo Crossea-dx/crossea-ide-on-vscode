@@ -1,4 +1,8 @@
 'use strict';
+/// [Crossea 註釈] Crossea IDE-ON 配布パッケージ（VS Code / Antigravity 拡張・サイドバー） — vscode-extension\src\teamCollabClient.js
+/// 役割: vscode-extension\src\teamCollabClient.js モジュール（担当領域: 認証・OAuth・セッション・外部API・Webhook・HTTP通信・セキュリティ・秘匿情報保護・監査・UI・画面描画・フロントエンド）
+/// 主要定義: 関数/コンポーネント: containsRawSecretForTeam, redactSnippetForTeam, sanitizeEnvExampleForTeam, resolveDeterministicTeamMemberId, collectLocalDriveManifestFiles, isPathInsideRoot, extractFolderFsPath, resolveMultiRootTeamPath
+/*** 重要要件・データ連動・セキュリティ制約: 認証/テナント境界・署名検証(HMAC/CUP)をバイパスしない / 外部入力/URL/パスの検証・タイムアウト・秘匿情報非露出を厳守 / XSS防止(エスケープ)およびAnti-AI-Slop/WCAG品質基準を遵守 ***/
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -20,7 +24,7 @@ const SECRET_REDACTION_RULES = [
   },
   {
     name: 'crossea_key',
-    re: /\b(?:tdc_(?:live|sso|oat)|so_(?:live|oat))_[0-9A-Za-z_-]{12,}\b/g,
+    re: /\b(?:tdc_(?:live|sso|oat)|(?:cop|so)_(?:live|oat))_[0-9A-Za-z_-]{12,}\b/g,
     replacement: '[REDACTED_CROSSEA_KEY]',
   },
   {
@@ -83,7 +87,7 @@ const SECRET_REDACTION_RULES = [
 const RAW_SECRET_CHECK_RES = [
   /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/,
   /\bAIza[0-9A-Za-z_-]{20,}\b/,
-  /\b(?:tdc_(?:live|sso|oat)|so_(?:live|oat))_[0-9A-Za-z_-]{12,}\b/,
+  /\b(?:tdc_(?:live|sso|oat)|(?:cop|so)_(?:live|oat))_[0-9A-Za-z_-]{12,}\b/,
   /\b(?:sk_(?:live|test)_[0-9A-Za-z]{12,}|whsec_[0-9A-Za-z_-]{16,})\b/,
   /\bAKIA[0-9A-Z]{16}\b/,
   /\b(?:gh[pousr]_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,})\b/,
