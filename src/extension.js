@@ -95,7 +95,7 @@ const SIDEBAR_VIEW_ID = 'crosseaIdeOn.controlPanel';
  * @param {import('vscode').ExtensionContext} context
  */
 function activate(context) {
-  const extensionVersion = String(context.extension?.packageJSON?.version || '1.3.1');
+  const extensionVersion = String(context.extension?.packageJSON?.version || '1.3.11');
   const teamProgressChannel = vscode.window.createOutputChannel('Crossea Team Progress');
   context.subscriptions.push(teamProgressChannel);
   let lastPolledTeamSeq = 0;
