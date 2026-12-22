@@ -216,6 +216,7 @@ function activate(context) {
       .postMessage({
         type: 'teamStateUpdate',
         presenceOverlaps: teamState.presenceOverlaps || [],
+        presences: Array.isArray(teamState.presences) ? teamState.presences.slice(0, 6) : [],
         presencesCount: Array.isArray(teamState.presences) ? teamState.presences.length : 0,
         pendingConflictsCount: Array.isArray(teamState.pendingConflicts) ? teamState.pendingConflicts.length : 0,
         lastNotice: teamState.lastNotice || '',
@@ -306,7 +307,12 @@ function activate(context) {
   }
 
   function resolveTeamProjectId() {
-    // Plan A: Explicit unified projectId override for multi-root or multi-window cross-repo collaboration
+    // 1. Explicit room / folder selected by the user in the Team Action panel
+    const explicitRoom = String(teamState.teamId || '').trim();
+    if (explicitRoom) {
+      return explicitRoom.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 64) || 'prj-platform-v2';
+    }
+    // 2. Plan A: Explicit unified projectId override for multi-root or multi-window cross-repo collaboration
     const configured = String(getConfig().teamProjectId || '').trim();
     if (configured) {
       return configured.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 64) || 'prj-platform-v2';
@@ -782,8 +788,9 @@ function activate(context) {
                   const folderName = path.basename(folderPath);
                   teamState = {
                     ...teamState,
+                    selectedFolderPath: folderPath,
                     projectId: folderName,
-                    teamId: teamState.teamId || folderName,
+                    teamId: folderName,
                     lastNotice: `選択フォルダ: ${folderPath}`,
                   };
                   teamProgressChannel.appendLine(
@@ -839,15 +846,18 @@ function activate(context) {
                 const { hubOrigin } = getConfig();
                 const memberId = resolveCurrentTeamMemberId();
                 const folderName =
+                  (teamState.selectedFolderPath ? path.basename(teamState.selectedFolderPath) : '') ||
                   (vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0]?.name) ||
                   teamState.projectId ||
                   'crossea-project';
+                const driveMode = msg.driveWorkspaceMode === 'my_drive' ? 'my_drive' : 'shared_drive';
+                teamState = { ...teamState, driveWorkspaceMode: driveMode };
                 const payload = {
                   operation: 'create',
                   teamId: String(msg.teamId || '').trim() || undefined,
                   projectName: folderName,
-                  driveWorkspaceMode: msg.driveWorkspaceMode === 'my_drive' ? 'my_drive' : 'shared_drive',
-                  parentLocalFolder: folderName,
+                  driveWorkspaceMode: driveMode,
+                  parentLocalFolder: teamState.selectedFolderPath || folderName,
                   actorMemberId: memberId,
                   actorDisplayName: memberId,
                 };
@@ -1448,7 +1458,7 @@ function activate(context) {
       );
       if (!eligible) {
         vscode.window.showWarningMessage(
-          'ベース生成 AI の Crossea クレジット利用（1.5倍レート）は Business プラン以上で利用可能です。'
+          'ベース生成 AI の Crossea クレジット利用は Business プラン以上で利用可能です。'
         );
         return;
       }
@@ -1467,7 +1477,7 @@ function activate(context) {
         const upd = await updateCloudProfile({
           hubOrigin,
           apiKey: savedKey,
-          baseAiEnabled: nextVal,
+          patch: { baseAiEnabled: nextVal },
         });
         if (!upd.ok) {
           isApplyingCloudProfile = true;
@@ -1493,7 +1503,7 @@ function activate(context) {
       await renderSidebar();
       if (nextVal) {
         vscode.window.showInformationMessage(
-          'クレジットを消費して Crossea IDE-ON 用生成 AI をベース AI で使用しています（1.5倍レート適用）'
+          'クレジットを消費して Crossea IDE-ON 用生成 AI をベース AI で使用しています'
         );
       }
     }),
@@ -2372,8 +2382,8 @@ function activate(context) {
           action: () => vscode.commands.executeCommand('crosseaIdeOn.exportGoogleDoc'),
         },
         {
-          label: '$(terminal) 全38カスタムコマンド検索（PC言語 ///・*** 註釈コピー）',
-          description: '8ジャンル38コマンドを QuickPick から1クリックコピー',
+          label: '$(terminal) 全42カスタムコマンド検索（PC言語 ///・*** 註釈コピー）',
+          description: '8ジャンル42コマンドを QuickPick から1クリックコピー',
           action: () => vscode.commands.executeCommand('crosseaIdeOn.openCommandPalette'),
         },
         {
@@ -2483,6 +2493,7 @@ function activate(context) {
             channel: 'internal',
             senderMemberId: selfMemberId,
             text: masked,
+            syncToGoogleChat: Boolean(parsedChat.isChatCommand),
           },
         });
         if (res.ok) {
@@ -2586,8 +2597,9 @@ function activate(context) {
         const { hubOrigin } = getConfig();
         // C-3 & Plan A: Compute real SHA-256 localFiles across single or multi-root workspace folders
         const folders = vscode.workspace.workspaceFolders || [];
-        const localFiles =
-          folders.length > 1
+        const localFiles = teamState.selectedFolderPath
+          ? collectLocalDriveManifestFiles(teamState.selectedFolderPath)
+          : folders.length > 1
             ? collectMultiRootDriveManifestFiles(folders)
             : collectLocalDriveManifestFiles(baseDirUri.fsPath);
         const res = await invokeHubTeamAction({

@@ -140,11 +140,11 @@ function renderSidebarHtml({
   const baseAiActiveBannerText =
     activeLocale === 'ja'
       ? 'クレジットを消費して Crossea IDE-ON 用生成 AI をベース AI で使用しています'
-      : 'Using Crossea IDE-ON Generative AI as Base AI (consuming credits at 1.5x rate)';
+      : 'Using Crossea IDE-ON Generative AI as Base AI';
   const baseAiLockedHint =
     activeLocale === 'ja'
-      ? 'Business プラン以上で利用可能（Free / Basic はグレーアウト・BYO / 1.5x レート）'
-      : 'Available on Business / Enterprise plans (BYO & 1.5x Base AI Gateway)';
+      ? 'Business プラン以上で利用可能'
+      : 'Available on Business / Enterprise plans';
   const teamRooms = Array.isArray(teamState?.rooms) ? teamState.rooms : [];
   const activeTeamId = String(teamState?.teamId || teamState?.projectId || '');
   const activeJoinUrl = String(teamState?.joinUrl || '');
@@ -1110,7 +1110,7 @@ function renderSidebarHtml({
         <hr class="divider" />
         <div class="row">
           <div>
-            <div class="title">${escapeHtml(activeLocale === 'ja' ? 'ベース生成 AI（Crossea クレジット 1.5x）' : 'Base Generative AI (1.5x Credits)')}</div>
+            <div class="title">${escapeHtml(activeLocale === 'ja' ? 'ベース生成 AI（Crossea クレジット利用）' : 'Base Generative AI (Crossea Credits)')}</div>
             <div class="muted">${escapeHtml(baseAiEligible ? (isBaseAiOn ? baseAiActiveBannerText : (activeLocale === 'ja' ? 'ON でベース生成 AI を Crossea クレジットで実行' : 'Toggle ON to delegate Base AI using Crossea credits')) : baseAiLockedHint)}</div>
           </div>
           <button
@@ -1120,7 +1120,7 @@ function renderSidebarHtml({
             aria-checked="${isBaseAiOn ? 'true' : 'false'}"
             class="switch ${isBaseAiOn ? 'is-on' : ''} ${baseAiEligible ? '' : 'is-locked'}"
             ${baseAiEligible ? '' : 'disabled aria-disabled="true"'}
-            title="${escapeHtml(baseAiEligible ? 'Business / Enterprise Base AI Gateway (1.5x)' : baseAiLockedHint)}"
+            title="${escapeHtml(baseAiEligible ? (activeLocale === 'ja' ? 'ベース生成 AI を Crossea クレジットで利用' : 'Use Crossea AI as Base AI') : baseAiLockedHint)}"
             aria-label="${escapeHtml(activeLocale === 'ja' ? 'ベース生成 AI を Crossea クレジットで使用' : 'Use Crossea AI as Base AI')}"
           >
             <span class="thumb"></span>
@@ -1171,8 +1171,8 @@ function renderSidebarHtml({
               autocomplete="off"
             />
             <select id="team-drive-mode-select" class="lang" aria-label="Drive Mode">
-              <option value="shared_drive">${escapeHtml(activeLocale === 'ja' ? '共有ドライブ優先' : 'Shared Drive')}</option>
-              <option value="my_drive">${escapeHtml(activeLocale === 'ja' ? 'マイドライブ' : 'My Drive')}</option>
+              <option value="shared_drive"${safeTeam.driveWorkspaceMode !== 'my_drive' ? ' selected' : ''}>${escapeHtml(activeLocale === 'ja' ? '共有ドライブ優先' : 'Shared Drive')}</option>
+              <option value="my_drive"${safeTeam.driveWorkspaceMode === 'my_drive' ? ' selected' : ''}>${escapeHtml(activeLocale === 'ja' ? 'マイドライブ' : 'My Drive')}</option>
             </select>
           </div>
           <div class="grid2">
@@ -1438,9 +1438,19 @@ function renderSidebarHtml({
     document.getElementById('shared-billing-btn')?.addEventListener('click', () => send('openSharedBillingAdmin'));
     document.getElementById('team-select-folder-btn')?.addEventListener('click', () => send('teamSelectFolder'));
     document.getElementById('team-room-select')?.addEventListener('change', (ev) => send('teamSwitchRoom', { teamId: ev.target.value }));
+    const teamIdInput = document.getElementById('team-id-input');
+    if (teamIdInput && typeof savedState.teamIdDraft === 'string' && savedState.teamIdDraft && !teamIdInput.value) {
+      teamIdInput.value = savedState.teamIdDraft;
+    }
+    teamIdInput?.addEventListener('input', () => {
+      const cur = (vscode.getState && vscode.getState()) || {};
+      if (vscode.setState) vscode.setState({ ...cur, teamIdDraft: String(teamIdInput.value || '') });
+    });
     document.getElementById('team-create-room-btn')?.addEventListener('click', () => {
-      const tid = document.getElementById('team-id-input')?.value || '';
+      const tid = teamIdInput?.value || '';
       const mode = document.getElementById('team-drive-mode-select')?.value || 'shared_drive';
+      const cur = (vscode.getState && vscode.getState()) || {};
+      if (vscode.setState) vscode.setState({ ...cur, teamIdDraft: '' });
       send('teamCreateRoom', { teamId: tid, driveWorkspaceMode: mode });
     });
     document.getElementById('team-copy-join-btn')?.addEventListener('click', () => {
@@ -1579,7 +1589,7 @@ function renderSidebarHtml({
             box.className = 'team-warn';
             box.setAttribute('role', 'alert');
             const strong = document.createElement('strong');
-            strong.textContent = ${JSON.stringify(t.teamCollisionWarnPrefix)} + ' (' + overlaps.length + ')';
+            strong.textContent = ${JSON.stringify(t.teamCollisionWarnPrefix).replace(/</g, '\\u003c')} + ' (' + overlaps.length + ')';
             box.appendChild(strong);
             overlaps.slice(0, 3).forEach((o) => {
               const line = document.createElement('div');
@@ -1601,6 +1611,37 @@ function renderSidebarHtml({
         }
         if (noticeEl && typeof msg.lastNotice === 'string') {
           noticeEl.textContent = msg.lastNotice;
+        }
+        const presenceWrap = document.getElementById('team-presence-wrap');
+        if (presenceWrap && Array.isArray(msg.presences)) {
+          presenceWrap.textContent = '';
+          if (msg.presences.length === 0) {
+            const p = document.createElement('p');
+            p.className = 'muted';
+            p.textContent = ${JSON.stringify(t.teamPresenceEmpty).replace(/</g, '\\u003c')};
+            presenceWrap.appendChild(p);
+          } else {
+            const ul = document.createElement('ul');
+            ul.className = 'team-list';
+            msg.presences.slice(0, 6).forEach((pr) => {
+              const li = document.createElement('li');
+              li.className = 'team-presence-item';
+              const dot = document.createElement('span');
+              dot.className = 'status-dot ' + (pr.activity === 'editing' ? 'status-ok' : 'status-warn');
+              dot.setAttribute('aria-hidden', 'true');
+              const nm = document.createElement('span');
+              nm.className = 'team-member';
+              nm.textContent = String(pr.displayName || pr.memberId || 'member');
+              const fp = document.createElement('code');
+              fp.className = 'team-path';
+              fp.textContent = String(pr.filePath || '') + (pr.startLine ? ':L' + pr.startLine : '');
+              li.appendChild(dot);
+              li.appendChild(nm);
+              li.appendChild(fp);
+              ul.appendChild(li);
+            });
+            presenceWrap.appendChild(ul);
+          }
         }
       }
     });

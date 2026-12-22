@@ -149,7 +149,7 @@
       },
       {
         "command": "crosseaIdeOn.toggleBaseAi",
-        "title": "Crossea IDE-ON: Toggle Base Generative AI Mode (Business+ 1.5x Credits)"
+        "title": "Crossea IDE-ON: Toggle Base Generative AI Mode (Business+)"
       },
       {
         "command": "crosseaIdeOn.openSharedBillingAdmin",
@@ -271,7 +271,7 @@
         "crosseaIdeOn.baseAiEnabled": {
           "type": "boolean",
           "default": false,
-          "description": "[Business / Enterprise Only] Use Crossea IDE-ON Generative AI as Base AI using Crossea credits (1.5x gateway multiplier). Greyed out on Free & Basic plans."
+          "description": "Use Crossea IDE-ON Generative AI as Base AI using Crossea credits (available on Business / Enterprise plans)."
         },
         "crosseaIdeOn.preset": {
           "type": "string",

@@ -117,3 +117,48 @@ test('v1.3.1: extension.js has zero undefined getApiKey() calls and syncs overvi
   assert.match(extSrc, /overview\.baseAiEnabled/);
   assert.match(extSrc, /cfg\.update\('baseAiEnabled'/);
 });
+
+test('v1.3.1 Control Panel strict regressions: clean user copy, patch.baseAiEnabled, Team room switcher & Google Chat sync', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const extSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'extension.js'), 'utf8');
+  const pkgSrc = fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8');
+
+  // 1. Zero internal copy (グレーアウト / BYO / 1.5x レート / 1.5倍レート) exposed to users
+  const freeJa = renderSidebarHtml({
+    nonce: 'cp1',
+    locale: 'ja',
+    baseAiEnabled: false,
+    overview: { ok: true, tierId: 'free', baseAiEligible: false, creditBalance: 50, monthlyCredits: 50 },
+    teamState: { driveWorkspaceMode: 'my_drive' },
+  });
+  assert.match(freeJa, /Business プラン以上で利用可能/);
+  assert.doesNotMatch(freeJa, /グレーアウト|BYO \/|1\.5x|1\.5倍/);
+  assert.match(freeJa, /value="my_drive" selected/);
+  assert.match(freeJa, /teamIdDraft/);
+
+  const freeEn = renderSidebarHtml({
+    nonce: 'cp2',
+    locale: 'en',
+    baseAiEnabled: false,
+    overview: { ok: true, tierId: 'free', baseAiEligible: false, creditBalance: 50, monthlyCredits: 50 },
+  });
+  assert.match(freeEn, /Available on Business \/ Enterprise plans/);
+  assert.doesNotMatch(freeEn, /Greyed out|BYO|1\.5x/);
+  assert.doesNotMatch(pkgSrc, /Greyed out|1\.5x/);
+
+  // 2. toggleBaseAi passes patch: { baseAiEnabled: nextVal } (not top-level baseAiEnabled)
+  assert.match(extSrc, /patch:\s*\{\s*baseAiEnabled:\s*nextVal\s*\}/);
+
+  // 3. /crossea-chat sets syncToGoogleChat: Boolean(parsedChat.isChatCommand)
+  assert.match(extSrc, /syncToGoogleChat:\s*Boolean\(parsedChat\.isChatCommand\)/);
+
+  // 4. resolveTeamProjectId honors explicit teamState.teamId before workspaceFolders[0]
+  const teamIdIdx = extSrc.indexOf('const explicitRoom = String(teamState.teamId');
+  const wsIdx = extSrc.indexOf('const folders = vscode.workspace.workspaceFolders', teamIdIdx);
+  assert.ok(teamIdIdx > 0 && wsIdx > teamIdIdx, 'resolveTeamProjectId must honor teamState.teamId first');
+
+  // 5. Command count updated to 42 (no stale 38)
+  assert.doesNotMatch(extSrc, /全38カスタムコマンド|8ジャンル38コマンド/);
+  assert.match(extSrc, /全42カスタムコマンド/);
+});
