@@ -10,3 +10,4 @@ PUBLISH-MARKETPLACE.md
 ANTIGRAVITY-PUBLISHING.md
 *.vsix
 .gitignore
+glama.json
