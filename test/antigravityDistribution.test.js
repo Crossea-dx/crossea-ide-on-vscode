@@ -46,12 +46,13 @@ test('VSIX ignore rules exclude antigravity-plugin and mcp-registry sources', ()
   assert.match(ignore, /^scripts\/\*\*$/m);
 });
 
-test('All 3 Antigravity CI/CD workflows exist', () => {
+test('All 4 marketplace & registry CI/CD workflows exist', () => {
   const wfDir = path.join(ROOT, '.github', 'workflows');
   for (const wf of [
     'publish-antigravity-release.yml',
     'publish-openvsx.yml',
     'publish-mcp-registry.yml',
+    'publish-vscode-marketplace.yml',
   ]) {
     assert.ok(fs.existsSync(path.join(wfDir, wf)), `Missing workflow: ${wf}`);
   }

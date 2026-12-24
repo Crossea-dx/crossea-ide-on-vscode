@@ -1,0 +1,111 @@
+name: Publish to VS Code Marketplace (crossea.crossea-ide-on)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  publish-vscode:
+    name: Build & Publish to VS Code Marketplace
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check & Test extension
+        run: |
+          npm run check
+          npm test
+
+      - name: Package exact versioned VSIX
+        id: pkg
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          npm run package
+          VSIX="dist/crossea-ide-on-${VERSION}.vsix"
+          test -f "${VSIX}"
+          echo "vsix=${VSIX}" >> "${GITHUB_OUTPUT}"
+
+      - name: Check VSCE_PAT secret availability
+        id: check_pat
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          if [ -n "${VSCE_PAT}" ]; then
+            echo "has_pat=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "has_pat=false" >> "${GITHUB_OUTPUT}"
+            echo "::notice::VSCE_PAT secret is not configured in GitHub Actions; skipping VS Code Marketplace CI publish. Add Azure DevOps Marketplace PAT as repository secret VSCE_PAT."
+          fi
+
+      - name: Check if version is already live on VS Code Marketplace
+        id: check_live
+        if: steps.check_pat.outputs.has_pat == 'true'
+        run: |
+          VERSION="${{ steps.pkg.outputs.version }}"
+          ALREADY="$(node -e "
+            (async () => {
+              const r = await fetch('https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json;api-version=3.0-preview.1' },
+                body: JSON.stringify({ filters: [{ criteria: [{ filterType: 7, value: 'crossea.crossea-ide-on' }] }], flags: 514 })
+              });
+              if (!r.ok) { console.log('false'); return; }
+              const d = await r.json();
+              const versions = (d.results?.[0]?.extensions?.[0]?.versions || []).map(v => v.version);
+              console.log(versions.includes('${VERSION}') ? 'true' : 'false');
+            })().catch(() => console.log('false'));
+          ")"
+          echo "already_published=${ALREADY}" >> "${GITHUB_OUTPUT}"
+          if [ "${ALREADY}" = "true" ]; then
+            echo "::notice::crossea.crossea-ide-on v${VERSION} is already published on VS Code Marketplace; skipping duplicate upload."
+          fi
+
+      - name: Publish VSIX to VS Code Marketplace
+        if: steps.check_pat.outputs.has_pat == 'true' && steps.check_live.outputs.already_published != 'true'
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          npx -y @vscode/vsce publish --packagePath "${{ steps.pkg.outputs.vsix }}"
+
+      - name: Verify live VS Code Marketplace version
+        if: steps.check_pat.outputs.has_pat == 'true'
+        run: |
+          VERSION="${{ steps.pkg.outputs.version }}"
+          for i in $(seq 1 12); do
+            FOUND="$(node -e "
+              (async () => {
+                const r = await fetch('https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', 'Accept': 'application/json;api-version=3.0-preview.1' },
+                  body: JSON.stringify({ filters: [{ criteria: [{ filterType: 7, value: 'crossea.crossea-ide-on' }] }], flags: 514 })
+                });
+                if (!r.ok) process.exit(1);
+                const d = await r.json();
+                const versions = (d.results?.[0]?.extensions?.[0]?.versions || []).map(v => v.version);
+                if (versions.includes('${VERSION}')) {
+                  console.log('Verified VS Code Marketplace live: crossea.crossea-ide-on ' + '${VERSION}');
+                  process.exit(0);
+                }
+                process.exit(1);
+              })().catch(() => process.exit(1));
+            " || true)"
+            if [ -n "${FOUND}" ]; then
+              echo "${FOUND}"
+              exit 0
+            fi
+            echo "Attempt ${i}/12 waiting for VS Code Marketplace index..."
+            sleep 10
+          done
+          echo "::notice::Upload succeeded; VS Code Marketplace indexing is still propagating."

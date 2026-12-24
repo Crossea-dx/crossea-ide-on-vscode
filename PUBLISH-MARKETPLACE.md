@@ -24,16 +24,25 @@ code --install-extension .\dist\crossea-ide-on-1.3.0.vsix
 
 ---
 
-## 2. VS Code Marketplace への公開（ユーザー操作）
+## 2. VS Code Marketplace への公開（GitHub Actions 自動公開 ＆ 手動公開）
 
+### 自動公開（推奨：タグ push で全 4 チャネル一括自動公開）
+1. [Azure DevOps](https://dev.azure.com/) の **User Settings → Personal Access Tokens → New Token** から以下で PAT を発行します：
+   - **Organization**: `All accessible organizations`
+   - **Scopes**: **Show all scopes → Marketplace → Manage** のみチェック
+2. GitHub リポジトリ `Crossea-dx/crossea-ide-on-vscode` の **Settings → Secrets and variables → Actions → New repository secret** に以下を登録します：
+   - **Name**: `VSCE_PAT`
+   - **Secret**: 発行した Azure DevOps PAT
+3. 以降は `v*` タグを push するだけで `.github/workflows/publish-vscode-marketplace.yml` が自動的に VSIX をビルドして VS Code Marketplace へ公開します（Actions タブから手動実行 `workflow_dispatch` も可能）。
+
+### 手動公開（フォールバック）
 1. **Microsoft / Azure DevOps パブリッシャー作成**（初回のみ）
    - [Visual Studio Marketplace Publisher Management](https://marketplace.visualstudio.com/manage) にログインし、Publisher ID `crossea` を作成します。
    - [Azure DevOps](https://dev.azure.com/) の User Settings → Personal Access Tokens から、Organization: `All accessible organizations`、Scope: `Marketplace -> Manage` の PAT を発行します。
-2. **公開コマンド実行**（Web UI から `dist\crossea-ide-on-1.3.0.vsix` をドラッグ＆ドロップ公開することも可能です）
+2. **公開コマンド実行**（Web UI から `dist\crossea-ide-on-<version>.vsix` をドラッグ＆ドロップ公開することも可能です）
    ```powershell
-   cd c:\dev\crossea-suite\crossea-ide-on-distribution\vscode-extension
    npx -y @vscode/vsce login crossea
-   npx -y @vscode/vsce publish --packagePath .\dist\crossea-ide-on-1.3.0.vsix
+   npx -y @vscode/vsce publish --packagePath .\dist\crossea-ide-on-1.3.12.vsix
    ```
 
 ---
