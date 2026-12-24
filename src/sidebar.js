@@ -125,7 +125,7 @@ function renderSidebarHtml({
   activeGenre = 'core',
   couponFeedback = null,
   teamState = null,
-  version = '1.3.12',
+  version = '1.4.0',
 }) {
   const { locale: activeLocale, dict: t } = getMessages(locale);
   const activePreset = normalizePreset(preset, 'balanced');

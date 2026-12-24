@@ -2,7 +2,7 @@
   "name": "crossea-ide-on",
   "displayName": "Crossea IDE-ON",
   "description": "AI writes your code. Crossea IDE-ON audits, ships, protects & operates it — 1 lightweight MCP extension for security/UI audits, safe DB/FTP deploy, ops defense, docs/video export & GA4 growth (0 tokens while OFF).",
-  "version": "1.3.12",
+  "version": "1.4.0",
   "publisher": "crossea",
   "license": "MIT",
   "homepage": "https://www.crossea.info/site/ide-on",

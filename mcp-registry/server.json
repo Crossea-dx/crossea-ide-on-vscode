@@ -3,7 +3,7 @@
   "name": "info.crossea/ide-on",
   "title": "Crossea IDE-ON",
   "description": "Audit, ship, protect & operate AI-built apps from your IDE: security, safe DB/FTP, ops & GA4.",
-  "version": "1.3.12",
+  "version": "1.4.0",
   "websiteUrl": "https://www.crossea.info/site/ide-on",
   "remotes": [
     {

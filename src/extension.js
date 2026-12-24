@@ -122,7 +122,7 @@ const SIDEBAR_VIEW_ID = 'crosseaIdeOn.controlPanel';
  * @param {import('vscode').ExtensionContext} context
  */
 function activate(context) {
-  const extensionVersion = String(context.extension?.packageJSON?.version || '1.3.12');
+  const extensionVersion = String(context.extension?.packageJSON?.version || '1.4.0');
   const teamProgressChannel = vscode.window.createOutputChannel('Crossea Team Progress');
   context.subscriptions.push(teamProgressChannel);
   let lastPolledTeamSeq = 0;
@@ -155,7 +155,7 @@ function activate(context) {
         : (await context.secrets.get(SECRET_STORAGE_KEY)) || '';
     const extVersion =
       (context.extension && context.extension.packageJSON && context.extension.packageJSON.version) ||
-      '1.3.12';
+      '1.4.0';
     antigravitySyncState = syncAntigravityBridge({
       extensionRoot: context.extensionPath || path.resolve(__dirname, '..'),
       endpointUrl,

@@ -585,7 +585,7 @@ test('package.json v1.2.97 declares all commands, editor context menu, preset & 
   const extSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'extension.js'), 'utf8');
 
   assert.equal(pkg.name, 'crossea-ide-on');
-  assert.equal(pkg.version, '1.3.12');
+  assert.equal(pkg.version, '1.4.0');
   assert.match(pkg.scripts.check, /src\/commandsCatalog\.js/);
   assert.match(pkg.scripts.check, /src\/trainingSessionCoach\.js/);
   assert.match(pkg.scripts.check, /src\/trainingGenerator\.js/);
@@ -1750,7 +1750,7 @@ test('v1.2.97 renderSidebarHtml renders token-proportional activity ledger (-3 c
     },
   });
 
-  assert.match(htmlDefault, /v1\.3\.1/);
+  assert.match(htmlDefault, /v1\.4\.0/);
   assert.match(htmlDefault, /-3 cr \(9\.4k tok\)/);
   assert.match(htmlDefault, /-1 cr \(850 tok\)/);
   assert.match(htmlDefault, /\+500 cr/);

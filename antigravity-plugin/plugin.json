@@ -1,7 +1,7 @@
 {
   "name": "crossea-ide-on",
   "displayName": "Crossea IDE-ON",
-  "version": "1.3.12",
+  "version": "1.4.0",
   "description": "Unified MCP gateway for all 15 multi-tenant Crossea Suite products (all features unlocked across plans), Crossea Team Action (Drive/Chat/Meet/Calendar/Docs), Adobe & Blender Reference Hub, Business+ Base AI Gateway (1.5x), and Crossea-Base runtime API SSOT.",
   "author": {
     "name": "Crossea Inc.",

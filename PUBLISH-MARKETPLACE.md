@@ -42,7 +42,7 @@ code --install-extension .\dist\crossea-ide-on-1.3.0.vsix
 2. **公開コマンド実行**（Web UI から `dist\crossea-ide-on-<version>.vsix` をドラッグ＆ドロップ公開することも可能です）
    ```powershell
    npx -y @vscode/vsce login crossea
-   npx -y @vscode/vsce publish --packagePath .\dist\crossea-ide-on-1.3.12.vsix
+   npx -y @vscode/vsce publish --packagePath .\dist\crossea-ide-on-1.4.0.vsix
    ```
 
 ---

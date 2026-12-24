@@ -19,5 +19,5 @@ Copy-Item "$SrcDir\assets\logo.svg" "$DstDir\assets\logo.svg" -Force
 Copy-Item "$SrcDir\skills\crossea-ide-on\SKILL.md" "$DstDir\skills\crossea-ide-on\SKILL.md" -Force
 Copy-Item "$SrcDir\rules\AGENTS.md" "$DstDir\rules\AGENTS.md" -Force
 
-Write-Host "[crossea-ide-on] Installed Antigravity plugin v1.3.12 to $DstDir"
+Write-Host "[crossea-ide-on] Installed Antigravity plugin v1.4.0 to $DstDir"
 Write-Host "Open Customizations -> Plugins -> crossea-ide-on to enable and sign in via OAuth 2.1."
