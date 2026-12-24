@@ -50,7 +50,7 @@ jobs:
         env:
           MCP_PRIVATE_KEY: ${{ secrets.MCP_REGISTRY_PRIVATE_KEY }}
         run: |
-          /tmp/mcp-publisher login dns --domain crossea.info
+          /tmp/mcp-publisher login http --domain crossea.info || /tmp/mcp-publisher login dns --domain crossea.info
           /tmp/mcp-publisher validate server.json
           /tmp/mcp-publisher publish
 
