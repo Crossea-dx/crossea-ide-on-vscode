@@ -32,6 +32,15 @@ const {
   mergeWorkspaceMcpConfig,
 } = require('./core');
 const { syncAntigravityBridge } = require('./antigravityBridge');
+const {
+  OAUTH_REFRESH_TOKEN_SECRET_KEY,
+  OAUTH_EXPIRES_AT_SECRET_KEY,
+  OAUTH_CLIENT_ID_SECRET_KEY,
+  isOAuthAccessToken,
+  isOAuthRefreshToken,
+  revokeOAuthToken,
+  resolveFreshBearerToken,
+} = require('./oauthRefresh');
 const { resolveLocale, detectSystemLocale, getMessages, getQuickActions } = require('./i18n');
 const {
   COMMAND_GENRE_IDS,
@@ -136,6 +145,7 @@ function activate(context) {
   const authStateManager = createAuthStateManager();
   const findingsByUri = new Map();
   let antigravitySyncState = null;
+  let inFlightOAuthRefresh = null;
 
   async function syncAntigravityNow(tokenOverride) {
     const { endpointUrl, alwaysOn } = getConfig();
@@ -156,6 +166,138 @@ function activate(context) {
       appName: vscode.env && vscode.env.appName ? vscode.env.appName : '',
     });
     return antigravitySyncState;
+  }
+
+  async function clearOAuthMetadata() {
+    await Promise.allSettled([
+      context.secrets.delete(OAUTH_REFRESH_TOKEN_SECRET_KEY),
+      context.secrets.delete(OAUTH_EXPIRES_AT_SECRET_KEY),
+      context.secrets.delete(OAUTH_CLIENT_ID_SECRET_KEY),
+    ]);
+  }
+
+  async function storeOAuthTokens({
+    accessToken = '',
+    refreshToken = '',
+    expiresIn = 0,
+    expiresAtMs = 0,
+    clientId = '',
+    clearStaleMetadata = false,
+  } = {}) {
+    const cleanAccess = String(accessToken || '').trim();
+    if (cleanAccess) {
+      await context.secrets.store(SECRET_STORAGE_KEY, cleanAccess);
+    }
+    if (cleanAccess && !isOAuthAccessToken(cleanAccess)) {
+      await clearOAuthMetadata();
+      return;
+    }
+    if (clearStaleMetadata && !isOAuthRefreshToken(refreshToken)) {
+      await clearOAuthMetadata();
+    }
+    if (isOAuthRefreshToken(refreshToken)) {
+      await context.secrets.store(OAUTH_REFRESH_TOKEN_SECRET_KEY, String(refreshToken).trim());
+    }
+    const rawExpMs = Number(expiresAtMs);
+    const rawExpIn = Number(expiresIn);
+    const computedExpiresAtMs =
+      Number.isFinite(rawExpMs) && rawExpMs > 0
+        ? Math.floor(rawExpMs)
+        : Number.isFinite(rawExpIn) && rawExpIn > 0
+          ? Math.floor(Date.now() + rawExpIn * 1000)
+          : 0;
+    if (computedExpiresAtMs > 0) {
+      await context.secrets.store(OAUTH_EXPIRES_AT_SECRET_KEY, String(computedExpiresAtMs));
+    }
+    const cleanClientId = String(clientId || '').trim();
+    if (cleanClientId) {
+      await context.secrets.store(OAUTH_CLIENT_ID_SECRET_KEY, cleanClientId);
+    }
+  }
+
+  async function getFreshBearerToken({ forceRefresh = false } = {}) {
+    const bearerToken = (await context.secrets.get(SECRET_STORAGE_KEY)) || '';
+    if (!bearerToken) {
+      return { ok: false, bearerToken: '', refreshed: false, error: 'missing_token' };
+    }
+    if (!isOAuthAccessToken(bearerToken)) {
+      return { ok: true, bearerToken, refreshed: false, error: null };
+    }
+    if (inFlightOAuthRefresh) {
+      return inFlightOAuthRefresh;
+    }
+
+    const runResolve = async () => {
+      const [refreshToken, expiresAtRaw, clientId] = await Promise.all([
+        context.secrets.get(OAUTH_REFRESH_TOKEN_SECRET_KEY),
+        context.secrets.get(OAUTH_EXPIRES_AT_SECRET_KEY),
+        context.secrets.get(OAUTH_CLIENT_ID_SECRET_KEY),
+      ]);
+      const { hubOrigin } = getConfig();
+      const expiresAtMs = expiresAtRaw ? Number(expiresAtRaw) : 0;
+      return resolveFreshBearerToken({
+        bearerToken,
+        refreshToken: refreshToken || '',
+        expiresAtMs,
+        clientId: clientId || '',
+        hubOrigin,
+        forceRefresh,
+        onRefreshed: async (newTokens) => {
+          await storeOAuthTokens({
+            accessToken: newTokens.accessToken,
+            refreshToken: newTokens.refreshToken,
+            expiresIn: newTokens.expiresIn,
+            expiresAtMs: newTokens.expiresAtMs,
+            clientId: clientId || '',
+          });
+          await syncAntigravityNow(newTokens.accessToken);
+          didChangeEmitter.fire();
+        },
+      });
+    };
+
+    const promise = runResolve();
+    inFlightOAuthRefresh = promise;
+    try {
+      return await promise;
+    } finally {
+      if (inFlightOAuthRefresh === promise) {
+        inFlightOAuthRefresh = null;
+      }
+    }
+  }
+
+  async function executeWithFreshBearerToken(hubCallFn) {
+    const initial = await getFreshBearerToken();
+    if (!initial.bearerToken) {
+      return { hasToken: false, bearerToken: '', result: null };
+    }
+    let activeToken = initial.bearerToken;
+    let result = await hubCallFn(activeToken);
+    const isHttp401 =
+      result &&
+      typeof result === 'object' &&
+      result.ok === false &&
+      (result.status === 401 || (result.error === 'unauthorized' && result.status !== 403));
+    if (isHttp401 && isOAuthAccessToken(activeToken)) {
+      const refreshed = await getFreshBearerToken({ forceRefresh: true });
+      if (refreshed.ok && refreshed.refreshed && refreshed.bearerToken) {
+        activeToken = refreshed.bearerToken;
+        result = await hubCallFn(activeToken);
+      }
+    }
+    return { hasToken: true, bearerToken: activeToken, result };
+  }
+
+  async function invokeHubTeamActionFresh({ toolName, args }) {
+    const { hubOrigin } = getConfig();
+    const { hasToken, result } = await executeWithFreshBearerToken((apiKey) =>
+      invokeHubTeamAction({ hubOrigin, apiKey, toolName, args })
+    );
+    if (!hasToken || !result) {
+      return { ok: false, error: 'missing_api_key' };
+    }
+    return result;
   }
 
   const getConfig = () => {
@@ -377,10 +519,7 @@ function activate(context) {
       await renderSidebar();
       return teamState;
     }
-    const { hubOrigin } = getConfig();
-    const res = await invokeHubTeamAction({
-      hubOrigin,
-      apiKey: savedKey,
+    const res = await invokeHubTeamActionFresh({
       toolName: 'ctm_get_team_board',
       args: { projectId },
     });
@@ -405,9 +544,7 @@ function activate(context) {
     } else if (!silent) {
       teamState.lastNotice = `Team sync fallback (${res.error || 'offline'})`;
     }
-    const roomsRes = await invokeHubTeamAction({
-      hubOrigin,
-      apiKey: savedKey,
+    const roomsRes = await invokeHubTeamActionFresh({
       toolName: 'ctm_manage_team_room',
       args: { operation: 'list_rooms' },
     });
@@ -470,10 +607,7 @@ function activate(context) {
       return;
     }
 
-    const { hubOrigin } = getConfig();
-    const res = await invokeHubTeamAction({
-      hubOrigin,
-      apiKey: savedKey,
+    const res = await invokeHubTeamActionFresh({
       toolName: 'ctm_update_presence',
       args: {
         projectId,
@@ -515,10 +649,10 @@ function activate(context) {
   }
 
   async function syncProfileToCloud(patch) {
-    const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
-    if (!savedKey) return;
     const { hubOrigin } = getConfig();
-    await updateCloudProfile({ hubOrigin, apiKey: savedKey, patch }).catch(() => {});
+    await executeWithFreshBearerToken((apiKey) =>
+      updateCloudProfile({ hubOrigin, apiKey, patch })
+    ).catch(() => {});
   }
 
   async function applyPresetSelection(nextPreset) {
@@ -607,16 +741,16 @@ function activate(context) {
 
   async function handleRedeemCoupon(rawCode) {
     const { dict: t } = getMessages(selectedLocale);
-    const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
-    if (!savedKey) {
+    const { hubOrigin } = getConfig();
+    const { hasToken, result: res } = await executeWithFreshBearerToken((apiKey) =>
+      redeemCoupon({ hubOrigin, apiKey, code: rawCode })
+    );
+    if (!hasToken || !res) {
       couponFeedback = { ok: false, message: t.couponNeedKeyError };
       await renderSidebar();
       vscode.window.showWarningMessage(t.couponNeedKeyError);
       return { ok: false, error: 'missing_api_key' };
     }
-
-    const { hubOrigin } = getConfig();
-    const res = await redeemCoupon({ hubOrigin, apiKey: savedKey, code: rawCode });
     if (!res.ok) {
       const detail =
         res.error === 'invalid_coupon_code'
@@ -652,7 +786,7 @@ function activate(context) {
         // so on-demand /crossea, /crossea-training, /crossea-ideation-coach & /crossea-session-report
         // remain callable from AI chat while Hub trims tools/list to ALWAYS_ON_META_TOOLS in standby mode.
         const { endpointUrl } = getConfig();
-        const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
+        const { bearerToken: savedKey } = await getFreshBearerToken();
         const headers = savedKey ? { Authorization: `Bearer ${savedKey}` } : undefined;
         if (typeof vscode.McpHttpServerDefinition === 'function') {
           return [
@@ -856,10 +990,7 @@ function activate(context) {
                   teamState = { ...teamState, teamId: nextTid, projectId: nextTid, lastNotice: `チーム切替: ${nextTid}` };
                   const apiKey = await context.secrets.get(SECRET_STORAGE_KEY);
                   if (apiKey) {
-                    const { hubOrigin } = getConfig();
-                    const roomRes = await invokeHubTeamAction({
-                      hubOrigin,
-                      apiKey,
+                    const roomRes = await invokeHubTeamActionFresh({
                       toolName: 'ctm_manage_team_room',
                       args: { operation: 'get_room', teamId: nextTid },
                     });
@@ -907,9 +1038,7 @@ function activate(context) {
                   actorDisplayName: memberId,
                 };
                 if (apiKey) {
-                  const res = await invokeHubTeamAction({
-                    hubOrigin,
-                    apiKey,
+                  const res = await invokeHubTeamActionFresh({
                     toolName: 'ctm_manage_team_room',
                     args: payload,
                   });
@@ -954,13 +1083,10 @@ function activate(context) {
               case 'teamApproveJoin':
               case 'teamRejectJoin': {
                 const apiKey = await context.secrets.get(SECRET_STORAGE_KEY);
-                const { hubOrigin } = getConfig();
                 const memberId = resolveCurrentTeamMemberId();
                 const op = msg.type === 'teamApproveJoin' ? 'approve_join' : 'reject_join';
                 if (apiKey && teamState.teamId && msg.requestId) {
-                  const res = await invokeHubTeamAction({
-                    hubOrigin,
-                    apiKey,
+                  const res = await invokeHubTeamActionFresh({
                     toolName: 'ctm_manage_team_room',
                     args: { operation: op, teamId: teamState.teamId, requestId: String(msg.requestId), actorMemberId: memberId },
                   });
@@ -1001,9 +1127,7 @@ function activate(context) {
                   vscode.window.showInformationMessage('先に「ルーム開設・Drive転送」を実行するとクラウド 4 者最新版判定が利用できます。');
                   break;
                 }
-                const res = await invokeHubTeamAction({
-                  hubOrigin,
-                  apiKey,
+                const res = await invokeHubTeamActionFresh({
                   toolName: 'ctm_bootstrap_triage',
                   args: { operation: 'analyze', teamId: teamState.teamId, localFiles },
                 });
@@ -1051,9 +1175,7 @@ function activate(context) {
                   break;
                 }
                 if (apiKey && teamState.teamId) {
-                  const res = await invokeHubTeamAction({
-                    hubOrigin,
-                    apiKey,
+                  const res = await invokeHubTeamActionFresh({
                     toolName: 'ctm_session_lifecycle',
                     args: {
                       operation: op,
@@ -1136,6 +1258,12 @@ function activate(context) {
             return;
           }
           let tokenToStore = parsed.apiKey || '';
+          let oauthMeta = {
+            refreshToken: parsed.refreshToken || '',
+            expiresIn: parsed.expiresIn || 0,
+            expiresAtMs: parsed.expiresAtMs || 0,
+            clientId: parsed.clientId || '',
+          };
           if (!tokenToStore && parsed.code) {
             const { hubOrigin } = getConfig();
             const exchanged = await exchangeAuthCode({
@@ -1148,8 +1276,21 @@ function activate(context) {
               return;
             }
             tokenToStore = exchanged.apiKey;
+            oauthMeta = {
+              refreshToken: exchanged.refreshToken || '',
+              expiresIn: exchanged.expiresIn || 0,
+              expiresAtMs: exchanged.expiresAtMs || 0,
+              clientId: exchanged.clientId || '',
+            };
           }
-          await context.secrets.store(SECRET_STORAGE_KEY, tokenToStore);
+          await storeOAuthTokens({
+            accessToken: tokenToStore,
+            refreshToken: oauthMeta.refreshToken,
+            expiresIn: oauthMeta.expiresIn,
+            expiresAtMs: oauthMeta.expiresAtMs,
+            clientId: oauthMeta.clientId,
+            clearStaleMetadata: true,
+          });
           const agSync = await syncAntigravityNow(tokenToStore);
           didChangeEmitter.fire();
           await refreshBalance({ notifyOnLow: false });
@@ -1202,7 +1343,7 @@ function activate(context) {
 
     let finalFindings = offlineFindings;
     if (includeServer) {
-      const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
+      const { bearerToken: savedKey } = await getFreshBearerToken();
       if (savedKey) {
         const { hubOrigin } = getConfig();
         const serverFindings = await fetchServerQuickAudit({
@@ -1322,8 +1463,10 @@ function activate(context) {
       trainingFocus: localTrainingFocus,
       baseAiEnabled: localBaseAiEnabled,
     } = getConfig();
-    const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
-    if (!savedKey) {
+    const { hasToken, bearerToken: activeKey, result: overview } = await executeWithFreshBearerToken(
+      (apiKey) => fetchBillingOverview({ hubOrigin, apiKey })
+    );
+    if (!hasToken || !overview) {
       latestOverview = null;
       lastNotifiedBillingState = 'ok';
       await syncAntigravityNow('');
@@ -1331,7 +1474,6 @@ function activate(context) {
       return;
     }
 
-    const overview = await fetchBillingOverview({ hubOrigin, apiKey: savedKey });
     latestOverview = overview;
 
     if (overview.ok && overview.profile) {
@@ -1378,7 +1520,7 @@ function activate(context) {
       }
     }
 
-    await syncAntigravityNow(savedKey);
+    await syncAntigravityNow(activeKey);
     applyStatusBar();
 
     if (
@@ -1542,14 +1684,15 @@ function activate(context) {
       } finally {
         isApplyingCloudProfile = false;
       }
-      const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
-      if (savedKey) {
-        const { hubOrigin } = getConfig();
-        const upd = await updateCloudProfile({
+      const { hubOrigin } = getConfig();
+      const { hasToken, result: upd } = await executeWithFreshBearerToken((apiKey) =>
+        updateCloudProfile({
           hubOrigin,
-          apiKey: savedKey,
+          apiKey,
           patch: { baseAiEnabled: nextVal },
-        });
+        })
+      );
+      if (hasToken && upd) {
         if (!upd.ok) {
           isApplyingCloudProfile = true;
           try {
@@ -1969,8 +2112,14 @@ function activate(context) {
       await vscode.workspace.fs.createDirectory(outDirUri);
 
       if (chosenFormat === 'google_docs' || chosenFormat === 'google_slides' || chosenFormat === 'google_sheets') {
-        const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
-        if (!savedKey) {
+        const { hasToken, result: apiRes } = await executeWithFreshBearerToken((apiKey) =>
+          exportToHubOfficeApi({
+            hubOrigin,
+            apiKey,
+            payload: { ...exportPayload, format: chosenFormat },
+          })
+        );
+        if (!hasToken || !apiRes) {
           const picked = await vscode.window.showWarningMessage(
             t.exportGoogleAuthNeeded,
             t.signInBrowserBtn,
@@ -1983,12 +2132,6 @@ function activate(context) {
           }
           return;
         }
-
-        const apiRes = await exportToHubOfficeApi({
-          hubOrigin,
-          apiKey: savedKey,
-          payload: { ...exportPayload, format: chosenFormat },
-        });
         if (apiRes.ok && (apiRes.webViewLink || apiRes.downloadUrl)) {
           const link = apiRes.webViewLink || apiRes.downloadUrl;
           await vscode.env.openExternal(vscode.Uri.parse(link));
@@ -2196,13 +2339,14 @@ function activate(context) {
           return;
         }
 
-        const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
-        if (savedKey) {
-          const apiRes = await exportToHubOfficeApi({
+        const { hasToken: hasExportToken, result: apiRes } = await executeWithFreshBearerToken((apiKey) =>
+          exportToHubOfficeApi({
             hubOrigin,
-            apiKey: savedKey,
+            apiKey,
             payload: { ...exportPayload, format: 'mp4' },
-          });
+          })
+        );
+        if (hasExportToken && apiRes) {
           if (apiRes.ok && apiRes.contentBase64) {
             await vscode.workspace.fs.writeFile(mp4Uri, Buffer.from(apiRes.contentBase64, 'base64'));
             vscode.window.showInformationMessage(`${t.exportSavedToast}.crossea-training/${mp4Name}`);
@@ -2350,7 +2494,7 @@ function activate(context) {
         },
       });
       if (!entered) return;
-      await context.secrets.store(SECRET_STORAGE_KEY, entered.trim());
+      await storeOAuthTokens({ accessToken: entered.trim(), clearStaleMetadata: true });
       await syncAntigravityNow(entered.trim());
       didChangeEmitter.fire();
       await refreshBalance({ notifyOnLow: false });
@@ -2367,7 +2511,41 @@ function activate(context) {
     }),
 
     vscode.commands.registerCommand('crosseaIdeOn.clearApiKey', async () => {
+      const { hubOrigin } = getConfig();
+      const [storedAccessToken, storedRefreshToken, storedClientId] = await Promise.all([
+        context.secrets.get(SECRET_STORAGE_KEY),
+        context.secrets.get(OAUTH_REFRESH_TOKEN_SECRET_KEY),
+        context.secrets.get(OAUTH_CLIENT_ID_SECRET_KEY),
+      ]);
+
+      // Best-effort RFC 7009 token revocation before clearing local secrets
+      const revocations = [];
+      if (isOAuthRefreshToken(storedRefreshToken)) {
+        revocations.push(
+          revokeOAuthToken({
+            hubOrigin,
+            token: storedRefreshToken,
+            tokenTypeHint: 'refresh_token',
+            clientId: storedClientId || '',
+          })
+        );
+      }
+      if (isOAuthAccessToken(storedAccessToken)) {
+        revocations.push(
+          revokeOAuthToken({
+            hubOrigin,
+            token: storedAccessToken,
+            tokenTypeHint: 'access_token',
+            clientId: storedClientId || '',
+          })
+        );
+      }
+      if (revocations.length > 0) {
+        await Promise.allSettled(revocations);
+      }
+
       await context.secrets.delete(SECRET_STORAGE_KEY);
+      await clearOAuthMetadata();
       latestOverview = null;
       lastNotifiedBillingState = 'ok';
       await syncAntigravityNow('');
@@ -2559,10 +2737,7 @@ function activate(context) {
       );
       const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
       if (savedKey) {
-        const { hubOrigin } = getConfig();
-        const res = await invokeHubTeamAction({
-          hubOrigin,
-          apiKey: savedKey,
+        const res = await invokeHubTeamActionFresh({
           toolName: 'ctm_post_chat_message',
           args: {
             projectId,
@@ -2625,10 +2800,7 @@ function activate(context) {
       const selfMemberId = resolveCurrentTeamMemberId();
       const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
       if (savedKey) {
-        const { hubOrigin } = getConfig();
-        const res = await invokeHubTeamAction({
-          hubOrigin,
-          apiKey: savedKey,
+        const res = await invokeHubTeamActionFresh({
           toolName: 'ctm_post_chat_message',
           args: {
             projectId,
@@ -2671,7 +2843,6 @@ function activate(context) {
       const { baseDirUri } = getWorkspaceBaseDirUri('');
       const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
       if (savedKey) {
-        const { hubOrigin } = getConfig();
         // C-3 & Plan A: Compute real SHA-256 localFiles across single or multi-root workspace folders
         const folders = vscode.workspace.workspaceFolders || [];
         const localFiles = teamState.selectedFolderPath
@@ -2679,9 +2850,7 @@ function activate(context) {
           : folders.length > 1
             ? collectMultiRootDriveManifestFiles(folders)
             : collectLocalDriveManifestFiles(baseDirUri.fsPath);
-        const res = await invokeHubTeamAction({
-          hubOrigin,
-          apiKey: savedKey,
+        const res = await invokeHubTeamActionFresh({
           toolName: 'ctm_sync_drive_manifest',
           args: {
             projectId,
@@ -2718,10 +2887,7 @@ function activate(context) {
       const selfMemberId = resolveCurrentTeamMemberId();
       const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
       if (savedKey) {
-        const { hubOrigin } = getConfig();
-        const res = await invokeHubTeamAction({
-          hubOrigin,
-          apiKey: savedKey,
+        const res = await invokeHubTeamActionFresh({
           toolName: 'ctm_resolve_merge_conflict',
           args: { projectId, action: 'list', actorMemberId: selfMemberId },
         });
@@ -2778,9 +2944,7 @@ function activate(context) {
           const fields = Array.isArray(chosen.conflict.conflictingFields)
             ? chosen.conflict.conflictingFields
             : [{ fieldPath: chosen.conflict.targetId }];
-          const resolveRes = await invokeHubTeamAction({
-            hubOrigin,
-            apiKey: savedKey,
+          const resolveRes = await invokeHubTeamActionFresh({
             toolName: 'ctm_resolve_merge_conflict',
             args: {
               projectId,
@@ -2801,9 +2965,7 @@ function activate(context) {
         }
 
         if (chosen.kind === 'rollback') {
-          const rbRes = await invokeHubTeamAction({
-            hubOrigin,
-            apiKey: savedKey,
+          const rbRes = await invokeHubTeamActionFresh({
             toolName: 'ctm_resolve_merge_conflict',
             args: {
               projectId,
@@ -2833,9 +2995,7 @@ function activate(context) {
             ? resolveMultiRootTeamPath(editor.document.fileName, folders).relativePath
             : normalizeTeamRelativePath(path.basename(editor.document.fileName || 'untitled.txt'));
           const safeCode = redactSnippetForTeam(editor.document.getText(), { maxChars: 24000 }).masked;
-          const expRes = await invokeHubTeamAction({
-            hubOrigin,
-            apiKey: savedKey,
+          const expRes = await invokeHubTeamActionFresh({
             toolName: 'ctm_explain_code_conflict',
             args: { projectId, filePath: rel, conflictedCode: safeCode, allowAi: true },
           });
@@ -2881,10 +3041,7 @@ function activate(context) {
       }
       const envExampleContent = envParts.join('\n\n');
       if (savedKey) {
-        const { hubOrigin } = getConfig();
-        const res = await invokeHubTeamAction({
-          hubOrigin,
-          apiKey: savedKey,
+        const res = await invokeHubTeamActionFresh({
           toolName: 'ctm_onboard_member_env',
           args: {
             projectId,
@@ -2928,7 +3085,6 @@ function activate(context) {
       const { baseDirUri } = getWorkspaceBaseDirUri('');
       const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
       if (savedKey) {
-        const { hubOrigin } = getConfig();
         // M-5 & Plan A: Feed real local Git branches + modified files across single or multi-root workspace folders
         const folders = vscode.workspace.workspaceFolders || [];
         const scanTargets = folders.length > 0 ? folders : [{ name: '', uri: baseDirUri }];
@@ -2952,9 +3108,7 @@ function activate(context) {
             });
           }
         }
-        const res = await invokeHubTeamAction({
-          hubOrigin,
-          apiKey: savedKey,
+        const res = await invokeHubTeamActionFresh({
           toolName: 'ctm_forecast_branch_overlap',
           args: { projectId, branches },
         });
@@ -2978,10 +3132,7 @@ function activate(context) {
       const selfMemberId = resolveCurrentTeamMemberId();
       const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
       if (savedKey) {
-        const { hubOrigin } = getConfig();
-        const res = await invokeHubTeamAction({
-          hubOrigin,
-          apiKey: savedKey,
+        const res = await invokeHubTeamActionFresh({
           toolName: 'ctm_generate_standup_and_handoff',
           args: { projectId, mode: 'handoff', memberId: selfMemberId },
         });
@@ -3027,10 +3178,7 @@ function activate(context) {
       }
       const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
       if (savedKey) {
-        const { hubOrigin } = getConfig();
-        const res = await invokeHubTeamAction({
-          hubOrigin,
-          apiKey: savedKey,
+        const res = await invokeHubTeamActionFresh({
           toolName: 'ctm_route_sos_help',
           args: { projectId, requesterMemberId: selfMemberId, summary },
         });
@@ -3107,7 +3255,6 @@ function activate(context) {
         vscode.window.showWarningMessage('Crossea Team: 横断プロジェクト管理にはサインイン（APIキー設定）が必要です。');
         return;
       }
-      const { hubOrigin } = getConfig();
 
       if (actionPick.action === 'link') {
         const targetProjectId = await vscode.window.showInputBox({
@@ -3125,9 +3272,7 @@ function activate(context) {
           { title: 'プロジェクト間の関係種別を選択', ignoreFocusOut: true }
         );
         if (!relPick) return;
-        const res = await invokeHubTeamAction({
-          hubOrigin,
-          apiKey: savedKey,
+        const res = await invokeHubTeamActionFresh({
           toolName: 'ctm_manage_project_links',
           args: {
             projectId,
@@ -3150,9 +3295,7 @@ function activate(context) {
       }
 
       if (actionPick.action === 'cross_board') {
-        const res = await invokeHubTeamAction({
-          hubOrigin,
-          apiKey: savedKey,
+        const res = await invokeHubTeamActionFresh({
           toolName: 'ctm_manage_project_links',
           args: { projectId, action: 'cross_board', actorMemberId: selfMemberId },
         });
@@ -3199,9 +3342,7 @@ function activate(context) {
           vscode.window.showErrorMessage('Zero-Secret Guard: 秘密情報が含まれているため送信を遮断しました。');
           return;
         }
-        const res = await invokeHubTeamAction({
-          hubOrigin,
-          apiKey: savedKey,
+        const res = await invokeHubTeamActionFresh({
           toolName: 'ctm_post_chat_message',
           args: {
             projectId,
@@ -3375,7 +3516,7 @@ function activate(context) {
         );
         return;
       }
-      const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
+      const { bearerToken: savedKey } = await getFreshBearerToken();
       const { hubOrigin } = getConfig();
       const blueprint = await fetchOrBuildTargetStandards({
         workspaceRoot: workspaceDir,

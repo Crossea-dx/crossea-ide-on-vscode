@@ -115,6 +115,7 @@ const INCLUDED_FILES = [
   'CHANGELOG.md',
   'LICENSE',
   'src/core.js',
+  'src/oauthRefresh.js',
   'src/antigravityBridge.js',
   'src/i18n.js',
   'src/commandsCatalog.js',

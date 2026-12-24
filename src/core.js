@@ -268,7 +268,17 @@ function parseAuthCallbackUri(uriLike, stateManager, now = Date.now()) {
   if (!isCrosseaBearerToken(key, { minLength: 16 })) {
     return { ok: false, error: 'invalid_api_key' };
   }
-  return { ok: true, apiKey: key };
+  const out = { ok: true, apiKey: key };
+  const refreshToken = String(params.get('refresh_token') || params.get('refreshToken') || '').trim();
+  const rawExpiresIn = Number(params.get('expires_in') ?? params.get('expiresIn') ?? 0);
+  const clientId = String(params.get('client_id') || params.get('clientId') || '').trim();
+  if (refreshToken) out.refreshToken = refreshToken;
+  if (Number.isFinite(rawExpiresIn) && rawExpiresIn > 0) {
+    out.expiresIn = Math.floor(rawExpiresIn);
+    out.expiresAtMs = now + Math.floor(rawExpiresIn) * 1000;
+  }
+  if (clientId) out.clientId = clientId;
+  return out;
 }
 
 /**
@@ -323,17 +333,30 @@ async function exchangeAuthCode({
         status: res.status,
       };
     }
-    const apiKey = String(data?.apiKey || data?.accessToken || '').trim();
+    const apiKey = String(data?.apiKey || data?.accessToken || data?.access_token || '').trim();
     if (!isCrosseaBearerToken(apiKey, { minLength: 16 })) {
       return { ok: false, error: 'invalid_api_key' };
     }
-    return {
+    const refreshToken = String(data?.refreshToken || data?.refresh_token || '').trim();
+    const rawExpiresIn = Number(data?.expiresIn ?? data?.expires_in ?? 0);
+    const expiresIn = Number.isFinite(rawExpiresIn) && rawExpiresIn > 0 ? Math.floor(rawExpiresIn) : 0;
+    const clientId = String(data?.clientId || data?.client_id || '').trim();
+    const tokenType = String(data?.tokenType || data?.token_type || '').trim();
+    const out = {
       ok: true,
       apiKey,
       keyId: data?.keyId ? String(data.keyId) : '',
       keyPrefix: data?.keyPrefix ? String(data.keyPrefix) : '',
       scopes: Array.isArray(data?.scopes) ? data.scopes.map(String) : [],
     };
+    if (refreshToken) out.refreshToken = refreshToken;
+    if (expiresIn > 0) {
+      out.expiresIn = expiresIn;
+      out.expiresAtMs = Date.now() + expiresIn * 1000;
+    }
+    if (clientId) out.clientId = clientId;
+    if (tokenType) out.tokenType = tokenType;
+    return out;
   } catch {
     return { ok: false, error: 'network_error' };
   } finally {
