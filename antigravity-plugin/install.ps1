@@ -1,4 +1,4 @@
-# /// [Crossea 註釈] Crossea IDE-ON 配布パッケージ（VS Code / Antigravity 拡張・サイドバー） — vscode-extension\antigravity-plugin\install.ps1
+﻿# /// [Crossea 註釈] Crossea IDE-ON 配布パッケージ（VS Code / Antigravity 拡張・サイドバー） — vscode-extension\antigravity-plugin\install.ps1
 # /// 役割: PowerShell 運用・CLI スクリプト（担当領域: 認証・OAuth・セッション・生成AI(Gemini/LLM)・プロンプト）
 # /// 主要定義: CLI/運用自動化エントリーポイント
 # *** 重要要件・データ連動・セキュリティ制約: 認証/テナント境界・署名検証(HMAC/CUP)をバイパスしない / 現行SDK(google-genai/@google/genai)とGemini 4規約(thinking_level)を遵守 ***
@@ -19,5 +19,5 @@ Copy-Item "$SrcDir\assets\logo.svg" "$DstDir\assets\logo.svg" -Force
 Copy-Item "$SrcDir\skills\crossea-ide-on\SKILL.md" "$DstDir\skills\crossea-ide-on\SKILL.md" -Force
 Copy-Item "$SrcDir\rules\AGENTS.md" "$DstDir\rules\AGENTS.md" -Force
 
-Write-Host "[crossea-ide-on] Installed Antigravity plugin v1.3.11 to $DstDir"
+Write-Host "[crossea-ide-on] Installed Antigravity plugin v1.3.12 to $DstDir"
 Write-Host "Open Customizations -> Plugins -> crossea-ide-on to enable and sign in via OAuth 2.1."

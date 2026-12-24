@@ -10,7 +10,7 @@ const {
   buildChangeOnlyAiDigest,
 } = require('../src/teamCollabClient');
 
-test('v1.3.11 Sidebar places Team Action panel ABOVE Training panel and includes Shared Credit Admin jump', () => {
+test('v1.3.12 Sidebar places Team Action panel ABOVE Training panel and includes Shared Credit Admin jump', () => {
   const html = renderSidebarHtml({
     nonce: 'testnonce123',
     locale: 'ja',
@@ -18,7 +18,7 @@ test('v1.3.11 Sidebar places Team Action panel ABOVE Training panel and includes
     baseAiEnabled: false,
     overview: { ok: true, tierId: 'free', planName: 'Free', creditBalance: 50, monthlyCredits: 50 },
     hasApiKey: true,
-    version: '1.3.11',
+    version: '1.3.12',
   });
   const teamIdx = html.indexOf('data-acc="team"');
   const trainingIdx = html.indexOf('data-acc="training"');
@@ -34,7 +34,7 @@ test('v1.3.11 Sidebar places Team Action panel ABOVE Training panel and includes
   assert.match(html, /id="team-calendar-btn"/);
 });
 
-test('v1.3.11 Base AI toggle is greyed out/disabled on Free & Basic, and displays persistent banner on Business+ when ON', () => {
+test('v1.3.12 Base AI toggle is greyed out/disabled on Free & Basic, and displays persistent banner on Business+ when ON', () => {
   for (const tier of ['free', 'builder', 'basic']) {
     const html = renderSidebarHtml({
       nonce: 'n1',
@@ -56,7 +56,7 @@ test('v1.3.11 Base AI toggle is greyed out/disabled on Free & Basic, and display
   assert.match(bizHtml, /クレジットを消費して Crossea IDE-ON 用生成 AI をベース AI で使用しています/);
 });
 
-test('v1.3.11 /crossea-chat parser, terminal progress formatter, change-only AI digest & shared billing URL work cleanly', async () => {
+test('v1.3.12 /crossea-chat parser, terminal progress formatter, change-only AI digest & shared billing URL work cleanly', async () => {
   const parsed = parseCrosseaChatCommand('/crossea-chat @tanaka API仕様を更新しました sk_live_secret1234567890');
   assert.equal(parsed.isChatCommand, true);
   assert.equal(parsed.targetUser, 'tanaka');
@@ -109,7 +109,7 @@ test('v1.3.11 /crossea-chat parser, terminal progress formatter, change-only AI 
   assert.equal(ov.sharedBillingAdminUrl, 'https://hub.crossea.info/billing/team');
 });
 
-test('v1.3.11: extension.js has zero undefined getApiKey() calls and syncs overview.baseAiEnabled', () => {
+test('v1.3.12: extension.js has zero undefined getApiKey() calls and syncs overview.baseAiEnabled', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const extSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'extension.js'), 'utf8');
@@ -118,7 +118,7 @@ test('v1.3.11: extension.js has zero undefined getApiKey() calls and syncs overv
   assert.match(extSrc, /cfg\.update\('baseAiEnabled'/);
 });
 
-test('v1.3.11 Control Panel strict regressions: clean user copy, patch.baseAiEnabled, Team room switcher & Google Chat sync', () => {
+test('v1.3.12 Control Panel strict regressions: clean user copy, patch.baseAiEnabled, Team room switcher & Google Chat sync', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const extSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'extension.js'), 'utf8');

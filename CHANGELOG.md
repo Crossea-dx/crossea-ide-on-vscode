@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.12 - 2026-12-24
+- **External Google & GitHub OAuth General Availability**: Opened Google Auth Platform to External / In-Production and registered `hub.crossea.info` GitHub OAuth Redirect URIs so any external user can sign in and provision an isolated Free tenant immediately via Google or GitHub.
+- **Seamless MCP OAuth 2.1 Login Gate (`GET /v1/oauth/authorize`)**: Unauthenticated browser sessions opening MCP OAuth 2.1 authorization now receive a strict-CSP Google / GitHub sign-in page that returns directly to the approval flow (instead of returning raw 401 JSON), while preserving fail-closed 401/400 enforcement for JSON APIs and untrusted redirect URIs.
+- **Google Connector Lifetime Cap Monitoring, Client Separation & Restricted Scope Minimization**: Added Zero-PII lifetime unique-user cap counting and idempotent threshold alerts (`connector.oauth_cap_alert` at 50/80/90/95/100 users), dedicated `GOOGLE_CONNECTOR_OAUTH_CLIENT_ID` support, and opt-in isolation for restricted Gmail scopes (`include_restricted=true`).
+- **Synchronized v1.3.12 Distribution**: Bumped Crossea Hub, VS Code Extension (`crossea.crossea-ide-on`), Open VSX package, Official Antigravity Plugin, and Official MCP Registry (`info.crossea/ide-on`) to `v1.3.12`.
+
+## 1.3.11 - 2026-12-22
+- **Control Panel & Distribution Sync (`v1.3.11`)**: Hardened RFC 7591 DCR callbacks, added `glama.json` verification metadata, improved `/ide-on/ide-auth` browser handoff, and synced Control Panel UX across VS Code, Antigravity, and Official MCP Registry.
+
 ## 1.3.0 - 2026-12-21
 - **All 15 Multi-Tenant Products Live**: Full multi-tenant SaaS rollout across Plan / Create / Ship / Protect / Grow including **Crossea Team** (`ctm_*`, 25 collaboration tools), **Crossea Growth**, **Crossea Visual**, **Crossea Motion**, **Crossea Tube**, **Crossea Translate**, **Crossea Editor**, **Crossea CMS**, **Crossea PM**, **Crossea Mind**, **Crossea Project**, **Crossea Ops & Shield**, **Crossea DB**, and **Crossea FTP**.
 - **Crossea-Base 3-Layer Foundation**: Runtime signed ETag manifest (`/api/v1/base/manifest`), role-based AI model resolution (`resolveModel`), Gemini 4 guardrails, 7-state hybrid billing (`metered_active` / `metered_alert_80`), and automated cross-suite Drift Gate.
