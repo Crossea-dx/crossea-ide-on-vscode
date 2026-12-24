@@ -127,6 +127,7 @@ const INCLUDED_FILES = [
   'src/hitlApproval.js',
   'src/slashSkills.js',
   'src/contextImport.js',
+  'src/buildStandards.js',
   'src/sidebar.js',
   'src/extension.js',
   'assets/icon.png',

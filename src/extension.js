@@ -100,6 +100,10 @@ const {
   expandSkillPrompt,
 } = require('./slashSkills');
 const { importWorkspaceContextPreferences } = require('./contextImport');
+const {
+  fetchOrBuildTargetStandards,
+  applyBuildStandardsToWorkspace,
+} = require('./buildStandards');
 
 const MCP_PROVIDER_ID = 'crossea.ide-on';
 const SIDEBAR_VIEW_ID = 'crosseaIdeOn.controlPanel';
@@ -3315,6 +3319,44 @@ function activate(context) {
       );
       if (choice === 'ファイルを開く') {
         const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(res.profilePath));
+        await vscode.window.showTextDocument(doc);
+      }
+    }),
+
+    vscode.commands.registerCommand('crossea.applyBuildStandards', async () => {
+      const editor = vscode.window.activeTextEditor;
+      const { baseDirUri } = getWorkspaceBaseDirUri(editor?.document?.fileName || '');
+      const workspaceDir = baseDirUri && baseDirUri.fsPath ? baseDirUri.fsPath : '';
+      if (!workspaceDir) {
+        vscode.window.showWarningMessage(
+          'Crossea Build Standards: ワークスペースフォルダを開いてから実行してください。'
+        );
+        return;
+      }
+      const savedKey = await context.secrets.get(SECRET_STORAGE_KEY);
+      const { hubOrigin } = getConfig();
+      const blueprint = await fetchOrBuildTargetStandards({
+        workspaceRoot: workspaceDir,
+        hubOrigin,
+        bearerToken: savedKey || '',
+      });
+      const applied = applyBuildStandardsToWorkspace(workspaceDir, blueprint, {
+        updateAgentsMd: false,
+      });
+      const modeLabel = applied.source === 'hub_live' ? 'Hub Live SSOT' : 'Offline Fallback';
+      const choice = await vscode.window.showInformationMessage(
+        `Crossea Build Standards (${modeLabel}): ${applied.projectType} / ${applied.language} 向けに最新 TIPS ${applied.tipsCount} 件を .crossea/build-standards.md へ適用しました。`,
+        'ファイルを開く',
+        'AGENTS.md にもリンク追記'
+      );
+      if (choice === 'AGENTS.md にもリンク追記') {
+        applyBuildStandardsToWorkspace(workspaceDir, blueprint, { updateAgentsMd: true });
+        vscode.window.showInformationMessage(
+          'Crossea Build Standards: AGENTS.md へ .crossea/build-standards.md の参照リンクを追記しました。'
+        );
+      }
+      if (choice === 'ファイルを開く' || choice === 'AGENTS.md にもリンク追記') {
+        const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(applied.writtenPath));
         await vscode.window.showTextDocument(doc);
       }
     }),

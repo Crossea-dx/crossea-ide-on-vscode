@@ -123,10 +123,10 @@ test('HITL Approval: discovers pending receipts across db/ftp/home, updates atom
 test('Slash Skills: built-in starter skills, custom save/override/delete, secret guard, and variable expansion', () => {
   const wsDir = makeTempDir('crossea-skills-ws-');
   try {
-    assert.equal(BUILTIN_SLASH_SKILLS.length, 4);
+    assert.equal(BUILTIN_SLASH_SKILLS.length, 5);
     assert.deepEqual(
       BUILTIN_SLASH_SKILLS.map((s) => s.slash),
-      ['/ops-audit', '/motion-outline', '/suikou-review', '/google-freshness']
+      ['/ops-audit', '/motion-outline', '/suikou-review', '/google-freshness', '/apply-build-standards']
     );
     assert.equal(normalizeSlashName('Release-Check'), '/release-check');
     assert.equal(normalizeSlashName('bad name!'), null);
@@ -141,7 +141,7 @@ test('Slash Skills: built-in starter skills, custom save/override/delete, secret
     });
     assert.equal(saved.ok, true);
     assert.equal(saved.skill.slash, '/release-check');
-    assert.equal(saved.totalSkills, 5);
+    assert.equal(saved.totalSkills, 6);
 
     const all = loadSlashSkills(wsDir);
     const custom = all.find((s) => s.slash === '/release-check');
@@ -166,7 +166,7 @@ test('Slash Skills: built-in starter skills, custom save/override/delete, secret
     // Delete custom skill
     const del = deleteSlashSkill(wsDir, '/release-check');
     assert.equal(del.ok, true);
-    assert.equal(loadSlashSkills(wsDir).length, 4);
+    assert.equal(loadSlashSkills(wsDir).length, 5);
   } finally {
     fs.rmSync(wsDir, { recursive: true, force: true });
   }

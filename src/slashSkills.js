@@ -54,6 +54,16 @@ const BUILTIN_SLASH_SKILLS = Object.freeze([
       '/crossea cid_google_freshness_brief を実行して、最新の Google 公式アップデート、@google/genai・google-genai 最新バージョン、および Gemini 4 規約ドリフト有無をデプロイ前確認してください。',
     source: 'builtin',
   }),
+  Object.freeze({
+    slash: '/apply-build-standards',
+    title: 'Apply Latest Reference & Google TIPS to Target Workspace',
+    category: 'ship',
+    description:
+      'Auto-detect target stack, pull live Google Reference SSOT & latest TIPS, and persist .crossea/build-standards.md.',
+    prompt:
+      '/crossea ide_get_target_build_blueprint を実行してワークスペース（{{workspace}}）の技術スタックに最適化した最新 Google SDK（@google/genai・google-genai）・Gemini 4 / Gemma 4 規約・最新 TIPS を取得し、.crossea/build-standards.md へ適用してください。',
+    source: 'builtin',
+  }),
 ]);
 
 /**
