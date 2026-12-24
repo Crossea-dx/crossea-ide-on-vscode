@@ -12,6 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write
 
     steps:
       - name: Checkout repository
@@ -37,21 +38,8 @@ jobs:
           test -f "${VSIX}"
           echo "vsix=${VSIX}" >> "${GITHUB_OUTPUT}"
 
-      - name: Check VSCE_PAT secret availability
-        id: check_pat
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: |
-          if [ -n "${VSCE_PAT}" ]; then
-            echo "has_pat=true" >> "${GITHUB_OUTPUT}"
-          else
-            echo "has_pat=false" >> "${GITHUB_OUTPUT}"
-            echo "::notice::VSCE_PAT secret is not configured in GitHub Actions; skipping VS Code Marketplace CI publish. Add Azure DevOps Marketplace PAT as repository secret VSCE_PAT."
-          fi
-
       - name: Check if version is already live on VS Code Marketplace
         id: check_live
-        if: steps.check_pat.outputs.has_pat == 'true'
         run: |
           VERSION="${{ steps.pkg.outputs.version }}"
           ALREADY="$(node -e "
@@ -72,15 +60,20 @@ jobs:
             echo "::notice::crossea.crossea-ide-on v${VERSION} is already published on VS Code Marketplace; skipping duplicate upload."
           fi
 
-      - name: Publish VSIX to VS Code Marketplace
-        if: steps.check_pat.outputs.has_pat == 'true' && steps.check_live.outputs.already_published != 'true'
+      - name: Publish VSIX to VS Code Marketplace (OIDC Trusted Publishing, PAT fallback)
+        if: steps.check_live.outputs.already_published != 'true'
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: |
-          npx -y @vscode/vsce publish --packagePath "${{ steps.pkg.outputs.vsix }}"
+          if [ -n "${VSCE_PAT}" ]; then
+            echo "Publishing via VSCE_PAT secret..."
+            npx -y @vscode/vsce@latest publish --packagePath "${{ steps.pkg.outputs.vsix }}"
+          else
+            echo "Publishing via Visual Studio Marketplace OIDC Trusted Publishing (--oidc)..."
+            npx -y @vscode/vsce@latest publish --oidc --packagePath "${{ steps.pkg.outputs.vsix }}"
+          fi
 
       - name: Verify live VS Code Marketplace version
-        if: steps.check_pat.outputs.has_pat == 'true'
         run: |
           VERSION="${{ steps.pkg.outputs.version }}"
           for i in $(seq 1 12); do
