@@ -121,6 +121,7 @@ function renderSidebarHtml({
   overview = null,
   recentActivity = null,
   hasApiKey = false,
+  antigravitySync = null,
   activeGenre = 'core',
   couponFeedback = null,
   teamState = null,
@@ -1082,6 +1083,20 @@ function renderSidebarHtml({
         : ''
     }
 
+    ${
+      !hasApiKey
+        ? `<section id="quick-oauth-hero" class="card" style="border-color: var(--accent);">
+      <div class="title" style="margin-bottom: 4px;">${escapeHtml(activeLocale === 'ja' ? '1クリック OAuth で即接続' : '1-Click OAuth Connect')}</div>
+      <p class="muted" style="margin: 0 0 8px 0;">${escapeHtml(
+        activeLocale === 'ja'
+          ? 'ブラウザで承認するだけで Antigravity へ自動接続（コード入力・再起動不要）。無料枠・Reference Hub (0 cr) からすぐ試せます。'
+          : 'Approve once in your browser to auto-connect Antigravity (no code copy-paste, no restart). Starts free with 0-credit Reference Hub.'
+      )}</p>
+      <button id="hero-signin-btn" type="button" class="btn btn-primary">${escapeHtml(t.signInBrowserBtn)}</button>
+    </section>`
+        : ''
+    }
+
     ${detectedProjectBanner}
 
     <details class="acc-card" data-acc="status" open>
@@ -1111,6 +1126,26 @@ function renderSidebarHtml({
           </button>
         </div>
         <p class="muted">${escapeHtml(alwaysOn ? t.descOn : t.descOff)}</p>
+        ${
+          antigravitySync && antigravitySync.synced
+            ? `<div class="row" style="margin-top: 6px;">
+          <span class="muted">${escapeHtml(activeLocale === 'ja' ? 'Antigravity 連動' : 'Antigravity Sync')}</span>
+          <span id="antigravity-sync-pill" class="pill ${antigravitySync.mode === 'active' ? 'pill-on' : 'pill-off'}">${escapeHtml(
+            antigravitySync.mode === 'active'
+              ? activeLocale === 'ja'
+                ? '自動連動 ON'
+                : 'Auto-Synced ON'
+              : antigravitySync.mode === 'standby'
+                ? activeLocale === 'ja'
+                  ? 'スタンバイ (0 cr)'
+                  : 'Standby (0 cr)'
+                : activeLocale === 'ja'
+                  ? 'サインイン待ち'
+                  : 'Sign-In Needed'
+          )}</span>
+        </div>`
+            : ''
+        }
         <hr class="divider" />
         <div class="row">
           <div>
@@ -1305,7 +1340,7 @@ function renderSidebarHtml({
       </div>
     </details>
 
-    <details class="acc-card" data-acc="balance">
+    <details class="acc-card" data-acc="balance"${!hasApiKey || (overview && overview.ok && overview.billingState && overview.billingState !== 'ok') ? ' open' : ''}>
       <summary class="acc-summary">
         <span class="acc-left"><span class="acc-chevron">▶</span><span>${escapeHtml(t.balanceTitle)}</span></span>
         <span class="acc-right"><span class="pill ${overview && overview.ok ? 'pill-on' : 'pill-off'}">${escapeHtml(remainingText)}</span></span>
@@ -1491,6 +1526,7 @@ function renderSidebarHtml({
     });
     document.getElementById('apply-recommended-btn')?.addEventListener('click', () => send('applyRecommendedPreset'));
     document.getElementById('audit-file-btn')?.addEventListener('click', () => send('auditActiveFile'));
+    document.getElementById('hero-signin-btn')?.addEventListener('click', () => send('signInBrowser'));
     document.getElementById('signin-browser-btn')?.addEventListener('click', () => send('signInBrowser'));
     document.getElementById('refresh-btn')?.addEventListener('click', () => send('refreshBalance'));
     document.getElementById('charge-btn')?.addEventListener('click', () => send('openTopUp'));

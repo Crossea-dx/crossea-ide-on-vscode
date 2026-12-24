@@ -31,6 +31,7 @@ const {
   formatStatusBarState,
   mergeWorkspaceMcpConfig,
 } = require('./core');
+const { syncAntigravityBridge } = require('./antigravityBridge');
 const { resolveLocale, detectSystemLocale, getMessages, getQuickActions } = require('./i18n');
 const {
   COMMAND_GENRE_IDS,
@@ -134,6 +135,28 @@ function activate(context) {
   let cachedGitUser = '';
   const authStateManager = createAuthStateManager();
   const findingsByUri = new Map();
+  let antigravitySyncState = null;
+
+  async function syncAntigravityNow(tokenOverride) {
+    const { endpointUrl, alwaysOn } = getConfig();
+    const token =
+      tokenOverride !== undefined
+        ? tokenOverride
+        : (await context.secrets.get(SECRET_STORAGE_KEY)) || '';
+    const extVersion =
+      (context.extension && context.extension.packageJSON && context.extension.packageJSON.version) ||
+      '1.3.12';
+    antigravitySyncState = syncAntigravityBridge({
+      extensionRoot: context.extensionPath || path.resolve(__dirname, '..'),
+      endpointUrl,
+      token,
+      alwaysOn,
+      version: extVersion,
+      uriScheme: vscode.env && vscode.env.uriScheme ? vscode.env.uriScheme : '',
+      appName: vscode.env && vscode.env.appName ? vscode.env.appName : '',
+    });
+    return antigravitySyncState;
+  }
 
   const getConfig = () => {
     const cfg = vscode.workspace.getConfiguration('crosseaIdeOn');
@@ -320,6 +343,7 @@ function activate(context) {
       overview: latestOverview,
       recentActivity: latestOverview && latestOverview.ok ? latestOverview.recentActivity : [],
       hasApiKey,
+      antigravitySync: antigravitySyncState,
       activeGenre: activeCommandGenre,
       couponFeedback,
       teamState,
@@ -1126,10 +1150,19 @@ function activate(context) {
             tokenToStore = exchanged.apiKey;
           }
           await context.secrets.store(SECRET_STORAGE_KEY, tokenToStore);
+          const agSync = await syncAntigravityNow(tokenToStore);
           didChangeEmitter.fire();
           await refreshBalance({ notifyOnLow: false });
           await refreshTeamBoard({ silent: true });
-          vscode.window.showInformationMessage(t.signInSuccessToast);
+          if (agSync && agSync.synced && agSync.tokenAttached) {
+            vscode.window.showInformationMessage(
+              selectedLocale === 'ja'
+                ? 'Crossea IDE-ON にサインインし、Antigravity へ自動接続しました（再起動不要ですぐ使えます）。'
+                : 'Signed in to Crossea IDE-ON and auto-connected to Antigravity (ready immediately, no restart needed).'
+            );
+          } else {
+            vscode.window.showInformationMessage(t.signInSuccessToast);
+          }
         },
       })
     );
@@ -1293,6 +1326,7 @@ function activate(context) {
     if (!savedKey) {
       latestOverview = null;
       lastNotifiedBillingState = 'ok';
+      await syncAntigravityNow('');
       applyStatusBar();
       return;
     }
@@ -1344,6 +1378,7 @@ function activate(context) {
       }
     }
 
+    await syncAntigravityNow(savedKey);
     applyStatusBar();
 
     if (
@@ -1476,6 +1511,7 @@ function activate(context) {
       } finally {
         isApplyingCloudProfile = false;
       }
+      await syncAntigravityNow();
       didChangeEmitter.fire();
       applyStatusBar();
       await renderSidebar();
@@ -2315,6 +2351,7 @@ function activate(context) {
       });
       if (!entered) return;
       await context.secrets.store(SECRET_STORAGE_KEY, entered.trim());
+      await syncAntigravityNow(entered.trim());
       didChangeEmitter.fire();
       await refreshBalance({ notifyOnLow: false });
       await refreshTeamBoard({ silent: true });
@@ -2333,9 +2370,14 @@ function activate(context) {
       await context.secrets.delete(SECRET_STORAGE_KEY);
       latestOverview = null;
       lastNotifiedBillingState = 'ok';
+      await syncAntigravityNow('');
       didChangeEmitter.fire();
       applyStatusBar();
-      vscode.window.showInformationMessage('保存済みの Crossea API キーを削除しました（OAuth 2.1 モードに戻りました）。');
+      vscode.window.showInformationMessage(
+        selectedLocale === 'ja'
+          ? 'Crossea IDE-ON からサインアウトしました（OS キーチェーンと Antigravity 接続トークンを安全に削除しました）。'
+          : 'Signed out of Crossea IDE-ON (credentials cleared from OS Keychain and Antigravity).'
+      );
     }),
 
     vscode.commands.registerCommand('crosseaIdeOn.configureWorkspaceMcp', async () => {
@@ -2454,8 +2496,8 @@ function activate(context) {
       ];
       if (!hasKey) {
         items.unshift({
-          label: '$(sign-in) 1クリックでサインイン（ブラウザ認証 → OS キーチェーン自動保存）',
-          description: `${hubOrigin}/ide-on/ide-auth`,
+          label: '$(sign-in) 1クリック OAuth サインイン（Antigravity 自動接続・コード入力不要）',
+          description: 'ブラウザ承認だけで即利用開始',
           action: () => vscode.commands.executeCommand('crosseaIdeOn.signInBrowser'),
         });
         items.push({
@@ -3414,6 +3456,7 @@ function activate(context) {
 
     vscode.workspace.onDidChangeConfiguration((ev) => {
       if (ev.affectsConfiguration('crosseaIdeOn') && !isApplyingCloudProfile) {
+        syncAntigravityNow().catch(() => {});
         didChangeEmitter.fire();
         schedulePolling();
         applyStatusBar();
