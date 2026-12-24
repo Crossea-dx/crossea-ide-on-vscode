@@ -880,7 +880,7 @@ function redactSecretsZdr(text) {
   out = out.replace(/\bghp_[0-9A-Za-z]{20,}\b/g, '[REDACTED]');
   out = out.replace(/\bgithub_pat_[0-9A-Za-z_]{20,}\b/g, '[REDACTED]');
   out = out.replace(/\bAKIA[0-9A-Z]{16}\b/g, '[REDACTED]');
-  out = out.replace(/\btdc_live_[0-9A-Za-z_\-]{8,}\b/g, '[REDACTED]');
+  out = out.replace(/\btdc_(?:live|oat)_[0-9A-Za-z_\-]{8,}\b/g, '[REDACTED]');
   // 3. Inline password / api_key / secret / token literal assignments
   out = out.replace(
     /\b([A-Za-z0-9_]*(?:password|passwd|api_?key|secret|token)[A-Za-z0-9_]*)\s*([=:])\s*(['"`])((?:\\.|(?!\3)[^\\\r\n]){4,})\3/gi,
@@ -3179,7 +3179,7 @@ async function fetchCloudTrainingEnrichment({
   fetchImpl = globalThis.fetch,
 } = {}) {
   const token = String(apiKey || '').trim();
-  if (!token || !token.startsWith('tdc_live_') || typeof fetchImpl !== 'function') {
+  if (!token || (!token.startsWith('tdc_live_') && !token.startsWith('tdc_oat_')) || typeof fetchImpl !== 'function') {
     return null;
   }
   const { hubOrigin: safeOrigin } = resolveTrustedEndpoint(`${hubOrigin || ''}/v1/ide-on/mcp`);

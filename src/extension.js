@@ -23,6 +23,8 @@ const {
   createAuthStateManager,
   buildBrowserSignInUrl,
   parseAuthCallbackUri,
+  exchangeAuthCode,
+  isCrosseaBearerToken,
   fetchBillingOverview,
   updateCloudProfile,
   redeemCoupon,
@@ -87,6 +89,17 @@ const {
   formatTeamTerminalLine,
   buildChangeOnlyAiDigest,
 } = require('./teamCollabClient');
+const {
+  listApprovalReceipts,
+  decideApprovalReceipt,
+  formatApprovalQuickPickItem,
+} = require('./hitlApproval');
+const {
+  loadSlashSkills,
+  saveSlashSkill,
+  expandSkillPrompt,
+} = require('./slashSkills');
+const { importWorkspaceContextPreferences } = require('./contextImport');
 
 const MCP_PROVIDER_ID = 'crossea.ide-on';
 const SIDEBAR_VIEW_ID = 'crosseaIdeOn.controlPanel';
@@ -728,7 +741,7 @@ function activate(context) {
                 break;
               case 'setLocale':
                 selectedLocale = resolveLocale(msg.locale);
-                await renderSidebar();
+                applyStatusBar();
                 break;
               case 'redeemCoupon':
                 await handleRedeemCoupon(msg.code);
@@ -1080,7 +1093,7 @@ function activate(context) {
     );
   }
 
-  // 1c. 1-Click Browser Sign-In URI Handler (<scheme>://crossea.crossea-ide-on/auth?key=tdc_live_...&state=...)
+  // 1c. 1-Click Browser Sign-In URI Handler (<scheme>://crossea.crossea-ide-on/auth?code=idec_...&state=...)
   if (vscode.window && typeof vscode.window.registerUriHandler === 'function') {
     context.subscriptions.push(
       vscode.window.registerUriHandler({
@@ -1094,7 +1107,21 @@ function activate(context) {
             vscode.window.showErrorMessage(t.signInInvalidToast);
             return;
           }
-          await context.secrets.store(SECRET_STORAGE_KEY, parsed.apiKey);
+          let tokenToStore = parsed.apiKey || '';
+          if (!tokenToStore && parsed.code) {
+            const { hubOrigin } = getConfig();
+            const exchanged = await exchangeAuthCode({
+              hubOrigin,
+              code: parsed.code,
+              state: parsed.state,
+            });
+            if (!exchanged.ok || !exchanged.apiKey) {
+              vscode.window.showErrorMessage(t.signInInvalidToast);
+              return;
+            }
+            tokenToStore = exchanged.apiKey;
+          }
+          await context.secrets.store(SECRET_STORAGE_KEY, tokenToStore);
           didChangeEmitter.fire();
           await refreshBalance({ notifyOnLow: false });
           await refreshTeamBoard({ silent: true });
@@ -1234,7 +1261,7 @@ function activate(context) {
 
   function applyStatusBar() {
     const { alwaysOn, hubOrigin } = getConfig();
-    const view = formatStatusBarState(latestOverview, hubOrigin, { alwaysOn });
+    const view = formatStatusBarState(latestOverview, hubOrigin, { alwaysOn, locale: selectedLocale });
     statusBarItem.text = view.text;
     statusBarItem.tooltip = view.tooltip;
     if (view.tone === 'error') {
@@ -2271,13 +2298,13 @@ function activate(context) {
     vscode.commands.registerCommand('crosseaIdeOn.setApiKey', async () => {
       const entered = await vscode.window.showInputBox({
         title: 'Crossea IDE-ON 統一 API キーを OS キーチェーンへ保存',
-        prompt: 'hub.crossea.info で発行した tdc_live_* キーを入力してください（設定ファイルへ平文保存しません）',
+        prompt: 'hub.crossea.info で発行した tdc_live_* キーまたは OAuth 2.1 トークン（tdc_oat_*）を入力してください（設定ファイルへ平文保存しません）',
         password: true,
         ignoreFocusOut: true,
         validateInput: (val) => {
           const clean = String(val || '').trim();
-          if (!clean.startsWith('tdc_live_') || clean.length < 16) {
-            return 'tdc_live_ で始まる Crossea API キーを入力してください。';
+          if (!isCrosseaBearerToken(clean, { minLength: 16 })) {
+            return 'tdc_live_ または tdc_oat_ で始まる Crossea トークンを入力してください。';
           }
           return null;
         },
@@ -3145,6 +3172,150 @@ function activate(context) {
           return;
         }
         vscode.window.showWarningMessage(`Crossea Team: ${formatTeamApiError(res, '横断チャット送信失敗')}`);
+      }
+    }),
+
+    vscode.commands.registerCommand('crossea.hitlApprovals', async () => {
+      const workspaceDirs = (vscode.workspace.workspaceFolders || [])
+        .map((f) => f.uri && f.uri.fsPath)
+        .filter(Boolean);
+      const pending = listApprovalReceipts({ workspaceDirs });
+      if (pending.length === 0) {
+        vscode.window.showInformationMessage(
+          'Crossea HITL: 承認待ちのレシートはありません（.crossea-db / .crossea-ftp / ~/.crossea/approvals）。'
+        );
+        return;
+      }
+      const picked = await vscode.window.showQuickPick(
+        pending.map((r) => formatApprovalQuickPickItem(r)),
+        {
+          title: `Crossea IDE-ON: 1-Tap HITL Approvals (${pending.length} pending)`,
+          placeHolder: '承認または却下する実行計画レシートを選択してください',
+          ignoreFocusOut: true,
+        }
+      );
+      if (!picked || !picked.receipt) return;
+      const r = picked.receipt;
+      const choice = await vscode.window.showInformationMessage(
+        `[${r.riskLevel.toUpperCase()}] ${r.source} (${r.action}${r.target ? ` -> ${r.target}` : ''}): ${r.summary}`,
+        { modal: true },
+        'Approve (1-Tap)',
+        'Reject'
+      );
+      if (choice !== 'Approve (1-Tap)' && choice !== 'Reject') return;
+      const decision = choice === 'Approve (1-Tap)' ? 'approved' : 'rejected';
+      const actor = resolveCurrentTeamMemberId();
+      const res = decideApprovalReceipt(r.filePath, { decision, actor });
+      if (!res.ok) {
+        vscode.window.showErrorMessage(`Crossea HITL: 処理失敗 (${res.error}) — ${res.message || ''}`);
+        return;
+      }
+      vscode.window.showInformationMessage(
+        `Crossea HITL: レシート ${r.receiptId} を ${decision.toUpperCase()} として記録しました（0o600 原子更新）。`
+      );
+    }),
+
+    vscode.commands.registerCommand('crossea.runSlashSkill', async (prefilledSlash) => {
+      const editor = vscode.window.activeTextEditor;
+      const { baseDirUri, projectName } = getWorkspaceBaseDirUri(editor?.document?.fileName || '');
+      const workspaceDir = baseDirUri && baseDirUri.fsPath ? baseDirUri.fsPath : '';
+      const skills = loadSlashSkills(workspaceDir);
+      let chosen = null;
+      if (typeof prefilledSlash === 'string' && prefilledSlash.trim()) {
+        chosen = skills.find((s) => s.slash === prefilledSlash.trim().toLowerCase()) || null;
+      }
+      if (!chosen) {
+        const pick = await vscode.window.showQuickPick(
+          skills.map((s) => ({
+            label: `${s.slash} — ${s.title}`,
+            description: `[${s.source}] ${s.category}`,
+            detail: s.description || s.prompt.slice(0, 140),
+            skill: s,
+          })),
+          {
+            title: 'Crossea IDE-ON: 1-Click Slash Skills',
+            placeHolder: '実行するスラッシュスキルを選択してください',
+            ignoreFocusOut: true,
+          }
+        );
+        if (!pick || !pick.skill) return;
+        chosen = pick.skill;
+      }
+      const activeFile = editor?.document?.fileName
+        ? path.relative(workspaceDir || process.cwd(), editor.document.fileName) || path.basename(editor.document.fileName)
+        : '';
+      const selection =
+        editor && editor.selection && !editor.selection.isEmpty
+          ? editor.document.getText(editor.selection).slice(0, 1000)
+          : '';
+      const expanded = expandSkillPrompt(chosen, {
+        activeFile,
+        selection,
+        workspaceName: projectName,
+      });
+      await executeQuickActionPrompt(expanded);
+    }),
+
+    vscode.commands.registerCommand('crossea.saveSlashSkill', async () => {
+      const editor = vscode.window.activeTextEditor;
+      const { baseDirUri } = getWorkspaceBaseDirUri(editor?.document?.fileName || '');
+      const workspaceDir = baseDirUri && baseDirUri.fsPath ? baseDirUri.fsPath : '';
+      if (!workspaceDir) {
+        vscode.window.showWarningMessage('Crossea Slash Skills: ワークスペースフォルダを開いてから保存してください。');
+        return;
+      }
+      const slash = await vscode.window.showInputBox({
+        title: 'Save Custom Slash Skill (1/3)',
+        prompt: 'スラッシュコマンド名を入力してください（例: /release-check）',
+        placeHolder: '/release-check',
+        ignoreFocusOut: true,
+      });
+      if (!slash) return;
+      const title = await vscode.window.showInputBox({
+        title: 'Save Custom Slash Skill (2/3)',
+        prompt: 'スキルの表示タイトルを入力してください',
+        value: slash.replace(/^\//, ''),
+        ignoreFocusOut: true,
+      });
+      if (title === undefined) return;
+      const prompt = await vscode.window.showInputBox({
+        title: 'Save Custom Slash Skill (3/3)',
+        prompt: 'プロンプト本文（{{file}}, {{selection}}, {{workspace}} が使えます）',
+        placeHolder: '/crossea {{file}} のリリース前チェックを実行してください',
+        ignoreFocusOut: true,
+      });
+      if (!prompt) return;
+      const res = saveSlashSkill(workspaceDir, { slash, title, prompt });
+      if (!res.ok) {
+        vscode.window.showErrorMessage(`Crossea Slash Skills: 保存失敗 (${res.error}) — ${res.message || ''}`);
+        return;
+      }
+      vscode.window.showInformationMessage(
+        `Crossea Slash Skills: ${res.skill.slash} を .crossea/skills.json へ保存しました（全 ${res.totalSkills} 件）。`
+      );
+    }),
+
+    vscode.commands.registerCommand('crossea.importContextPreferences', async () => {
+      const editor = vscode.window.activeTextEditor;
+      const { baseDirUri, projectName } = getWorkspaceBaseDirUri(editor?.document?.fileName || '');
+      const workspaceDir = baseDirUri && baseDirUri.fsPath ? baseDirUri.fsPath : '';
+      if (!workspaceDir) {
+        vscode.window.showWarningMessage('Crossea Context Import: ワークスペースフォルダを開いてから実行してください。');
+        return;
+      }
+      const res = importWorkspaceContextPreferences(workspaceDir, { workspaceName: projectName });
+      if (!res.ok) {
+        vscode.window.showErrorMessage(`Crossea Context Import: 取り込み失敗 — ${res.message || res.error}`);
+        return;
+      }
+      const s = res.profile.summary;
+      const choice = await vscode.window.showInformationMessage(
+        `Crossea Context Import: ${s.sourceCount} ファイルから ${s.totalRules} ルール（セキュリティ ${s.securityRules} / デザイン色 ${s.designColors}）を .crossea/project-profile.json へ取り込みました。`,
+        'ファイルを開く'
+      );
+      if (choice === 'ファイルを開く') {
+        const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(res.profilePath));
+        await vscode.window.showTextDocument(doc);
       }
     }),
 

@@ -5,12 +5,27 @@
 /*** 重要要件・データ連動・セキュリティ制約: 課金/残高操作は Fail-Closed・冪等性・監査ログ整合を維持 / 認証/テナント境界・署名検証(HMAC/CUP)をバイパスしない / 外部入力/URL/パスの検証・タイムアウト・秘匿情報非露出を厳守 ***/
 
 const crypto = require('node:crypto');
+const { getMessages } = require('./i18n');
 
 const DEFAULT_ENDPOINT = 'https://hub.crossea.info/v1/ide-on/mcp';
 const DEFAULT_HUB_ORIGIN = 'https://hub.crossea.info';
 const GUIDE_URL = 'https://www.crossea.info/site/ide-on';
 const SECRET_STORAGE_KEY = 'crosseaIdeOn.apiKey';
 const AUTH_STATE_TTL_MS = 10 * 60 * 1000;
+const AUTH_EXCHANGE_CODE_PATTERN = /^idec_[A-Za-z0-9_-]{24,128}$/;
+
+/**
+ * Validate whether a Bearer token is a Crossea scoped API key (`tdc_live_*`)
+ * or a Shared Core OAuth 2.1 access token (`tdc_oat_*`).
+ * @param {unknown} rawToken
+ * @param {{ minLength?: number }} [opts]
+ * @returns {boolean}
+ */
+function isCrosseaBearerToken(rawToken, { minLength = 10 } = {}) {
+  const token = String(rawToken || '').trim();
+  if (token.length < minLength) return false;
+  return token.startsWith('tdc_live_') || token.startsWith('tdc_oat_');
+}
 
 const VALID_PRESETS = ['balanced', 'web_craft', 'mobile_app', 'native_game', 'ai_gemini4'];
 const VALID_PRESET_SET = new Set(VALID_PRESETS);
@@ -236,15 +251,94 @@ function parseAuthCallbackUri(uriLike, stateManager, now = Date.now()) {
   }
   const params = new URLSearchParams(String(uriLike?.query || ''));
   const state = String(params.get('state') || '').trim();
+  const code = String(params.get('code') || '').trim();
   const key = String(params.get('key') || '').trim();
 
   if (!stateManager || !stateManager.consumeState(state, now)) {
     return { ok: false, error: 'invalid_or_expired_state' };
   }
-  if (!key.startsWith('tdc_live_') || key.length < 16) {
+  // Preferred: short-lived single-use exchange code (`?code=idec_...`) exchanged over HTTPS POST
+  if (code) {
+    if (!AUTH_EXCHANGE_CODE_PATTERN.test(code)) {
+      return { ok: false, error: 'invalid_auth_code' };
+    }
+    return { ok: true, code, state };
+  }
+  // Legacy fallback for older Hub versions (`?key=tdc_live_*` or `?key=tdc_oat_*`)
+  if (!isCrosseaBearerToken(key, { minLength: 16 })) {
     return { ok: false, error: 'invalid_api_key' };
   }
   return { ok: true, apiKey: key };
+}
+
+/**
+ * Exchange a short-lived single-use IDE auth code (`idec_*`) for a Bearer token via Crossea Hub.
+ * @param {object} params
+ * @param {string} [params.hubOrigin]
+ * @param {string} params.code
+ * @param {string} [params.state]
+ * @param {string} [params.redirectUri]
+ * @param {typeof fetch} [params.fetchImpl]
+ */
+async function exchangeAuthCode({
+  hubOrigin = DEFAULT_HUB_ORIGIN,
+  code,
+  state = '',
+  redirectUri = '',
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const cleanCode = String(code || '').trim();
+  if (!AUTH_EXCHANGE_CODE_PATTERN.test(cleanCode)) {
+    return { ok: false, error: 'invalid_auth_code' };
+  }
+  const { hubOrigin: safeOrigin } = resolveTrustedEndpoint(`${hubOrigin || DEFAULT_HUB_ORIGIN}/v1/ide-on/mcp`);
+  if (typeof fetchImpl !== 'function') {
+    return { ok: false, error: 'fetch_unavailable' };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const payload = { code: cleanCode };
+    if (String(state || '').trim()) {
+      payload.state = String(state).trim();
+    }
+    if (String(redirectUri || '').trim()) {
+      payload.redirectUri = String(redirectUri).trim();
+    }
+    const res = await fetchImpl(`${safeOrigin}/api/v1/ide-on/ide-auth/exchange`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: String(data?.error || data?.detail || `http_${res.status}`),
+        status: res.status,
+      };
+    }
+    const apiKey = String(data?.apiKey || data?.accessToken || '').trim();
+    if (!isCrosseaBearerToken(apiKey, { minLength: 16 })) {
+      return { ok: false, error: 'invalid_api_key' };
+    }
+    return {
+      ok: true,
+      apiKey,
+      keyId: data?.keyId ? String(data.keyId) : '',
+      keyPrefix: data?.keyPrefix ? String(data.keyPrefix) : '',
+      scopes: Array.isArray(data?.scopes) ? data.scopes.map(String) : [],
+    };
+  } catch {
+    return { ok: false, error: 'network_error' };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -257,7 +351,7 @@ function parseAuthCallbackUri(uriLike, stateManager, now = Date.now()) {
 async function fetchBillingOverview({ hubOrigin, apiKey, fetchImpl = globalThis.fetch }) {
   const { hubOrigin: safeOrigin } = resolveTrustedEndpoint(`${hubOrigin}/v1/ide-on/mcp`);
   const token = String(apiKey || '').trim();
-  if (!token || !token.startsWith('tdc_live_')) {
+  if (!isCrosseaBearerToken(token)) {
     return { ok: false, error: 'invalid_api_key' };
   }
   if (typeof fetchImpl !== 'function') {
@@ -385,7 +479,7 @@ async function fetchBillingOverview({ hubOrigin, apiKey, fetchImpl = globalThis.
 async function updateCloudProfile({ hubOrigin, apiKey, patch = {}, fetchImpl = globalThis.fetch }) {
   const { hubOrigin: safeOrigin } = resolveTrustedEndpoint(`${hubOrigin}/v1/ide-on/mcp`);
   const token = String(apiKey || '').trim();
-  if (!token || !token.startsWith('tdc_live_')) {
+  if (!isCrosseaBearerToken(token)) {
     return { ok: false, error: 'invalid_api_key' };
   }
   if (typeof fetchImpl !== 'function') {
@@ -519,7 +613,7 @@ async function redeemCoupon({
 
   const { hubOrigin: safeOrigin } = resolveTrustedEndpoint(`${hubOrigin || DEFAULT_HUB_ORIGIN}/v1/ide-on/mcp`);
   const token = String(apiKey || '').trim();
-  if (!token || !token.startsWith('tdc_live_')) {
+  if (!isCrosseaBearerToken(token)) {
     return {
       ok: false,
       code: normalizedCode,
@@ -652,27 +746,35 @@ async function redeemCoupon({
   }
 }
 
+function interpolateTemplate(template, vars = {}) {
+  return String(template || '').replace(/\{([a-zA-Z0-9_]+)\}/g, (_m, k) =>
+    Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : ''
+  );
+}
+
 /**
  * Format VS Code status bar text, tooltip, and severity tone from billing overview.
+ * Routes all user-visible text through i18n (defaults to 'ja' when opts.locale is omitted).
  * @param {object | null} overview
  * @param {string} hubOrigin
+ * @param {{ alwaysOn?: boolean, locale?: string }} [opts]
  */
 function formatStatusBarState(overview, hubOrigin = DEFAULT_HUB_ORIGIN, opts = {}) {
   const urls = buildPortalUrls(hubOrigin);
+  const { dict: t } = getMessages(opts && opts.locale ? opts.locale : 'ja');
+
   if (opts && opts.alwaysOn === false) {
     return {
-      text: '$(circle-slash) Crossea: OFF (/crossea)',
-      tooltip:
-        'Crossea IDE-ON 常時接続は OFF（スタンバイ）です。\nチャットで /crossea と入力すればいつでも会話形式で作業できます。',
+      text: t.statusBarOffText,
+      tooltip: t.statusBarOffTooltip,
       tone: 'default',
       pricingUrl: urls.pricingUrl,
     };
   }
   if (!overview) {
     return {
-      text: '$(cloud) Crossea IDE-ON',
-      tooltip:
-        'Crossea IDE-ON Unified MCP Gateway (OAuth 2.1 自動登録済み)\nクリックして接続ハブ・料金・残高表示設定を開きます。',
+      text: t.statusBarUnauthText,
+      tooltip: t.statusBarUnauthTooltip,
       tone: 'default',
       pricingUrl: urls.pricingUrl,
     };
@@ -680,8 +782,8 @@ function formatStatusBarState(overview, hubOrigin = DEFAULT_HUB_ORIGIN, opts = {
   if (!overview.ok) {
     const reasonText =
       overview.error === 'unauthorized'
-        ? 'API キーが無効または失効しています。クリックして再設定してください。'
-        : 'Crossea Hub への残高照会に失敗しました。クリックして再試行できます。';
+        ? t.statusBarErrUnauthorizedTooltip
+        : t.statusBarErrNetworkTooltip;
     return {
       text: '$(warning) Crossea IDE-ON',
       tooltip: reasonText,
@@ -694,13 +796,12 @@ function formatStatusBarState(overview, hubOrigin = DEFAULT_HUB_ORIGIN, opts = {
   const bal = overview.creditBalance;
   const quota = overview.monthlyCredits;
   const state = overview.billingState;
+  const vars = { tier, bal, quota, tools: Number(overview.activeToolCount || 0) };
 
   if (state === 'subscription_inactive') {
     return {
-      text: '$(error) Crossea: 決済確認（1クリック再開）',
-      tooltip:
-        `プラン: ${tier} / ご契約ステータスが停止中またはお支払い確認待ちです。\n` +
-        'クリックして請求管理・お支払い確認を開いてください（再開後、IDE 再起動なしで即利用できます）。',
+      text: interpolateTemplate(t.statusBarInactiveText, vars),
+      tooltip: interpolateTemplate(t.statusBarInactiveTooltip, vars),
       tone: 'error',
       pricingUrl: overview.pricingUrl || buildPortalUrls(hubOrigin, { reason: 'subscription_inactive' }).pricingUrl,
     };
@@ -708,11 +809,8 @@ function formatStatusBarState(overview, hubOrigin = DEFAULT_HUB_ORIGIN, opts = {
 
   if (state === 'quota_exceeded' || bal <= 0) {
     return {
-      text: `$(error) Crossea: 0/${quota} cr（1クリック購入）`,
-      tooltip:
-        `プラン: ${tier} / クレジット残高 0 / ${quota} cr\n` +
-        'クリックして追加クレジット購入またはプラン変更（決済完了後、IDE 再起動なしで即再開）。\n' +
-        '※設定・残高確認・検索・バックアップ復元は 0 cr で常時無料です。',
+      text: interpolateTemplate(t.statusBarQuotaExceededText, vars),
+      tooltip: interpolateTemplate(t.statusBarQuotaExceededTooltip, vars),
       tone: 'error',
       pricingUrl: overview.pricingUrl || buildPortalUrls(hubOrigin, { reason: 'quota_exceeded' }).pricingUrl,
     };
@@ -720,20 +818,16 @@ function formatStatusBarState(overview, hubOrigin = DEFAULT_HUB_ORIGIN, opts = {
 
   if (state === 'low_balance') {
     return {
-      text: `$(warning) Crossea: 残り ${bal}/${quota} cr（チャージ）`,
-      tooltip:
-        `プラン: ${tier} / クレジット残高が少なくなっています（残り ${bal} / ${quota} cr）\n` +
-        'クリックして 1クリック追加購入・プラン変更（決済後、IDE 再起動なしで即反映）。',
+      text: interpolateTemplate(t.statusBarLowBalanceText, vars),
+      tooltip: interpolateTemplate(t.statusBarLowBalanceTooltip, vars),
       tone: 'warning',
       pricingUrl: overview.pricingUrl || buildPortalUrls(hubOrigin, { reason: 'low_balance' }).pricingUrl,
     };
   }
 
   return {
-    text: `$(shield) Crossea: ${tier} ${bal}/${quota} cr`,
-    tooltip:
-      `Crossea IDE-ON 接続中（プラン: ${tier} / 残高 ${bal} / ${quota} cr / 有効ツール: ${overview.activeToolCount}）\n` +
-      'クリックして接続ハブ・料金・残高更新メニューを開きます。',
+    text: interpolateTemplate(t.statusBarConnectedText, vars),
+    tooltip: interpolateTemplate(t.statusBarConnectedTooltip, vars),
     tone: 'default',
     pricingUrl: overview.pricingUrl || urls.pricingUrl,
   };
@@ -775,10 +869,12 @@ module.exports = {
   GUIDE_URL,
   SECRET_STORAGE_KEY,
   AUTH_STATE_TTL_MS,
+  AUTH_EXCHANGE_CODE_PATTERN,
   VALID_PRESETS,
   VALID_TRAINING_LEVELS,
   VALID_TRAINING_FOCUSES,
   COUPON_CODE_PATTERN,
+  isCrosseaBearerToken,
   normalizePreset,
   normalizeTrainingLevel,
   normalizeTrainingFocus,
@@ -788,6 +884,7 @@ module.exports = {
   createAuthStateManager,
   buildBrowserSignInUrl,
   parseAuthCallbackUri,
+  exchangeAuthCode,
   fetchBillingOverview,
   updateCloudProfile,
   redeemCoupon,

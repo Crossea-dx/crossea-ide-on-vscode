@@ -1,4 +1,7 @@
 dist/
+*.vsix
+antigravity-plugin/dist/*.zip
+antigravity-plugin/dist/*.zip.sha256
 node_modules/
 .env
 .env.*

@@ -59,7 +59,7 @@
   "main": "./src/extension.js",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "check": "node --check src/core.js && node --check src/i18n.js && node --check src/commandsCatalog.js && node --check src/projectDetector.js && node --check src/diagnostics.js && node --check src/trainingCurriculum.js && node --check src/trainingSessionCoach.js && node --check src/trainingGenerator.js && node --check src/officeExporter.js && node --check src/teamCollabClient.js && node --check src/sidebar.js && node --check src/extension.js",
+    "check": "node --check src/core.js && node --check src/i18n.js && node --check src/commandsCatalog.js && node --check src/projectDetector.js && node --check src/diagnostics.js && node --check src/trainingCurriculum.js && node --check src/trainingSessionCoach.js && node --check src/trainingGenerator.js && node --check src/officeExporter.js && node --check src/teamCollabClient.js && node --check src/hitlApproval.js && node --check src/slashSkills.js && node --check src/contextImport.js && node --check src/sidebar.js && node --check src/extension.js",
     "package": "node scripts/package-vsix.mjs",
     "package:antigravity": "python antigravity-plugin/package-plugin.py",
     "validate:mcp-registry": "node mcp-registry/validate-server-json.mjs",
@@ -242,6 +242,22 @@
       {
         "command": "crosseaIdeOn.teamLinkProjects",
         "title": "Crossea Team: Manage Cross-Project Links & Unified Project ID"
+      },
+      {
+        "command": "crossea.hitlApprovals",
+        "title": "Crossea IDE-ON: 1-Tap HITL Approvals (DB / FTP / Local)"
+      },
+      {
+        "command": "crossea.runSlashSkill",
+        "title": "Crossea IDE-ON: Run 1-Click Slash Skill"
+      },
+      {
+        "command": "crossea.saveSlashSkill",
+        "title": "Crossea IDE-ON: Save Custom Slash Skill"
+      },
+      {
+        "command": "crossea.importContextPreferences",
+        "title": "Crossea IDE-ON: Import Onboarding Context Preferences (.cursorrules / CLAUDE.md / AGENTS.md / DESIGN.md)"
       }
     ],
     "menus": {

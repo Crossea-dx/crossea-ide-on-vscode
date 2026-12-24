@@ -641,7 +641,7 @@ async function invokeHubTeamAction({
     return { ok: false, error: 'invalid_team_tool_name' };
   }
   const token = String(apiKey || '').trim();
-  if (!token || !token.startsWith('tdc_live_')) {
+  if (!token || (!token.startsWith('tdc_live_') && !token.startsWith('tdc_oat_'))) {
     return { ok: false, error: 'invalid_api_key' };
   }
   if (typeof fetchImpl !== 'function') {

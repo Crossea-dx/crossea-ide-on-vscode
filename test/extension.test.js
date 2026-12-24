@@ -19,6 +19,8 @@ const {
   createAuthStateManager,
   buildBrowserSignInUrl,
   parseAuthCallbackUri,
+  exchangeAuthCode,
+  isCrosseaBearerToken,
   fetchBillingOverview,
   updateCloudProfile,
   redeemCoupon,
@@ -2103,4 +2105,95 @@ test('v1.3.0 Crossea DB Wiremap / Drift / Rules / Perf / Migration Training Pack
   });
   assert.match(sidebarHtml, /id="generate-db-training-btn"/);
   assert.match(sidebarHtml, /v1\.3\.0/);
+});
+
+test('OAuth 2.1 tdc_oat_* tokens and single-use ?code= exchange work end-to-end', async () => {
+  assert.equal(isCrosseaBearerToken('tdc_live_valid_token_123456'), true);
+  assert.equal(isCrosseaBearerToken('tdc_oat_oauth21_token_123456'), true);
+  assert.equal(isCrosseaBearerToken('sk_live_not_crossea_123456'), false);
+
+  const manager = createAuthStateManager();
+  const t0 = 1_700_000_000_000;
+  const codeState = manager.issueState(t0);
+  const sampleCode = 'idec_abcdefghijklmnopqrstuvwxyz0123456789';
+  const parsedCode = parseAuthCallbackUri(
+    { path: '/auth', query: `code=${sampleCode}&state=${encodeURIComponent(codeState)}` },
+    manager,
+    t0 + 5000
+  );
+  assert.deepEqual(parsedCode, { ok: true, code: sampleCode, state: codeState });
+
+  const oatState = manager.issueState(t0);
+  const parsedOat = parseAuthCallbackUri(
+    { path: '/auth', query: `key=tdc_oat_valid_access_token_123456&state=${encodeURIComponent(oatState)}` },
+    manager,
+    t0 + 5000
+  );
+  assert.deepEqual(parsedOat, { ok: true, apiKey: 'tdc_oat_valid_access_token_123456' });
+
+  let capturedExchange = null;
+  const exRes = await exchangeAuthCode({
+    hubOrigin: DEFAULT_HUB_ORIGIN,
+    code: sampleCode,
+    state: codeState,
+    fetchImpl: async (url, init) => {
+      capturedExchange = { url, method: init.method, body: JSON.parse(init.body) };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true, apiKey: 'tdc_live_exchanged_token_999999', keyId: 'KEY-1', scopes: ['mcp:tools'] }),
+      };
+    },
+  });
+  assert.equal(exRes.ok, true);
+  assert.equal(exRes.apiKey, 'tdc_live_exchanged_token_999999');
+  assert.equal(capturedExchange.url, `${DEFAULT_HUB_ORIGIN}/api/v1/ide-on/ide-auth/exchange`);
+  assert.equal(capturedExchange.body.code, sampleCode);
+
+  const ovRes = await fetchBillingOverview({
+    hubOrigin: DEFAULT_HUB_ORIGIN,
+    apiKey: 'tdc_oat_oauth21_token_123456',
+    fetchImpl: async (_url, init) => {
+      assert.equal(init.headers.Authorization, 'Bearer tdc_oat_oauth21_token_123456');
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          tenantId: 'tnt-oat',
+          account: { tierId: 'team', creditBalance: 1200, monthlyCredits: 2500, billingState: 'ok' },
+          activeToolCount: 15,
+        }),
+      };
+    },
+  });
+  assert.equal(ovRes.ok, true);
+  assert.equal(ovRes.creditBalance, 1200);
+});
+
+test('formatStatusBarState localizes text and tooltips across all 10 supported locales', () => {
+  const { SUPPORTED_LOCALES } = require('../src/i18n');
+  for (const loc of SUPPORTED_LOCALES) {
+    const low = formatStatusBarState(
+      { ok: true, tierId: 'free', creditBalance: 5, monthlyCredits: 50, billingState: 'low_balance' },
+      DEFAULT_HUB_ORIGIN,
+      { locale: loc.id }
+    );
+    assert.ok(low.text.includes('5/50 cr'), `Missing balance in locale ${loc.id}: ${low.text}`);
+    assert.equal(low.tone, 'warning');
+
+    const zero = formatStatusBarState(
+      { ok: true, tierId: 'free', creditBalance: 0, monthlyCredits: 50, billingState: 'quota_exceeded' },
+      DEFAULT_HUB_ORIGIN,
+      { locale: loc.id }
+    );
+    assert.ok(zero.text.includes('0/50 cr'), `Missing zero quota in locale ${loc.id}: ${zero.text}`);
+    assert.equal(zero.tone, 'error');
+  }
+  const enLow = formatStatusBarState(
+    { ok: true, tierId: 'free', creditBalance: 5, monthlyCredits: 50, billingState: 'low_balance' },
+    DEFAULT_HUB_ORIGIN,
+    { locale: 'en' }
+  );
+  assert.match(enLow.text, /5\/50 cr Left/);
+  assert.doesNotMatch(enLow.text, /残り|チャージ/);
 });

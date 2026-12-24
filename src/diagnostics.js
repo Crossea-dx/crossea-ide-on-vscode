@@ -60,7 +60,7 @@ function analyzeSourceCode(filename, text) {
     { name: 'Google API key', regex: /\bAIza[0-9A-Za-z_-]{20,}\b/g },
     { name: 'Stripe live secret key', regex: /\bsk_live_[0-9A-Za-z]{16,}\b/g },
     { name: 'GitHub personal access token', regex: /\bghp_[0-9A-Za-z]{20,}\b/g },
-    { name: 'Crossea live API key', regex: /\btdc_live_[0-9A-Za-z_-]{12,}\b/g },
+    { name: 'Crossea live API key / OAuth token', regex: /\btdc_(?:live|oat)_[0-9A-Za-z_-]{12,}\b/g },
   ];
 
   const hasAddJsInterface = /\baddJavascriptInterface\s*\(/.test(content);
@@ -320,7 +320,7 @@ function analyzeSourceCode(filename, text) {
  */
 async function fetchServerQuickAudit({ hubOrigin, apiKey, filename, text, fetchImpl = globalThis.fetch }) {
   const token = String(apiKey || '').trim();
-  if (!token || !token.startsWith('tdc_live_') || typeof fetchImpl !== 'function') {
+  if (!token || (!token.startsWith('tdc_live_') && !token.startsWith('tdc_oat_')) || typeof fetchImpl !== 'function') {
     return [];
   }
   const { hubOrigin: safeOrigin } = resolveTrustedEndpoint(`${hubOrigin}/v1/ide-on/mcp`);

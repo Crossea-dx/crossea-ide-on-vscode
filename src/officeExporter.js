@@ -1522,7 +1522,7 @@ async function exportToHubOfficeApi({
     message: '',
   });
   const token = String(apiKey || '').trim();
-  if (!token || !token.startsWith('tdc_live_')) {
+  if (!token || (!token.startsWith('tdc_live_') && !token.startsWith('tdc_oat_'))) {
     return {
       ok: false,
       ...emptyBase(String(payload?.format || '')),
