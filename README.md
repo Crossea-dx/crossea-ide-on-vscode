@@ -1,80 +1,96 @@
-# Crossea IDE-ON
+# Crossea IDE-ON (v1.4.1)
 
 **AI writes your code. Crossea IDE-ON audits, ships, protects, and operates it — right from your IDE.**
-**コードを書くのはいつもの AI。監査・安全リリース・本番保守・資料出力・グロースまでを、Crossea IDE-ON 1 つの IDE ツールで完結。**
+**コードを書くのはいつもの AI。監査・安全リリース・本番保守・資料出力・グロースまでを、Crossea IDE-ON 1 つの統合ツールで完結。**
 
-### Demo (English)
-![Crossea IDE-ON Demo (EN): 1-Click Audit, Safe DB/FTP Release, Production Defense & GA4 Growth](assets/demo-lifecycle.gif)
+> **▶ 音声付き解説動画（Google Cloud TTS Chirp 3: HD ナレーション）**: [Crossea IDE-ON 製品紹介・解説動画を見る（crossea.info/site/ide-on）](https://www.crossea.info/site/ide-on)
+> **▶ Watch Narrated Explainer Video**: [www.crossea.info/site/ide-on](https://www.crossea.info/site/ide-on)
 
-### デモ（日本語）
+### デモ動画（日本語 GIF）
 ![Crossea IDE-ON デモ（日本語）：1クリック監査・DB/FTP 安全リリース・本番防御・解説資料/動画・GA4 改善](assets/demo-lifecycle-ja.gif)
 
-One lightweight MCP extension for **VS Code**, **Cursor**, **Windsurf**, and **Antigravity**. Start with a 1-click pre-release audit on your current file, then switch on built-in capabilities for safe DB/server releases, production defense, handoff docs/videos, and post-launch growth — **all inside a single tool, with 0 extra context tokens for any capability you leave OFF**.
-
-VS Code・Cursor・Windsurf・Antigravity 対応の軽量 MCP 拡張機能です。まずは手元のファイルを右クリック 1 回でリリース前監査。必要に応じて DB/FTP 安全反映、本番防御・監視、解説資料・図解動画出力、GA4 グロースを同じサイドバーで ON にできます（**未使用機能は 0 トークン**）。
-
-- **Free to start / 月 50 クレジット無料**: 50 credits/month (resets on the 1st, no credit card required; read & rollback actions are `0 cr`)
-- **83–95% fewer MCP tokens / トークン 83〜95% 削減**: Progressive capability loading keeps your AI assistant fast and focused
-- **1-Click OAuth Sign-In / 1 クリック認証**: No raw API keys in `.vscode/mcp.json` or Git (OS Keychain `SecretStorage`)
-- **Zero Data Retention / データ非保持**: Source code audited in memory and never retained
+### Demo Animation (English GIF)
+![Crossea IDE-ON Demo (EN): 1-Click Audit, Safe DB/FTP Release, Production Defense & GA4 Growth](assets/demo-lifecycle.gif)
 
 ---
 
-## 30-Second Quickstart / 30 秒クイックスタート
+## Crossea IDE-ON とは / Overview
 
-1. **Install / 導入**: Install `Crossea IDE-ON` from the Marketplace.
-2. **1-Click Sign-In / 1 クリック接続**: Click **Crossea IDE-ON** in the left sidebar (or status bar) — auto-registers `https://hub.crossea.info/v1/ide-on/mcp` via OAuth 2.1.
-3. **Run Your First Audit / 初回監査**: Right-click any open file → **`Crossea IDE-ON: Audit Active File`** for instant Security, CVE, and UI/UX diagnostics right in your editor.
+**VS Code**・**Antigravity IDE**・**Cursor**・**Windsurf** 対応の商用 MCP 拡張機能です。
+1 クリック OAuth ログインだけで **全 15 製品（181 ツール）** を単一ゲートウェイから呼び出せ、**Antigravity IDE ではログイン直後にプラグイン（Google API 最優先ルール・スキル・認証済み MCP）が自動同期** されます（コード貼り付け・再起動不要）。
+
+- **1-Click OAuth & Antigravity 自動連動**: ブラウザ承認だけで OS キーチェーン保存＆Antigravity へ即時接続（トークン自動更新・サインアウト時即時無効化）
+- **クレジット従量制（無料評価枠 月 50 cr 付き）**: 有料機能（161 ツール）は実行量に応じたクレジット精算（基本 1〜3 cr＋トークン比例）。残高 0 cr で自動停止（Fail-Closed）のため意図しない課金なし
+- **AI コンテキスト 83〜95% 節約（Progressive Loading）**: 必要な工程のモジュールだけを読み込み、普段のコーディング AI を重くしない（※ コンテキスト節約とクレジット課金は別概念です）
+- **Google 公式 API 最優先 ＆ 全 34 API 一次検証済みリファレンス（380 件）**: Google Cloud / Gemini 4 / Chirp 3 HD / Stripe / GitHub / OpenAI / Anthropic / Slack / Notion / Adobe / Blender 等、公式 URL 実疎通済みの最新 2026 仕様を参照
+- **Zero Data Retention**: 監査対象コードはメモリ処理のみで非保持
 
 ---
 
-## One Tool, Full Post-Code Lifecycle / 1 つのツールでリリース〜保守運用まで完結
+## 30 秒クイックスタート / 30-Second Quickstart
 
-![Crossea IDE-ON Post-Code Lifecycle Overview (EN)](assets/lifecycle-overview.png)
+1. **インストール / Install**: マーケットプレイスから **`Crossea IDE-ON`** を導入します。
+2. **1 クリック OAuth サインイン / 1-Click Sign-In**: 左サイドバー（または右下ステータスバー）の **「1クリックでサインイン」** を押し、ブラウザで承認します（Antigravity IDE は自動で MCP・ルールまで接続完了）。
+3. **初回監査を実行 / Run First Audit**: 任意のコードファイルを右クリック → **`Crossea IDE-ON: Audit Active File`** で、セキュリティ・CVE・UI/UX 診断をエディタ内に即表示します。
+
+---
+
+## 1 つのツールでリリース〜保守運用まで完結 / Full Post-Code Lifecycle
 
 ![Crossea IDE-ON ポストコード・ライフサイクル全体図（日本語）](assets/lifecycle-overview-ja.png)
 
-Instead of juggling a dozen disconnected extensions and MCP servers, **Crossea IDE-ON** packs the entire post-code lifecycle as toggleable built-in capabilities inside one control panel:
+![Crossea IDE-ON Post-Code Lifecycle Overview (EN)](assets/lifecycle-overview.png)
 
-| Stage / 工程 | Built-In Capability Inside Crossea IDE-ON / 内蔵機能 | Token Cost While OFF |
+| 工程 / Stage | 内蔵機能 / Built-In Capabilities | 消費クレジット目安 / Credit Cost |
 | :--- | :--- | :---: |
-| **1. Pre-Release Audit**<br>リリース前監査 *(Start here)* | Catch hardcoded secrets, OWASP/MASVS & C++/C# flaws, dependency CVEs (OSV), "AI-slop" UI issues, WCAG accessibility gaps, and SEO/AIO/LLMO problems — with inline lightbulb quick fixes<br>秘密鍵・XSS・CVE・AI Slop UI・アクセシビリティ・SEO をエディタ内で即診断＆修正 | Default ON |
-| **2. Safe Release (DB & FTP)**<br>安全リリース・保守 | Interactive DB Wiremaps & Firebase/SQL Rules audit; FTP/FTPS/SFTP sync with SHA-256 diffs, browser visual approval, automatic pre-write backups, and 1-click rollback<br>DB 構成図・Rules 監査・SHA-256 差分・視覚承認・自動バックアップ＆即復旧 | `0 tokens` |
-| **3. Production Ops & Defense**<br>本番監視・緊急防御 | Live site health checks, surgical temporary virtual patches before hotfixes ship, and automated CI hardening<br>稼働監視・本修正前の緊急仮想パッチ・CI セキュリティ強化 | `0 tokens` |
-| **4. Handoff Docs & Training**<br>解説資料・図解動画 | Turn any source file into beginner/client-ready HTML walkthroughs, collision-free explainer motion videos, 16:9 HTML slides, Word (`.docx`), PowerPoint (`.pptx`), PDF, or Google Docs/Slides/Sheets<br>ソースコードから解説 HTML・図解動画・Word/PPTX/PDF・Google Docs を自動生成 | `0 tokens` |
-| **5. Post-Launch Growth**<br>運用後の改善・多言語化 | Live GA4 + Google Search Console funnel insights, inquiry-to-fix loop, domain-glossary localization, and release assets<br>GA4 / Search Console 分析→修正タスク化・用語辞書翻訳・広報支援 | `0 tokens` |
-| **6. Spec & Planning**<br>構想・設計・進行管理 | Product specs, architecture blueprints, and WBS/QA release gates synced to the same project context<br>要件整理・設計ブループリント・WBS/QA ゲート管理 | `0 tokens` |
+| **1. リリース前監査**<br>Pre-Release Audit | 秘密鍵・OWASP/MASVS・C++/C# 欠陥・依存 CVE (OSV)・AI Slop UI・WCAG・SEO/AIO/LLMO 診断＆クイック修正 | **`1〜2 cr〜`**<br>*(トークン比例)* |
+| **2. 安全リリース（DB & FTP）**<br>Safe Release | DB Wiremap 構成図・Firebase/SQL Rules 監査・FTP/FTPS/SFTP の SHA-256 差分・視覚承認・自動バックアップ＆ロールバック | **`1 cr〜`**<br>*(復旧・読取は `0 cr`)* |
+| **3. 本番監視・緊急防御**<br>Production Ops & Defense | 稼働ヘルスチェック・本修正前の緊急仮想パッチ・CI セキュリティ強化 | **`2 cr〜`**<br>*(トークン比例)* |
+| **4. 解説資料・図解動画**<br>Handoff Docs & Training | コードから解説 HTML・Motion 図解動画・16:9 スライド・Word (`.docx`)・PowerPoint (`.pptx`)・PDF・Google Docs 出力 | **`1〜2 cr〜`**<br>*(MP4/動画は `2 cr〜`)* |
+| **5. 運用後の改善・多言語化**<br>Post-Launch Growth | GA4 / Search Console ファネル分析→修正タスク化・用語辞書翻訳・CMS・広報制作 | **`1〜2 cr〜`**<br>*(トークン比例)* |
+| **6. 構想・設計・チーム連携**<br>Plan & Team Collaboration | 要件仕様・設計ブループリント・WBS/QA ゲート・Crossea Team 共同編集ガード（Google Drive/Chat/Meet/Docs 連動） | **`1 cr〜`**<br>*(トークン比例)* |
+| **管理・リファレンス検索**<br>Control & Reference Hub | パネル操作・残高確認・設定切替・ロールバック復元・全 34 API 公式リファレンス検索（380 件） | **`0 cr`**<br>*(常時無料)* |
 
-> **Everything runs inside Crossea IDE-ON**: switch individual capabilities ON or OFF anytime in the sidebar or at [hub.crossea.info/ide-on](https://hub.crossea.info/ide-on) — no IDE restart required.
-
----
-
-## Built-In IDE Experience / IDE 内の操作体験
-
-- **Left Sidebar Control Panel (10 Languages / 10言語対応)**: Always-ON / OFF toggle, 1-click mode presets (`balanced`, `web_craft`, `mobile_app`, `native_game`, `ai_gemini4`), project stack auto-detection, live credit & token-usage ledger, and 42 genre-tabbed slash commands (`/crossea`, `/crossea-audit`, `/crossea-cve`, `/crossea-db`, `/crossea-ftp`, `/crossea-training`, `/crossea-growth`, etc.).
-- **4 Guided Standard Courses (`ide_run_standard_course`)**: Run end-to-end workflows (`vibe_to_commercial`, `release_to_growth_blast`, `weekly_growth_loop`, `native_systems_release`) in one command.
-- **Broad Stack Support / 対応技術**: Web / SaaS (Next.js, React, Vue, Svelte, Node, Python), Mobile (Flutter, React Native, iOS Swift, Android Kotlin), and Native / Game (.NET C#, ISO C++17/20/23, Unity, Unreal Engine, Embedded RTOS).
-- **Optional Local Companion (`crossea mcp`)**: Pair with `@crossea/local-companion` when you also want local filesystem DB/FTP/editing tools unified under the same single IDE connection.
+> **AI コンテキスト消費との違い**: 未使用モジュールを OFF にすると AI のプロンプト枠（トークン）を消費せず高速に保てます。各ツールを実行する際は上記の通り **Crossea クレジット（cr）** が消費されます。
 
 ---
 
-## Plans & Credit Transparency / 料金・クレジット
+## 料金プラン ＆ クレジット精算ルール / Pricing & Credit Billing
 
-- **Free (50 cr/month, auto-reset on the 1st / 月 50 cr 無料)**: All 15 Crossea products unlocked with zero feature locks (plus free all-user Reference Hub including Adobe/Blender/C++/C#). Panel/settings/read/rollback actions are `0 cr`.
-- **Basic (Builder) / Business (Team) / Enterprise**: All 15 products unlocked with progressively lower per-credit unit rates (Basic ¥7.25/cr → Business ¥5.92/cr → Enterprise ¥4.99/cr), unlimited seats, and OAuth Shared Credit Group management (`hub.crossea.info/billing/team`). **Business & Enterprise** additionally unlock BYOK and the **Base Generative AI Toggle (1.5x gateway multiplier)**. Top up anytime at [hub.crossea.info/pricing](https://hub.crossea.info/pricing) and resume immediately without restarting your IDE.
+Crossea IDE-ON は **クレジット制の商用 SaaS** です。まずは **月 50 cr の無料評価枠（Free）** で全 15 製品をお試しいただき、実開発・チーム運用では月額プランまたは追加チャージをご利用ください。
+
+| プラン / Plan | 月額（税込） | 月間付与クレジット | クレジット単価 | 主な内容 |
+| :--- | :---: | :---: | :---: | :--- |
+| **Free（導入評価枠）** | **¥0** | **50 cr / 月** | — | クレカ不要・毎月 1 日リセット・全 15 製品を評価可能（0 cr 到達で自動停止） |
+| **Basic（Builder）** | **¥2,900** | **400 cr / 月** | ¥7.25 / cr | 個人・小規模商用開発向け・全 15 製品・人数無制限・共用クレジット対応 |
+| **Business（Team）** | **¥14,800** | **2,500 cr / 月** | ¥5.92 / cr | チーム開発標準・**BYOK ＋ ベース生成 AI 委譲（1.5x）解放**・共用プール管理 |
+| **Enterprise** | **¥74,800** | **15,000 cr / 月** | ¥4.99 / cr | 法人専有統制・大規模月間クレジット・BYOK ＋ ベース生成 AI 委譲 |
+
+### クレジット消費の透明性と安全設計（サーバー側で厳格精算）
+- **対象範囲**: 全 181 ツール中 **161 ツールが有料クレジット消費対象**、管理・照会・復元・リファレンス検索の **20 ツールのみ `0 cr`** です。
+- **トークン比例精算 ＆ 上限ガード**: 基本コスト（1〜3 cr）＋入出力トークン比例（通常上限 `20 cr/回`、重量処理上限 `50 cr/回`）。Business 以上のベース生成 AI 委譲は `1.5x` ゲートウェイ倍率で精算されます。
+- **Fail-Closed ＆ 100% 自動返金**: 残高不足時は有料実行を自動停止（超過設定が `stop` の場合）。上流 AI のタイムアウト／障害時は **前引きクレジットを 100% 自動返金**、二重課金は `Idempotency-Key` で防止します。
+- **即時再開**: [hub.crossea.info/pricing](https://hub.crossea.info/pricing) でアップグレードまたは追加パック購入後、**IDE を再起動せず即座に作業を再開** できます。
 
 ---
 
-## Privacy & Security / プライバシーと安全性
+## IDE 内の操作体験 / Built-In IDE Experience
 
-- **Zero Data Retention**: Code and security audits run in memory and are never retained.
-- **OS Keychain Storage**: Credentials are stored exclusively in VS Code `SecretStorage` — never written to `.vscode/mcp.json` or Git.
-- **Human-in-the-Loop (HITL) Safety**: Production DB mutations, FTP uploads, and external publishing require explicit human approval with automatic rollback snapshots.
-- **Strict Origin Allowlist**: Remote MCP endpoint configuration only permits verified `https://hub.crossea.info` origins.
+- **10 言語対応サイドバー コントロールパネル**: 1 クリック OAuth・常時 ON/OFF・Antigravity 連動ステータス表示・5 モードプリセット（`balanced`, `web_craft`, `mobile_app`, `native_game`, `ai_gemini4`）・残高＆直近 5 件の消費クレジット／トークン履歴・42 カスタムコマンド。
+- **4 つの定番コース（`ide_run_standard_course`）**: `vibe_to_commercial`, `release_to_growth_blast`, `weekly_growth_loop`, `native_systems_release` を 1 コマンドで完走。
+- **幅広い対応スタック**: Web / SaaS（Next.js, React, Vue, Node, Python）、Mobile（Flutter, React Native, Swift, Kotlin）、Native / Game（.NET C#, C++17/20/23, Unity, Unreal, 組み込み RTOS）。
 
-## Links / 公式リンク
+---
 
-- **Setup & Feature Guide（導入ガイド）**: [www.crossea.info/site/ide-on](https://www.crossea.info/site/ide-on)
-- **Control Hub（機能 ON/OFF 切替）**: [hub.crossea.info/ide-on](https://hub.crossea.info/ide-on)
-- **Pricing & Credits（料金・残高）**: [hub.crossea.info/pricing](https://hub.crossea.info/pricing)
-- **Security Check Sheet（セキュリティチェックシート）**: [www.crossea.info/site/ide-on/security-sheet](https://www.crossea.info/site/ide-on/security-sheet)
+## セキュリティとプライバシー / Privacy & Security
+
+- **Zero Data Retention**: 監査ソースコードはメモリ上のみで解析し永続保存しません。
+- **OS キーチェーン保護**: 認証トークンは OS キーチェーン（`SecretStorage`）および権限 `0600` のローカル設定で安全に管理し、ワークスペースや Git へ平文保存しません。
+- **Human-in-the-Loop（HITL）承認**: 本番 DB 変更・FTP 上書き・外部公開は明示承認と自動バックアップを必須化しています。
+
+## 公式リンク / Official Links
+
+- **製品紹介・音声付き解説動画**: [www.crossea.info/site/ide-on](https://www.crossea.info/site/ide-on)
+- **料金プラン・クレジット購入**: [hub.crossea.info/pricing](https://hub.crossea.info/pricing)
+- **コントロールハブ（機能 ON/OFF）**: [hub.crossea.info/ide-on](https://hub.crossea.info/ide-on)
+- **セキュリティチェックシート**: [www.crossea.info/site/ide-on/security-sheet](https://www.crossea.info/site/ide-on/security-sheet)

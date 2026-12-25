@@ -1,4 +1,4 @@
-# Crossea IDE-ON v1.4.0 Rules
+# Crossea IDE-ON v1.4.1 Rules
 
 - **Google API First Policy（Google公式API最優先原則）**: When building sites, videos, audio, AI workflows, translations, cloud infrastructure, or office/team automations, prioritize official Google Cloud, Gemini, Firebase, and Google Workspace APIs over low-quality local/browser fallbacks:
   - **Voice / Narration**: Always use **Google Cloud Text-to-Speech API (Chirp 3: HD)** with `input.markup` pacing, `customPronunciations` (e.g., JA Yomigana `^くろせあ` / EN IPA `ˈkroʊsɛə`), and GCS + CDN caching (`Cache-Control: public, s-maxage=...`). Treat browser `window.speechSynthesis` strictly as an offline last-resort fallback, never as the primary voice.
