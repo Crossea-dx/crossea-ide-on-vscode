@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "crossea-ide-on": {
+      "url": "https://hub.crossea.info/v1/ide-on/mcp"
+    }
+  }
+}

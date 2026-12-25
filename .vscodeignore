@@ -11,3 +11,6 @@ ANTIGRAVITY-PUBLISHING.md
 *.vsix
 .gitignore
 glama.json
+.mcp.json
+skills/**
+rules/**
