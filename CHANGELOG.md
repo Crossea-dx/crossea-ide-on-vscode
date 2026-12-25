@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.2 - 2026-12-25
+- **English-First Marketplace README & Japanese Separation (`README.md` / `README.ja.md`)**: Split Marketplace/GitHub README into a conversion-focused English `README.md` (with badges and 3 killer hooks: 30s Pre-Release Audit, Progressive Tool Loading 83–95% context savings, 1-click Docs/Slides/Chirp 3 HD Video export) and a dedicated Japanese `README.ja.md`.
+- **Tax-Inclusive Pricing Alignment**: Unified JPY tax-inclusive / tax-exclusive pricing across `package.json`, `README.md`, and `README.ja.md` (Basic ¥3,190 tax incl. / ¥2,900 ex. tax / $19; Business ¥16,280 / ¥14,800 / $99; Enterprise ¥82,280 / ¥74,800 / $499) to match Stripe & `hub.crossea.info/pricing` 100%.
+
 ## 1.4.1 - 2026-12-25
 - **Zero-Friction 1-Click OAuth & `/ide-on/ide-auth` Fix**: Eliminated the login-button CSS `[hidden]` loop on `hub.crossea.info/ide-on/ide-auth`, externalized `/static/ide-auth.js` under strict `script-src 'self'`, and enabled 1-click browser approval that auto-launches `antigravity-ide://` and immediately activates Antigravity MCP with zero code copy-paste and zero restart.
 - **100% Adopted API Coverage & Live Official Verification (34 / 34 APIs, 380 Reference Entries)**: Added comprehensive official manuals (`platform-billing-auth-dev-manual.md`, `external-saas-llm-connectors-manual.md`, `creative-adobe-blender-reference-manual.md`, plus Google Maps Platform), verified 96 / 96 official documentation URLs live (`0` broken links), synced 2026 primary-source specs (`Notion-Version: 2026-12-01`, `X-GitHub-Api-Version: 2026-03-10`, OpenAI Responses `text.format`, Anthropic GA Prompt Caching, Stripe `parseEventNotification`, MCP RFC 9728 / `2025-12-11` registry schema), and ran `--live` OWASP/SPDX sync.

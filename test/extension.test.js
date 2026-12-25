@@ -585,7 +585,7 @@ test('package.json v1.2.97 declares all commands, editor context menu, preset & 
   const extSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'extension.js'), 'utf8');
 
   assert.equal(pkg.name, 'crossea-ide-on');
-  assert.equal(pkg.version, '1.4.1');
+  assert.equal(pkg.version, '1.4.2');
   assert.match(pkg.scripts.check, /src\/commandsCatalog\.js/);
   assert.match(pkg.scripts.check, /src\/trainingSessionCoach\.js/);
   assert.match(pkg.scripts.check, /src\/trainingGenerator\.js/);

@@ -1,8 +1,8 @@
 {
   "name": "crossea-ide-on",
   "displayName": "Crossea IDE-ON",
-  "description": "AI writes your code. Crossea IDE-ON audits, ships, protects & operates it — 1-click OAuth MCP suite for security/UI audits, safe DB/FTP deploy, ops defense, docs/video export & GA4 growth (Free 50 cr trial; paid plans from ¥2,900/mo).",
-  "version": "1.4.1",
+  "description": "AI writes your code. Crossea IDE-ON audits, ships, protects & operates it — 1-click OAuth MCP suite for security/UI audits, safe DB/FTP deploy, ops defense, docs/video export & GA4 growth (Free 50 cr/mo; paid from $19 / ¥3,190 tax incl.).",
+  "version": "1.4.2",
   "publisher": "crossea",
   "license": "MIT",
   "homepage": "https://www.crossea.info/site/ide-on",
