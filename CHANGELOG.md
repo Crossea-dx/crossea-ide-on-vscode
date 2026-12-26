@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0 - 2026-12-26
+- **Phase 1 Auto Model Router**: `ide_delegate_reasoning` & `/v1/ai-gateway/chat/completions` now default to `modelRole: "auto"`, dynamically selecting `text.fast` / `text.deep` / `text.reasoning_max` by task complexity & routing policy (`economy` / `balanced` / `quality`), with automatic 1-tier escalation on failure.
+- **Phase 2 Launch-Triggered Freshness Sync**: Any user launching IDE-ON asynchronously triggers a TTL-locked official Google Gemini model list, SDK (`@google/genai`, `google-genai`), and model reference sync; safe same-generation GA updates auto-switch via signed `/api/v1/base/manifest` overrides while major/preview releases notify HQ for 1-click HITL promotion & rollback.
+- **Phase 3 Silent Background Learning**: Quietly captures recurring error signatures & tenant-private AI-vs-User intent mismatches (`ide_manage_silent_learning`) and injects top preventive guardrails into internal Base AI context without polluting chat, with strict tenant isolation, TTL/usefulness decay, and Zero-Secret/SAIF guards.
+- **Phase 4 Shared API Discovery DB**: Zero-Secret extraction of adopted APIs/SDKs (`ide_register_discovered_api`), safe official registry/docs indexing into `sharedApiCatalog` + Reference Hub so every maker immediately benefits at 0 credits.
+- **Unified Developer Credit Metering**: Removed superadmin/HQ unlimited credit bypass across Crossea Hub and all satellite services so developer accounts meter real credits identically to regular tenants while retaining admin RBAC & coupon replenishment.
+
 ## 1.4.2 - 2026-12-25
 - **English-First Marketplace README & Japanese Separation (`README.md` / `README.ja.md`)**: Split Marketplace/GitHub README into a conversion-focused English `README.md` (with badges and 3 killer hooks: 30s Pre-Release Audit, Progressive Tool Loading 83–95% context savings, 1-click Docs/Slides/Chirp 3 HD Video export) and a dedicated Japanese `README.ja.md`.
 - **Tax-Inclusive Pricing Alignment**: Unified JPY tax-inclusive / tax-exclusive pricing across `package.json`, `README.md`, and `README.ja.md` (Basic ¥3,190 tax incl. / ¥2,900 ex. tax / $19; Business ¥16,280 / ¥14,800 / $99; Enterprise ¥82,280 / ¥74,800 / $499) to match Stripe & `hub.crossea.info/pricing` 100%.
