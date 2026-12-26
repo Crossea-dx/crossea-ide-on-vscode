@@ -349,6 +349,27 @@ function activate(context) {
     });
   }
 
+  function sanitizeGitRemoteUrl(rawUrl) {
+    const clean = String(rawUrl || '').trim();
+    if (!clean) return undefined;
+    if (/^git@[A-Za-z0-9.-]+:[A-Za-z0-9._/-]+(?:\.git)?$/.test(clean)) {
+      return clean;
+    }
+    try {
+      const u = new URL(clean);
+      if (u.protocol !== 'https:') return undefined;
+      // Zero-Secret: strip any embedded username/password/token from remote URL
+      u.username = '';
+      u.password = '';
+      u.search = '';
+      u.hash = '';
+      const normalized = u.toString().replace(/\/+$/, '');
+      return /^https:\/\/[A-Za-z0-9.-]+\/[A-Za-z0-9._/-]+$/.test(normalized) ? normalized : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   async function getLocalGitContext(cwd) {
     const branch = (await runGitReadOnly(cwd, ['rev-parse', '--abbrev-ref', 'HEAD'])) || 'main';
     const statusRaw = await runGitReadOnly(cwd, ['status', '--porcelain']);
@@ -1027,11 +1048,33 @@ function activate(context) {
                   teamState.projectId ||
                   'crossea-project';
                 const driveMode = msg.driveWorkspaceMode === 'my_drive' ? 'my_drive' : 'shared_drive';
+                const syncStrategy = msg.syncStrategy === 'drive_only' ? 'drive_only' : 'git_plus_drive';
+                const targetCwd =
+                  teamState.selectedFolderPath ||
+                  (vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0]?.uri?.fsPath) ||
+                  '';
+                let detectedGitRepoUrl = sanitizeGitRemoteUrl(msg.gitRepoUrl);
+                let detectedGitBranch = String(msg.gitDefaultBranch || '').trim() || 'main';
+                if (syncStrategy === 'git_plus_drive' && targetCwd) {
+                  if (!detectedGitRepoUrl) {
+                    const rawOrigin = await runGitReadOnly(targetCwd, ['config', '--get', 'remote.origin.url']);
+                    detectedGitRepoUrl = sanitizeGitRemoteUrl(rawOrigin);
+                  }
+                  if (!msg.gitDefaultBranch) {
+                    const gitCtx = await getLocalGitContext(targetCwd);
+                    if (gitCtx && gitCtx.branch && gitCtx.branch !== 'HEAD') {
+                      detectedGitBranch = gitCtx.branch;
+                    }
+                  }
+                }
                 teamState = { ...teamState, driveWorkspaceMode: driveMode };
                 const payload = {
                   operation: 'create',
                   teamId: String(msg.teamId || '').trim() || undefined,
                   projectName: folderName,
+                  syncStrategy,
+                  gitRepoUrl: detectedGitRepoUrl,
+                  gitDefaultBranch: detectedGitBranch,
                   driveWorkspaceMode: driveMode,
                   parentLocalFolder: teamState.selectedFolderPath || folderName,
                   actorMemberId: memberId,
@@ -1045,6 +1088,12 @@ function activate(context) {
                   if (res.ok && res.data?.room) {
                     const r = res.data.room;
                     const existingRooms = Array.isArray(teamState.rooms) ? teamState.rooms.filter((x) => x.teamId !== r.teamId) : [];
+                    const gitSummary =
+                      r.syncStrategy === 'drive_only'
+                        ? 'Drive単独'
+                        : r.gitRepoUrl
+                          ? `Git併用 (${r.gitDefaultBranch || 'main'})`
+                          : 'Git併用（未連携・後でHITL作成/紐付け可）';
                     teamState = {
                       ...teamState,
                       teamId: r.teamId,
@@ -1053,7 +1102,7 @@ function activate(context) {
                       approvedMembers: r.approvedMembers || [],
                       pendingRequests: r.pendingRequests || [],
                       rooms: [r, ...existingRooms],
-                      lastNotice: `ルーム開設完了: ${r.teamId}（招待URL発行済み）`,
+                      lastNotice: `ルーム開設完了: ${r.teamId}（招待URL発行済み・${gitSummary}）`,
                     };
                     teamProgressChannel.appendLine(formatTeamTerminalLine(res.data.event || { kind: 'room_created', actorDisplayName: memberId, summary: `ルーム ${r.teamId} を開設しました` }));
                     teamProgressChannel.show(true);
