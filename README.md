@@ -3,7 +3,7 @@
 [![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/crossea.crossea-ide-on?label=VS%20Code%20Marketplace&color=0F5C4D)](https://marketplace.visualstudio.com/items?itemName=crossea.crossea-ide-on)
 [![Open VSX](https://img.shields.io/open-vsx/v/crossea/crossea-ide-on?label=Open%20VSX&color=1E4D5C)](https://open-vsx.org/extension/crossea/crossea-ide-on)
 [![Official MCP Registry](https://img.shields.io/badge/MCP%20Registry-info.crossea%2Fide--on-0F5C4D)](https://registry.modelcontextprotocol.io/v0/servers?search=crossea)
-[![Crossea IDE-ON MCP connector](https://glama.ai/mcp/connectors/info.crossea/ide-on/badges/score.svg)](https://glama.ai/mcp/connectors/info.crossea/ide-on)
+[![Glama MCP Directory](https://img.shields.io/badge/Glama%20MCP-info.crossea%2Fide--on-1E4D5C)](https://glama.ai/mcp/connectors/info.crossea/ide-on)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 > **🇯🇵 日本語版ドキュメントはこちら**: [README.ja.md](README.ja.md)  
