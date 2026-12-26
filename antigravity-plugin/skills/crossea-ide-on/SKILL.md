@@ -1,9 +1,9 @@
 ---
 name: crossea-ide-on
-description: Operate the complete Crossea Suite (15 multi-tenant products across Plan, Create, Ship, Protect, and Grow) through the Crossea IDE-ON v1.4.1 Unified MCP Gateway (`https://hub.crossea.info/v1/ide-on/mcp`), including Google API-First engineering, Crossea Team collaboration, Crossea-Base runtime model/API manifest, 34-API / 380-entry live-verified Reference Hub, Shared Credit Group admin, 42 localized slash commands, and Training Mode.
+description: Operate the complete Crossea Suite (15 multi-tenant products across Plan, Create, Ship, Protect, and Grow) through the Crossea IDE-ON v1.5.0 Unified MCP Gateway (`https://hub.crossea.info/v1/ide-on/mcp`), including Autonomous Base AI (auto model routing, launch freshness sync, silent background learning, shared API discovery DB), Google API-First engineering, Crossea Team collaboration, Crossea-Base runtime model/API manifest, 34-API / 380-entry live-verified Reference Hub, Shared Credit Group admin, 42 localized slash commands, and Training Mode.
 ---
 
-# Crossea IDE-ON v1.4.1 (Antigravity Plugin)
+# Crossea IDE-ON v1.5.0 (Antigravity Plugin)
 
 Use this skill whenever the user invokes `/crossea*` commands or asks to plan, build, collaborate, audit, translate, design, ship, or grow software using the **Crossea Suite**.
 

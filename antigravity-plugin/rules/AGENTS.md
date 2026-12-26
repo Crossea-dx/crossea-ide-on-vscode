@@ -1,4 +1,6 @@
-# Crossea IDE-ON v1.4.1 Rules
+# Crossea IDE-ON v1.5.0 Rules
+
+- **Autonomous Base AI (v1.5.0)**: Default `modelRole="auto"` automatically selects the optimal Gemini 4 tier (`text.fast` / `text.deep` / `text.reasoning_max`) under the workspace `modelRoutingPolicy` (`economy` / `balanced` / `quality`) with 1-tier failure escalation. Use `ide_sync_freshness_and_models` (0 cr) for launch-triggered official Gemini/SDK freshness sync (same-major GA auto-switch + major/preview HITL alerts), `ide_manage_silent_learning` for Zero-Secret/tenant-private background error & intent-mismatch guardrails, and `ide_register_discovered_api` (0 cr) to share newly adopted public API references across makers.
 
 - **Google API First Policy（Google公式API最優先原則）**: When building sites, videos, audio, AI workflows, translations, cloud infrastructure, or office/team automations, prioritize official Google Cloud, Gemini, Firebase, and Google Workspace APIs over low-quality local/browser fallbacks:
   - **Voice / Narration**: Always use **Google Cloud Text-to-Speech API (Chirp 3: HD)** with `input.markup` pacing, `customPronunciations` (e.g., JA Yomigana `^くろせあ` / EN IPA `ˈkroʊsɛə`), and GCS + CDN caching (`Cache-Control: public, s-maxage=...`). Treat browser `window.speechSynthesis` strictly as an offline last-resort fallback, never as the primary voice.
