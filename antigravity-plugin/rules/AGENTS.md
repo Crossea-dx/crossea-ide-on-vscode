@@ -1,4 +1,4 @@
-# Crossea IDE-ON v1.5.1 Rules
+# Crossea IDE-ON v1.5.2 Rules
 
 - **Autonomous Base AI (v1.5.0)**: Default `modelRole="auto"` automatically selects the optimal Gemini 4 tier (`text.fast` / `text.deep` / `text.reasoning_max`) under the workspace `modelRoutingPolicy` (`economy` / `balanced` / `quality`) with 1-tier failure escalation. Use `ide_sync_freshness_and_models` (0 cr) for launch-triggered official Gemini/SDK freshness sync (same-major GA auto-switch + major/preview HITL alerts), `ide_manage_silent_learning` for Zero-Secret/tenant-private background error & intent-mismatch guardrails, and `ide_register_discovered_api` (0 cr) to share newly adopted public API references across makers.
 
