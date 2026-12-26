@@ -1,7 +1,7 @@
 # Changelog
 
-## 1.5.2 - 2026-12-27
-- **VS Code Marketplace Badge Compliance**: Replaced external `glama.ai` SVG badge with VS Code Marketplace-allowlisted `img.shields.io` badge while preserving the Glama MCP directory link, and synced all distribution channels (`v1.5.2`).
+## 1.5.11 - 2026-12-27
+- **VS Code Marketplace Badge Compliance**: Replaced external `glama.ai` SVG badge with VS Code Marketplace-allowlisted `img.shields.io` badge while preserving the Glama MCP directory link, and synced all distribution channels (`v1.5.11`).
 
 ## 1.5.1 - 2026-12-27
 - **Official Design Systems & Anti-Slop UI Engineering (`anti-slop-ui-design` Skill + Reference Manual)**: Bundled the `anti-slop-ui-design` skill and official Design Systems SSOT covering 13 global + 6 Japanese official design systems (Apple HIG, Google Material Design 3, Microsoft Fluent 2, IBM Carbon, Atlassian ADS, Ant Design, Digital Agency Japan DADS, SmartHR, etc.), 3-axis Expression Register (R1–R4), banned AI-slop checklist, GPU-only motion discipline, and multi-viewport WCAG 2.2 AA QA.
