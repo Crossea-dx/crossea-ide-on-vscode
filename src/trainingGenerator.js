@@ -876,15 +876,23 @@ function redactSecretsZdr(text) {
   );
   // 2. Known provider & platform secret tokens
   out = out.replace(/\bAIza[0-9A-Za-z\-_]{20,}\b/g, '[REDACTED]');
-  out = out.replace(/\bsk_(?:live|test)_[0-9A-Za-z]{16,}\b/g, '[REDACTED]');
-  out = out.replace(/\bghp_[0-9A-Za-z]{20,}\b/g, '[REDACTED]');
+  out = out.replace(/\bsk_(?:live|test)_[0-9A-Za-z_]{10,}\b/g, '[REDACTED]');
+  out = out.replace(/\bsk-[0-9A-Za-z_\-]{16,}\b/g, '[REDACTED]');
+  out = out.replace(/\bgh[pousr]_[0-9A-Za-z]{16,}\b/g, '[REDACTED]');
   out = out.replace(/\bgithub_pat_[0-9A-Za-z_]{20,}\b/g, '[REDACTED]');
   out = out.replace(/\bAKIA[0-9A-Z]{16}\b/g, '[REDACTED]');
-  out = out.replace(/\btdc_(?:live|oat)_[0-9A-Za-z_\-]{8,}\b/g, '[REDACTED]');
-  // 3. Inline password / api_key / secret / token literal assignments
+  out = out.replace(/\bxox[baprs]-[0-9A-Za-z\-]{10,}\b/g, '[REDACTED]');
+  out = out.replace(/\btdc_(?:live|oat|ort)_[0-9A-Za-z_\-]{8,}\b/g, '[REDACTED]');
+  out = out.replace(/\bBearer\s+[A-Za-z0-9._~+\/=-]{12,}/gi, 'Bearer [REDACTED]');
+  out = out.replace(/\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/[^\s"'<>]{6,}/gi, '[REDACTED_URL]');
+  // 3. Inline password / api_key / secret / token literal assignments (quoted or .env unquoted)
   out = out.replace(
-    /\b([A-Za-z0-9_]*(?:password|passwd|api_?key|secret|token)[A-Za-z0-9_]*)\s*([=:])\s*(['"`])((?:\\.|(?!\3)[^\\\r\n]){4,})\3/gi,
+    /\b([A-Za-z0-9_]*(?:password|passwd|api_?key|secret|token|database_url)[A-Za-z0-9_]*)\s*([=:])\s*(['"`])((?:\\.|(?!\3)[^\\\r\n]){4,})\3/gi,
     '$1$2$3[REDACTED]$3'
+  );
+  out = out.replace(
+    /^(\s*[A-Z0-9_]*(?:API_KEY|SECRET|TOKEN|PASSWORD|PASSWD|DATABASE_URL)[A-Z0-9_]*\s*=\s*)([^\s#'"`]{6,})/gim,
+    '$1[REDACTED]'
   );
   return out;
 }
@@ -2860,7 +2868,13 @@ function renderTrainingHtml({
         });
       });
 
+      const vscodeApi = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : null;
+
       function triggerDownloadMotion() {
+        if (vscodeApi) {
+          vscodeApi.postMessage({ type: 'exportMotionJson' });
+          return;
+        }
         const blob = new Blob([JSON.stringify(motion, null, 2) + '\\n'], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -2874,7 +2888,13 @@ function renderTrainingHtml({
 
       document.getElementById('download-motion-btn')?.addEventListener('click', triggerDownloadMotion);
       document.getElementById('export-motion-btn')?.addEventListener('click', triggerDownloadMotion);
-      document.getElementById('print-pdf-btn')?.addEventListener('click', () => window.print());
+      document.getElementById('print-pdf-btn')?.addEventListener('click', () => {
+        if (vscodeApi) {
+          vscodeApi.postMessage({ type: 'exportPdf' });
+          return;
+        }
+        window.print();
+      });
 
       const exportStatus = document.getElementById('export-status-text');
       const setExportStatus = (msg) => {
@@ -2882,6 +2902,11 @@ function renderTrainingHtml({
       };
 
       document.getElementById('copy-export-cmd-btn')?.addEventListener('click', async () => {
+        if (vscodeApi) {
+          vscodeApi.postMessage({ type: 'copyCommand', text: DATA.exportCmdSnippet });
+          setExportStatus(DATA.labels.copiedToast);
+          return;
+        }
         try {
           if (navigator.clipboard && navigator.clipboard.writeText) {
             await navigator.clipboard.writeText(DATA.exportCmdSnippet);
@@ -2965,9 +2990,19 @@ function renderTrainingHtml({
           const done = new Promise((resolve) => { recorder.onstop = resolve; });
           recorder.start();
           const serializer = new XMLSerializer();
+          const docCss = Array.from(document.querySelectorAll('style'))
+            .map((el) => el.textContent || '')
+            .join('\n');
           for (let sIdx = 0; sIdx < motion.scenes.length; sIdx += 1) {
             renderScene(sIdx);
-            const svgStr = serializer.serializeToString(svgEl);
+            const svgClone = svgEl.cloneNode(true);
+            svgClone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+            if (docCss) {
+              const styleEl = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+              styleEl.textContent = docCss;
+              svgClone.insertBefore(styleEl, svgClone.firstChild);
+            }
+            const svgStr = serializer.serializeToString(svgClone);
             const dataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
             await new Promise((resolve) => {
               const img = new Image();
@@ -3032,6 +3067,18 @@ function renderTrainingHtml({
             fb.textContent = DATA.labels.incorrect + ' ' + item.explanation;
           }
           updateScore();
+          if (vscodeApi) {
+            const missedTopics = DATA.quizItems
+              .map((q, qIdx) => (solved.has(qIdx) ? null : String(q.topic || q.question || ('Q' + (qIdx + 1))).slice(0, 60)))
+              .filter(Boolean);
+            vscodeApi.postMessage({
+              type: 'quizProgress',
+              slug: DATA.videoBaseFilename || 'training',
+              solvedCount: solved.size,
+              totalCount: DATA.quizItems.length,
+              missedTopics,
+            });
+          }
         });
       });
 

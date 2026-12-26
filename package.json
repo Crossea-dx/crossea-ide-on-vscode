@@ -2,7 +2,7 @@
   "name": "crossea-ide-on",
   "displayName": "Crossea IDE-ON",
   "description": "AI writes your code. Crossea IDE-ON audits, ships, protects & operates it — 1-click OAuth MCP suite for security/UI audits, safe DB/FTP deploy, ops defense, docs/video export & GA4 growth (Free 50 cr/mo; paid from $19 / ¥3,190 tax incl.).",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "publisher": "crossea",
   "license": "MIT",
   "homepage": "https://www.crossea.info/site/ide-on",
@@ -59,7 +59,7 @@
   "main": "./src/extension.js",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "check": "node --check src/core.js && node --check src/oauthRefresh.js && node --check src/antigravityBridge.js && node --check src/i18n.js && node --check src/commandsCatalog.js && node --check src/projectDetector.js && node --check src/diagnostics.js && node --check src/trainingCurriculum.js && node --check src/trainingSessionCoach.js && node --check src/trainingGenerator.js && node --check src/officeExporter.js && node --check src/teamCollabClient.js && node --check src/hitlApproval.js && node --check src/slashSkills.js && node --check src/contextImport.js && node --check src/buildStandards.js && node --check src/sidebar.js && node --check src/extension.js",
+    "check": "node --check src/core.js && node --check src/oauthRefresh.js && node --check src/antigravityBridge.js && node --check src/i18n.js && node --check src/commandsCatalog.js && node --check src/projectDetector.js && node --check src/diagnostics.js && node --check src/trainingCurriculum.js && node --check src/trainingSessionCoach.js && node --check src/trainingGenerator.js && node --check src/trainingP2.js && node --check src/officeExporter.js && node --check src/teamCollabClient.js && node --check src/hitlApproval.js && node --check src/slashSkills.js && node --check src/contextImport.js && node --check src/buildStandards.js && node --check src/sidebar.js && node --check src/extension.js",
     "package": "node scripts/package-vsix.mjs",
     "package:antigravity": "python antigravity-plugin/package-plugin.py",
     "validate:mcp-registry": "node mcp-registry/validate-server-json.mjs",
@@ -198,6 +198,18 @@
       {
         "command": "crosseaIdeOn.compileSessionReport",
         "title": "Crossea IDE-ON: Compile Vibe-Coding Session Training Report (Multi-File — Works Even When OFF)"
+      },
+      {
+        "command": "crosseaIdeOn.generateDiffTrainingPack",
+        "title": "Crossea IDE-ON: Diff Learning Mode — Explain Git Diff & Review Risks"
+      },
+      {
+        "command": "crosseaIdeOn.generateOnboardingGuide",
+        "title": "Crossea IDE-ON: Generate Project-Wide Onboarding Textbook"
+      },
+      {
+        "command": "crosseaIdeOn.generateTrainingNarration",
+        "title": "Crossea IDE-ON: Generate Chirp 3: HD Audio Narration for Study Guide"
       },
       {
         "command": "crosseaIdeOn.exportTrainingFormat",

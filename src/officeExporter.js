@@ -743,33 +743,80 @@ ${presRelEntries}
 }
 
 function buildStaticMotionSvgMarkup(motionJson) {
-  if (!motionJson || !motionJson.graph || !Array.isArray(motionJson.graph.nodes)) {
+  const rawNodes =
+    (motionJson && motionJson.graph && Array.isArray(motionJson.graph.nodes) && motionJson.graph.nodes) ||
+    (motionJson && Array.isArray(motionJson.nodes) && motionJson.nodes) ||
+    [];
+  if (rawNodes.length === 0) {
     return '';
   }
-  const nodes = motionJson.graph.nodes;
-  const edges = Array.isArray(motionJson.graph.edges) ? motionJson.graph.edges : [];
-  const edgesSvg = edges
+  const rawEdges =
+    (motionJson && motionJson.graph && Array.isArray(motionJson.graph.edges) && motionJson.graph.edges) ||
+    (motionJson && Array.isArray(motionJson.edges) && motionJson.edges) ||
+    [];
+
+  // Normalize nodes so BOTH coordinate-based (x/y) and stageColumn/stageRow DSL v2.0 nodes render cleanly
+  const nodeMap = new Map();
+  const nodes = rawNodes.map((n, idx) => {
+    const hasCoords = Number.isFinite(Number(n.x)) && Number.isFinite(Number(n.y));
+    const col = Number.isFinite(Number(n.stageColumn)) ? Number(n.stageColumn) : idx;
+    const row = Number.isFinite(Number(n.stageRow)) ? Number(n.stageRow) : 0;
+    const width = Number.isFinite(Number(n.width)) ? Number(n.width) : 185;
+    const height = Number.isFinite(Number(n.height)) ? Number(n.height) : 78;
+    const x = hasCoords ? Number(n.x) : 34 + col * 225;
+    const y = hasCoords ? Number(n.y) : 110 + row * 120;
+    const normalized = {
+      id: String(n.id || `n_${idx}`),
+      x,
+      y,
+      width,
+      height,
+      label: String(n.label || n.id || ''),
+      subtitle: String(n.subtitle || n.sublabel || ''),
+    };
+    nodeMap.set(normalized.id, normalized);
+    return normalized;
+  });
+
+  const maxRight = Math.max(960, ...nodes.map((n) => n.x + n.width + 40));
+  const maxBottom = Math.max(390, ...nodes.map((n) => n.y + n.height + 60));
+
+  const edgesSvg = rawEdges
     .map((e) => {
       const pts = Array.isArray(e.points) ? e.points : [];
-      if (pts.length < 2) return '';
-      const d = pts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${Number(p.x)} ${Number(p.y)}`).join(' ');
-      return `<path d="${d}" fill="none" stroke="#1E4D5C" stroke-width="2.5" stroke-linecap="round"/>`;
+      if (pts.length >= 2) {
+        const d = pts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${Number(p.x)} ${Number(p.y)}`).join(' ');
+        return `<path d="${d}" fill="none" stroke="#1E4D5C" stroke-width="2.5" stroke-linecap="round"/>`;
+      }
+      const fromNode = nodeMap.get(String(e.from || ''));
+      const toNode = nodeMap.get(String(e.to || ''));
+      if (!fromNode || !toNode) return '';
+      const x1 = fromNode.x + fromNode.width;
+      const y1 = fromNode.y + fromNode.height / 2;
+      const x2 = toNode.x;
+      const y2 = toNode.y + toNode.height / 2;
+      if (x2 >= x1) {
+        const midX = Math.round((x1 + x2) / 2);
+        return `<path d="M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}" fill="none" stroke="#1E4D5C" stroke-width="2.5" stroke-linecap="round"/>`;
+      }
+      const corrY = Math.max(fromNode.y + fromNode.height, toNode.y + toNode.height) + 32;
+      return `<path d="M ${fromNode.x + fromNode.width / 2} ${fromNode.y + fromNode.height} L ${fromNode.x + fromNode.width / 2} ${corrY} L ${toNode.x + toNode.width / 2} ${corrY} L ${toNode.x + toNode.width / 2} ${toNode.y + toNode.height}" fill="none" stroke="#9B6B2F" stroke-width="2" stroke-dasharray="6 4"/>`;
     })
     .join('');
 
   const nodesSvg = nodes
     .map(
       (n) => `<g>
-      <rect x="${Number(n.x)}" y="${Number(n.y)}" width="${Number(n.width)}" height="${Number(n.height)}" rx="10" fill="#FFFFFF" stroke="#1E4D5C" stroke-width="2"/>
-      <rect x="${Number(n.x)}" y="${Number(n.y)}" width="7" height="${Number(n.height)}" rx="3" fill="#1E4D5C"/>
-      <text x="${Number(n.x) + 18}" y="${Number(n.y) + 34}" fill="#1C252C" font-size="14" font-weight="700">${htmlEscape(n.label)}</text>
-      <text x="${Number(n.x) + 18}" y="${Number(n.y) + 58}" fill="#5A6772" font-size="11.5">${htmlEscape(n.subtitle)}</text>
+      <rect x="${n.x}" y="${n.y}" width="${n.width}" height="${n.height}" rx="10" fill="#FFFFFF" stroke="#1E4D5C" stroke-width="2"/>
+      <rect x="${n.x}" y="${n.y}" width="7" height="${n.height}" rx="3" fill="#1E4D5C"/>
+      <text x="${n.x + 18}" y="${n.y + 32}" fill="#1C252C" font-size="13.5" font-weight="700">${htmlEscape(n.label)}</text>
+      <text x="${n.x + 18}" y="${n.y + 56}" fill="#5A6772" font-size="11">${htmlEscape(n.subtitle)}</text>
     </g>`
     )
     .join('');
 
-  return `<svg class="flow-svg" viewBox="0 0 960 390" role="img" aria-label="Flow Diagram">
-    <rect x="0" y="0" width="960" height="390" rx="10" fill="#FAF9F6" stroke="#DED9CE"/>
+  return `<svg class="flow-svg" viewBox="0 0 ${maxRight} ${maxBottom}" role="img" aria-label="Flow Diagram">
+    <rect x="0" y="0" width="${maxRight}" height="${maxBottom}" rx="10" fill="#FAF9F6" stroke="#DED9CE"/>
     ${edgesSvg}
     ${nodesSvg}
   </svg>`;
@@ -1153,10 +1200,40 @@ function wrapTextForPdf(text, maxUnits) {
  * with exact byte offsets, clean typography, automatic A4 pagination, and
  * standard Helvetica + CJK Type0 (`UniJIS-UTF16-H`) support.
  */
+function isWinAnsiPrintable(text) {
+  const s = String(text ?? '');
+  for (let i = 0; i < s.length; i += 1) {
+    const code = s.charCodeAt(i);
+    if (!((code >= 32 && code <= 126) || (code >= 160 && code <= 255))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function escapePdfWinAnsi(text) {
+  const s = String(text ?? '');
+  let out = '';
+  for (let i = 0; i < s.length; i += 1) {
+    const ch = s[i];
+    const code = s.charCodeAt(i);
+    if (ch === '\\') out += '\\\\';
+    else if (ch === '(') out += '\\(';
+    else if (ch === ')') out += '\\)';
+    else if (code >= 32 && code <= 126) out += ch;
+    else if (code >= 160 && code <= 255) out += '\\' + code.toString(8).padStart(3, '0');
+    else out += '?';
+  }
+  return out;
+}
+
 function buildPdfBuffer({
   title = 'Crossea Training Document',
   subtitle = '',
   sections = [],
+  glossary = [],
+  quiz = [],
+  codeSnippet = '',
   locale = 'ja',
 } = {}) {
   const labels = getExporterLabels(locale);
@@ -1191,9 +1268,9 @@ function buildPdfBuffer({
     const clean = String(text ?? '');
     ensureSpace(fontSize + lineGap);
     if (clean.trim().length > 0) {
-      const ascii = isPureAsciiPrintable(clean);
-      const fontKey = ascii ? (bold ? '/F1B' : '/F1') : '/F2';
-      const payload = ascii ? `(${escapePdfAscii(clean)})` : encodePdfUtf16BeHex(clean, { withBom: false });
+      const winAnsi = isWinAnsiPrintable(clean);
+      const fontKey = winAnsi ? (bold ? '/F1B' : '/F1') : '/F2';
+      const payload = winAnsi ? `(${escapePdfWinAnsi(clean)})` : encodePdfUtf16BeHex(clean, { withBom: false });
       commands.push('BT');
       commands.push(`${color} rg`);
       commands.push(`${fontKey} ${fontSize} Tf`);
@@ -1214,6 +1291,29 @@ function buildPdfBuffer({
     for (const line of wrapTextForPdf(String(subtitle), 72)) {
       drawLine(line, { fontSize: 10.5, color: '0.353 0.404 0.447', lineGap: 5 });
     }
+  }
+  // Append glossary, quiz, and redacted code excerpt as synthetic PDF sections when supplied
+  const extraSections = [];
+  if (Array.isArray(glossary) && glossary.length > 0) {
+    extraSections.push({
+      heading: labels.glossaryHeading || (locale === 'ja' ? '重要キーワード用語集' : 'Key Terminology Glossary'),
+      bullets: glossary.slice(0, 20).map((g) => `${g.term || ''}: ${g.explanation || g.definition || ''}`),
+    });
+  }
+  if (Array.isArray(quiz) && quiz.length > 0) {
+    extraSections.push({
+      heading: labels.quizHeading || (locale === 'ja' ? '理解度チェック' : 'Comprehension Self-Check'),
+      bullets: quiz.slice(0, 10).map((q, idx) => `Q${idx + 1}. ${q.question || ''} - ${q.explanation || ''}`),
+    });
+  }
+  if (String(codeSnippet || '').trim()) {
+    extraSections.push({
+      heading: locale === 'ja' ? '対象ソースコード抜粋（ZDR 秘匿マスク済）' : 'Source Code Excerpt (ZDR Redacted)',
+      body: String(codeSnippet).split('\n').slice(0, 45).join('\n'),
+    });
+  }
+  if (extraSections.length > 0) {
+    sections = [...(Array.isArray(sections) ? sections : []), ...extraSections];
   }
   cursorY -= 6;
   commands.push('0.871 0.851 0.808 RG 1 w');
@@ -1481,7 +1581,7 @@ function buildExportPayloadFromTrainingPack(pack) {
     level,
     focus: String(pack?.focus || summary.focus || 'all'),
     locale,
-    sections,
+    sections: Array.isArray(pack?.sections) && pack.sections.length > 0 ? pack.sections : sections,
     slides,
     slidesData: slides,
     glossary,
@@ -1491,6 +1591,61 @@ function buildExportPayloadFromTrainingPack(pack) {
     htmlContent,
     motionJson: pack?.motionJson || null,
   };
+}
+
+/**
+ * Strip heavyweight unneeded fields per target format and enforce a <180KB safety cap
+ * so Hub `/api/v1/ide-on/export/office` (200KB cap) never fails with HTTP 413.
+ */
+function prepareHubExportPayload(exportPayload, format) {
+  const fmt = String(format || '').trim().toLowerCase();
+  const base = {
+    format: fmt,
+    title: String(exportPayload?.title || 'Crossea Document'),
+    subtitle: String(exportPayload?.subtitle || ''),
+    filename: String(exportPayload?.filename || ''),
+    language: String(exportPayload?.language || ''),
+    level: String(exportPayload?.level || 'beginner'),
+    focus: String(exportPayload?.focus || 'all'),
+    locale: String(exportPayload?.locale || 'ja'),
+  };
+
+  if (fmt === 'mp4' || fmt === 'motion_json') {
+    return {
+      ...base,
+      motionJson: exportPayload?.motionJson || null,
+    };
+  }
+  if (fmt === 'google_slides' || fmt === 'pptx' || fmt === 'slides_html') {
+    return {
+      ...base,
+      slidesData: Array.isArray(exportPayload?.slidesData)
+        ? exportPayload.slidesData.slice(0, 24)
+        : Array.isArray(exportPayload?.slides)
+          ? exportPayload.slides.slice(0, 24)
+          : [],
+      sections: Array.isArray(exportPayload?.sections) ? exportPayload.sections.slice(0, 20) : [],
+    };
+  }
+  if (fmt === 'google_sheets') {
+    return {
+      ...base,
+      sections: Array.isArray(exportPayload?.sections) ? exportPayload.sections.slice(0, 30) : [],
+      glossary: Array.isArray(exportPayload?.glossary) ? exportPayload.glossary.slice(0, 30) : [],
+    };
+  }
+  // google_docs / docx / pdf / html: send structured sections + compact code excerpt (never duplicate 150KB htmlContent + full code)
+  const payload = {
+    ...base,
+    sections: Array.isArray(exportPayload?.sections) ? exportPayload.sections.slice(0, 30) : [],
+    glossary: Array.isArray(exportPayload?.glossary) ? exportPayload.glossary.slice(0, 25) : [],
+    quiz: Array.isArray(exportPayload?.quiz) ? exportPayload.quiz.slice(0, 10) : [],
+    code: String(exportPayload?.code || exportPayload?.codeSnippet || '').slice(0, 40_000),
+  };
+  if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 180_000) {
+    payload.code = payload.code.slice(0, 12_000);
+  }
+  return payload;
 }
 
 /**
@@ -1656,5 +1811,6 @@ module.exports = {
   buildSlidesHtml,
   buildPdfBuffer,
   buildExportPayloadFromTrainingPack,
+  prepareHubExportPayload,
   exportToHubOfficeApi,
 };

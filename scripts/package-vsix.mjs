@@ -124,6 +124,7 @@ const INCLUDED_FILES = [
   'src/trainingCurriculum.js',
   'src/trainingSessionCoach.js',
   'src/trainingGenerator.js',
+  'src/trainingP2.js',
   'src/officeExporter.js',
   'src/teamCollabClient.js',
   'src/hitlApproval.js',

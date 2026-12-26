@@ -10,6 +10,7 @@ const {
   BUILTIN_OFFLINE_TIPS,
   AGENTS_MD_REFERENCE_MARKER,
   detectTargetProjectProfile,
+  buildOfflineBuildStandardsBlueprint,
   fetchOrBuildTargetStandards,
   applyBuildStandardsToWorkspace,
 } = require('../src/buildStandards');
@@ -326,5 +327,50 @@ test('Stage 1 wiring: /apply-build-standards starter skill, extension command, V
     assert.match(doc, /billingOwner/);
     assert.match(doc, /billingOperationId/);
     assert.match(doc, /crossea\.hitlApprovals/);
+    assert.match(doc, /anti-slop-ui-design/);
+    assert.match(doc, /product-ux-growth/);
+  }
+
+  // Offline web_app blueprint automatically embeds Official Design Systems & Anti-Slop UI Policy
+  const webBp = buildOfflineBuildStandardsBlueprint({
+    workspaceName: 'demo-web',
+    projectType: 'web_app',
+    language: 'typescript',
+    frameworks: ['Next.js', 'React'],
+    features: ['web_frontend'],
+    legacySdkWarnings: [],
+    detectedFiles: ['package.json'],
+  });
+  assert.match(webBp.markdown, /Official Design System & Anti-Slop UI Policy/);
+  assert.match(webBp.markdown, /Apple HIG/);
+  assert.match(webBp.markdown, /Digital Agency Japan DADS/);
+  assert.match(webBp.markdown, /Expression Register/);
+  assert.match(webBp.markdown, /prefers-reduced-motion/);
+  assert.match(webBp.markdown, /All-8-Domain Reference Hub Auto-Routing/);
+  assert.match(webBp.markdown, /server-infra/);
+  assert.match(webBp.markdown, /fixed 1 cr/);
+
+  // Extended detector classifies Stripe + PostgreSQL + LINE + Docker Compose server features
+  const infraWs = makeTempDir('crossea-bs-infra-');
+  try {
+    fs.writeFileSync(
+      path.join(infraWs, 'package.json'),
+      JSON.stringify({
+        name: 'saas-server',
+        dependencies: { express: '^4.19.0', stripe: '^16.0.0', pg: '^8.12.0', '@line/bot-sdk': '^9.0.0' },
+      })
+    );
+    fs.writeFileSync(path.join(infraWs, 'docker-compose.yml'), 'services:\n  app:\n    build: .\n');
+    const infraProfile = detectTargetProjectProfile(infraWs);
+    assert.ok(infraProfile.features.includes('dedicated_server'));
+    assert.ok(infraProfile.features.includes('stripe_billing'));
+    assert.ok(infraProfile.features.includes('rdb_sql'));
+    assert.ok(infraProfile.features.includes('line_api'));
+    const infraBp = buildOfflineBuildStandardsBlueprint(infraProfile);
+    assert.match(infraBp.markdown, /Stripe Billing/);
+    assert.match(infraBp.markdown, /Server \/ Infra Hardening/);
+    assert.match(infraBp.markdown, /LINE Messaging \/ LIFF/);
+  } finally {
+    fs.rmSync(infraWs, { recursive: true, force: true });
   }
 });

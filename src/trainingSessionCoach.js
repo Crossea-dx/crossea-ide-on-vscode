@@ -432,12 +432,17 @@ function escapeHtml(value) {
 function redactSecretsBasic(text) {
   return String(text || '')
     .replace(/\bAIza[0-9A-Za-z\-_]{20,}\b/g, '[REDACTED_GOOGLE_KEY]')
-    .replace(/\bsk_(?:live|test)_[0-9A-Za-z]{16,}\b/g, '[REDACTED_STRIPE_KEY]')
-    .replace(/\bgh[pousr]_[0-9A-Za-z]{20,}\b/g, '[REDACTED_GH_TOKEN]')
-    .replace(/\btdc_live_[0-9A-Za-z_-]{12,}\b/g, '[REDACTED_CROSSEA_KEY]')
+    .replace(/\bsk_(?:live|test)_[0-9A-Za-z_]{10,}\b/g, '[REDACTED_STRIPE_KEY]')
+    .replace(/\bsk-[0-9A-Za-z_\-]{16,}\b/g, '[REDACTED_API_KEY]')
+    .replace(/\bgh[pousr]_[0-9A-Za-z]{16,}\b/g, '[REDACTED_GH_TOKEN]')
+    .replace(/\bgithub_pat_[0-9A-Za-z_]{20,}\b/g, '[REDACTED_GH_TOKEN]')
+    .replace(/\btdc_(?:live|oat|ort)_[0-9A-Za-z_-]{8,}\b/g, '[REDACTED_CROSSEA_KEY]')
     .replace(/\bAKIA[0-9A-Z]{16}\b/g, '[REDACTED_AWS_KEY]')
-    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, '[REDACTED_PRIVATE_KEY]')
-    .replace(/((?:api[_-]?key|secret[_-]?key|access[_-]?token|password|passwd|private[_-]?key)\s*[:=]\s*["'])([^"'\s]{8,})(["'])/gi, '$1[REDACTED]$3')
+    .replace(/\bxox[baprs]-[0-9A-Za-z\-]{10,}\b/g, '[REDACTED_SLACK_TOKEN]')
+    .replace(/\bBearer\s+[A-Za-z0-9._~+\/=-]{12,}/gi, 'Bearer [REDACTED]')
+    .replace(/\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/[^\s"'<>]{6,}/gi, '[REDACTED_URL]')
+    .replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g, '[REDACTED_PRIVATE_KEY]')
+    .replace(/((?:api[_-]?key|secret[_-]?key|access[_-]?token|password|passwd|private[_-]?key|database_url)\s*[:=]\s*["'`])([^"'`\s]{6,})(["'`])/gi, '$1[REDACTED]$3')
     .replace(/^([ \t]*[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PASSWD|API_KEY|PRIVATE_KEY|DATABASE_URL)[A-Z0-9_]*\s*=\s*)([^\s#"']{6,})/gim, '$1[REDACTED]');
 }
 
@@ -1077,35 +1082,60 @@ function generateDbTrainingPack({
   const perfFindings = Array.isArray(perfObj?.findings) ? perfObj.findings : [];
   const migStatements = Array.isArray(migObj?.statements) ? migObj.statements : [];
 
-  // Collision-free Motion DSL v2.0 (5-stage horizontal lane with dedicated corridor clearance)
+  // Unified Motion DSL v2.0 (5-stage horizontal lane with canonical graph wrapper + backward-compat top-level aliases)
   const motionNodes = [
-    { id: 'db_wiremap', label: isJa ? '1. 4層Wiremap・ER' : '1. Wiremap & ER', sublabel: `${entities.length} entities / ${domainGroups.length} domains`, x: 40, y: 120, width: 200, height: 84 },
-    { id: 'db_drift', label: isJa ? '2. スキーマドリフト' : '2. Schema Drift', sublabel: `${driftTotal} drifts`, x: 280, y: 120, width: 200, height: 84 },
-    { id: 'db_audit', label: isJa ? '3. Rules・性能監査' : '3. Rules & Perf Audit', sublabel: `Rules:${rulesIssues.length} / Perf:${perfFindings.length}`, x: 520, y: 120, width: 200, height: 84 },
-    { id: 'db_migrate', label: isJa ? '4. SQL差分・ロールバック' : '4. SQL Migration', sublabel: `${migStatements.length} DDL stmts`, x: 760, y: 120, width: 200, height: 84 },
-    { id: 'db_approve', label: isJa ? '5. Chrome有視線承認' : '5. Visual Approval', sublabel: 'SHA-256 + Snapshot', x: 1000, y: 120, width: 200, height: 84 },
+    { id: 'db_wiremap', kind: 'input', label: isJa ? '1. 4層Wiremap・ER' : '1. Wiremap & ER', sublabel: `${entities.length} entities / ${domainGroups.length} domains`, subtitle: `${entities.length} entities / ${domainGroups.length} domains`, stageColumn: 0, stageRow: 0, x: 40, y: 120, width: 200, height: 84 },
+    { id: 'db_drift', kind: 'validate', label: isJa ? '2. スキーマドリフト' : '2. Schema Drift', sublabel: `${driftTotal} drifts`, subtitle: `${driftTotal} drifts`, stageColumn: 1, stageRow: 0, x: 280, y: 120, width: 200, height: 84 },
+    { id: 'db_audit', kind: 'process', label: isJa ? '3. Rules・性能監査' : '3. Rules & Perf Audit', sublabel: `Rules:${rulesIssues.length} / Perf:${perfFindings.length}`, subtitle: `Rules:${rulesIssues.length} / Perf:${perfFindings.length}`, stageColumn: 2, stageRow: 0, x: 520, y: 120, width: 200, height: 84 },
+    { id: 'db_migrate', kind: 'state', label: isJa ? '4. SQL差分・ロールバック' : '4. SQL Migration', sublabel: `${migStatements.length} DDL stmts`, subtitle: `${migStatements.length} DDL stmts`, stageColumn: 3, stageRow: 0, x: 760, y: 120, width: 200, height: 84 },
+    { id: 'db_approve', kind: 'output', label: isJa ? '5. Chrome有視線承認' : '5. Visual Approval', sublabel: 'SHA-256 + Snapshot', subtitle: 'SHA-256 + Snapshot', stageColumn: 4, stageRow: 0, x: 1000, y: 120, width: 200, height: 84 },
   ];
   const motionEdges = [
-    { id: 'e_wm_drift', from: 'db_wiremap', to: 'db_drift', label: isJa ? '差分比較' : 'Compare' },
-    { id: 'e_drift_audit', from: 'db_drift', to: 'db_audit', label: isJa ? '安全検証' : 'Audit' },
-    { id: 'e_audit_mig', from: 'db_audit', to: 'db_migrate', label: isJa ? 'DDL生成' : 'Plan DDL' },
-    { id: 'e_mig_approve', from: 'db_migrate', to: 'db_approve', label: isJa ? '承認ゲート' : 'HITL Gate' },
+    { id: 'e_wm_drift', from: 'db_wiremap', to: 'db_drift', kind: 'flow', label: isJa ? '差分比較' : 'Compare', payloadLabel: isJa ? '差分比較' : 'Compare' },
+    { id: 'e_drift_audit', from: 'db_drift', to: 'db_audit', kind: 'flow', label: isJa ? '安全検証' : 'Audit', payloadLabel: isJa ? '安全検証' : 'Audit' },
+    { id: 'e_audit_mig', from: 'db_audit', to: 'db_migrate', kind: 'flow', label: isJa ? 'DDL生成' : 'Plan DDL', payloadLabel: isJa ? 'DDL生成' : 'Plan DDL' },
+    { id: 'e_mig_approve', from: 'db_migrate', to: 'db_approve', kind: 'flow', label: isJa ? '承認ゲート' : 'HITL Gate', payloadLabel: isJa ? '承認ゲート' : 'HITL Gate' },
   ];
+  const motionScenes = motionNodes.map((n, idx) => ({
+    id: `scene_${idx + 1}`,
+    sceneId: `scene-${idx + 1}`,
+    title: n.label,
+    stageTag: `STEP ${idx + 1}`,
+    durationSec: 4,
+    durationMs: 4000,
+    highlightNodeId: n.id,
+    activeNodeIds: [n.id],
+    activeEdgeIds: idx > 0 ? [motionEdges[idx - 1].id] : [],
+    caption: `${n.label} (${n.sublabel})`,
+    calloutTitle: n.label,
+    calloutBody: `${n.label} (${n.sublabel})`,
+    beats: [{ beatId: `b-${idx + 1}`, label: n.sublabel }],
+  }));
   const motionJson = {
     schemaVersion: '2.0',
+    explainerId: `db-training-${slug}`,
+    projectName: cleanProj,
+    diagramType: 'db_architecture',
+    locale: activeLocale,
     generator: `crossea-ide-on-db-training-${TRAINING_COACH_VERSION}`,
     title: `${cleanProj} — Crossea DB Architecture & Safe Ops`,
     fps: 30,
     canvas: { width: 1280, height: 720 },
-    layoutPolicy: { collisionFree: true, corridorPaddingPx: 24, zOrderLayers: 5 },
+    layoutPolicy: {
+      collisionFree: true,
+      collisionFreeCorridors: true,
+      corridorPaddingPx: 24,
+      zOrderLayers: 5,
+      layerOrder: ['background', 'corridors', 'edges', 'nodes', 'pills'],
+    },
+    graph: {
+      summary: `${cleanProj}: ${entities.length} entities, ${driftTotal} drifts, ${migStatements.length} DDL statements`,
+      nodes: motionNodes,
+      edges: motionEdges,
+    },
     nodes: motionNodes,
     edges: motionEdges,
-    scenes: motionNodes.map((n, idx) => ({
-      id: `scene_${idx + 1}`,
-      durationSec: 4,
-      highlightNodeId: n.id,
-      caption: `${n.label} (${n.sublabel})`,
-    })),
+    scenes: motionScenes,
   };
 
   const safeForwardSql = migObj?.forwardSqlScript ? redactSecretsBasic(String(migObj.forwardSqlScript)) : '';

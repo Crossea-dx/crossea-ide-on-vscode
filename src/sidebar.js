@@ -117,6 +117,7 @@ function renderSidebarHtml({
   trainingLevel = 'beginner',
   trainingFocus = 'all',
   sessionTrackedFiles = 0,
+  learningProgressBadge = '',
   detectedProject = null,
   overview = null,
   recentActivity = null,
@@ -125,7 +126,7 @@ function renderSidebarHtml({
   activeGenre = 'core',
   couponFeedback = null,
   teamState = null,
-  version = '1.4.1',
+  version = '1.5.0',
 }) {
   const { locale: activeLocale, dict: t } = getMessages(locale);
   const activePreset = normalizePreset(preset, 'balanced');
@@ -1310,10 +1311,14 @@ function renderSidebarHtml({
         </div>
         <div class="report-stack">
           <button id="generate-training-btn" type="button" class="btn btn-primary">${escapeHtml(t.trainingGenerateBtn)}</button>
+          <button id="generate-diff-training-btn" type="button" class="btn btn-sec">${escapeHtml(activeLocale === 'ja' ? 'Diff 学習（Git 差分レビュー解説）' : 'Diff Learning (Git Diff Review)')}</button>
+          <button id="generate-onboarding-btn" type="button" class="btn btn-sec">${escapeHtml(activeLocale === 'ja' ? 'プロジェクト全体オンボーディング教科書' : 'Project Onboarding Textbook')}</button>
           <button id="generate-db-training-btn" type="button" class="btn btn-sec">${escapeHtml(activeLocale === 'ja' ? 'DB 構成・ドリフト・移行 解説パック' : 'DB Wiremap / Drift / SQL Guide')}</button>
           <button id="run-ideation-coach-btn" type="button" class="btn btn-sec">${escapeHtml(t.ideationCoachBtn || 'Ideation→Plan Coach')}</button>
           <button id="compile-session-report-btn" type="button" class="btn btn-sec">${escapeHtml(t.sessionReportBtn || 'Session Report')}${trackedCount > 0 ? ` (${trackedCount})` : ''}</button>
+          <button id="generate-narration-btn" type="button" class="btn btn-sec">${escapeHtml(activeLocale === 'ja' ? 'Chirp 3: HD 音声ナレーション生成' : 'Chirp 3: HD Audio Narration')}</button>
         </div>
+        ${learningProgressBadge ? `<p class="off-hint" id="learning-progress-badge">${escapeHtml(learningProgressBadge)}</p>` : ''}
         <div class="row">
           <span class="eyebrow">${escapeHtml(t.exportSectionLabel)}</span>
         </div>
@@ -1512,9 +1517,12 @@ function renderSidebarHtml({
     });
     document.getElementById('training-toggle-btn')?.addEventListener('click', () => send('toggleTrainingMode'));
     document.getElementById('generate-training-btn')?.addEventListener('click', () => send('generateTrainingPack'));
+    document.getElementById('generate-diff-training-btn')?.addEventListener('click', () => send('generateDiffTrainingPack'));
+    document.getElementById('generate-onboarding-btn')?.addEventListener('click', () => send('generateOnboardingGuide'));
     document.getElementById('generate-db-training-btn')?.addEventListener('click', () => send('generateDbTrainingPack'));
     document.getElementById('run-ideation-coach-btn')?.addEventListener('click', () => send('runIdeationCoach'));
     document.getElementById('compile-session-report-btn')?.addEventListener('click', () => send('compileSessionReport'));
+    document.getElementById('generate-narration-btn')?.addEventListener('click', () => send('generateTrainingNarration'));
     document.querySelectorAll('[data-export-format]').forEach((el) => {
       el.addEventListener('click', () => send('exportTrainingFormat', { format: el.getAttribute('data-export-format') }));
     });

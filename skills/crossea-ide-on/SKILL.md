@@ -16,7 +16,7 @@ Use this skill when auditing AI-built / vibe-coded apps before release, executin
 2. **Safe Release (`cdb_*`, `cft_*`)**: Inspect DB wiremaps/drift/rules and run SHA-256 diffed FTP/FTPS/SFTP deploys with automatic backups and 1-click rollback.
 3. **Handoff Docs & Training (`ide_generate_training_pack`, `ide_export_office_document`)**: Generate walkthrough HTML, Motion explainer videos, `.pptx`, `.docx`, PDF, and Google Docs from source code.
 4. **Post-Launch Growth (`cgr_*`)**: Run `cgr_get_funnel_snapshot` / `cgr_get_executive_roi` (0 credits) to connect GA4, Search Console, YouTube, and Stripe metrics to IDE tasks.
-5. **Reference Hub (`ide_search_references`, `ide_get_target_build_blueprint`, 0 credits)**: Ground code generation in 34 live-verified official API manuals (Google Cloud, Gemini 4, Stripe, GitHub, OpenAI, Anthropic, Adobe, Blender, etc.).
+5. **All-8-Domain Reference Hub (`ide_search_references`, `ide_get_target_build_blueprint`)**: Summary/index search across all 8 domains (`server-infra`, `security-standards`, `commerce-stores`, `legal-compliance`, `engines-frameworks`, `product-ux-growth`, `creative-3d-apis`, `google-official-apis`) is always **0 credits**; pull full detailed markdown manuals (`manualId` / `includeManual: true`) on demand for a **fixed 1 credit** via authenticated MCP.
 
 ## 3. Security & Guardrails
 - **Zero Data Retention**: Audited source code is analyzed in memory only and never persisted.

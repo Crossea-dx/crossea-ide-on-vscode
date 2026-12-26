@@ -150,6 +150,13 @@ test('syncAntigravityBridge synthesizes fallback plugin assets when antigravity-
     const agentsMd = fs.readFileSync(path.join(paths.pluginDir, 'rules', 'AGENTS.md'), 'utf8');
     assert.match(agentsMd, /Google API First Policy/);
     assert.match(agentsMd, /Chirp 3: HD/);
+    assert.match(agentsMd, /Official Design Systems & Anti-Slop UI Policy/);
+    const antiSlopSkill = fs.readFileSync(
+      path.join(paths.pluginDir, 'skills', 'anti-slop-ui-design', 'SKILL.md'),
+      'utf8'
+    );
+    assert.match(antiSlopSkill, /name: anti-slop-ui-design/);
+    assert.match(antiSlopSkill, /Expression Register/);
   } finally {
     fs.rmSync(homeDir, { recursive: true, force: true });
     fs.rmSync(emptyExtRoot, { recursive: true, force: true });

@@ -87,10 +87,43 @@ function normalizeTrainingLevel(rawLevel, fallback = 'beginner') {
  * @param {string | null} [fallback]
  * @returns {string | null}
  */
+const TRAINING_FOCUS_ALIASES = {
+  all: 'all',
+  full: 'all',
+  overview: 'all',
+  ideation: 'ideation_plan',
+  idea: 'ideation_plan',
+  plan: 'ideation_plan',
+  planning: 'ideation_plan',
+  pm: 'pm_management',
+  management: 'pm_management',
+  wbs: 'pm_management',
+  code: 'engineer_code',
+  eng: 'engineer_code',
+  engineer: 'engineer_code',
+  dev: 'engineer_code',
+  design: 'design_ux_content',
+  ux: 'design_ux_content',
+  ui: 'design_ux_content',
+  content: 'design_ux_content',
+  qa: 'qa_security',
+  test: 'qa_security',
+  security: 'qa_security',
+  sec: 'qa_security',
+  ship: 'ship_growth_ops',
+  ops: 'ship_growth_ops',
+  deploy: 'ship_growth_ops',
+  growth: 'ship_growth_ops',
+  db: 'ship_growth_ops',
+};
+
 function normalizeTrainingFocus(rawFocus, fallback = 'all') {
   const clean = String(rawFocus || '').trim().toLowerCase().replaceAll('-', '_');
   if (VALID_TRAINING_FOCUS_SET.has(clean)) {
     return clean;
+  }
+  if (Object.prototype.hasOwnProperty.call(TRAINING_FOCUS_ALIASES, clean)) {
+    return TRAINING_FOCUS_ALIASES[clean];
   }
   return fallback;
 }
