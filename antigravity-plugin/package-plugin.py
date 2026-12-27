@@ -35,6 +35,7 @@ BUNDLE_FILES = [
     "install.sh",
     "assets/logo.svg",
     "skills/crossea-ide-on/SKILL.md",
+    "skills/adaptive-improvement-consult/SKILL.md",
     "skills/anti-slop-ui-design/SKILL.md",
     "skills/anti-slop-ui-design/references/anti-slop-checklist.md",
     "skills/anti-slop-ui-design/references/design-systems-directory.md",
@@ -85,6 +86,7 @@ def main() -> int:
         raise SystemExit("suggestedPrompts must contain at most 3 prompts")
 
     _check_skill_frontmatter(src / "skills/crossea-ide-on/SKILL.md")
+    _check_skill_frontmatter(src / "skills/adaptive-improvement-consult/SKILL.md")
     _check_skill_frontmatter(src / "skills/anti-slop-ui-design/SKILL.md")
     _check_version_parity(src, version)
 

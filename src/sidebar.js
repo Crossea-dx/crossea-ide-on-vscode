@@ -126,7 +126,7 @@ function renderSidebarHtml({
   activeGenre = 'core',
   couponFeedback = null,
   teamState = null,
-  version = '1.5.0',
+  version = '1.6.0',
 }) {
   const { locale: activeLocale, dict: t } = getMessages(locale);
   const activePreset = normalizePreset(preset, 'balanced');
@@ -460,7 +460,7 @@ function renderSidebarHtml({
       gap: 8px;
     }
     .project-banner {
-      border-left: 3px solid var(--accent);
+      border: 1px solid var(--accent);
       background: rgba(30, 77, 92, 0.1);
     }
     .eyebrow {
@@ -531,7 +531,7 @@ function renderSidebarHtml({
       color: var(--btn-fg);
     }
     .training-card {
-      border-left: 3px solid var(--accent);
+      border-color: var(--accent);
     }
     .training-card.is-active {
       background: rgba(30, 77, 92, 0.14);
@@ -556,7 +556,7 @@ function renderSidebarHtml({
       background: var(--accent-soft);
     }
     .notice {
-      border-left: 3px solid var(--accent);
+      border: 1px solid var(--accent);
       background: rgba(30, 77, 92, 0.12);
     }
     .notice-off {
@@ -860,7 +860,7 @@ function renderSidebarHtml({
       overflow: hidden;
     }
     .acc-card.acc-training {
-      border-left: 3px solid var(--accent);
+      border-color: var(--accent);
     }
     .acc-card.acc-training.is-active {
       background: rgba(30, 77, 92, 0.14);
@@ -918,9 +918,9 @@ function renderSidebarHtml({
       font-size: 11px;
       color: var(--fg);
       background: rgba(30, 77, 92, 0.16);
-      border-left: 3px solid var(--accent);
-      border-radius: 5px;
-      padding: 5px 8px;
+      border: 1px solid var(--accent);
+      border-radius: 4px;
+      padding: 8px;
       line-height: 1.45;
     }
     .report-stack {
@@ -929,7 +929,7 @@ function renderSidebarHtml({
       gap: 5px;
     }
     .acc-card.acc-team {
-      border-left: 3px solid var(--on-color);
+      border-color: var(--on-color);
     }
     .team-warn {
       background: rgba(217, 144, 38, 0.18);
@@ -1020,9 +1020,8 @@ function renderSidebarHtml({
     .base-ai-banner {
       background: rgba(15, 92, 77, 0.22);
       border: 1px solid var(--on-color);
-      border-left: 3px solid var(--on-color);
-      border-radius: 7px;
-      padding: 7px 9px;
+      border-radius: 8px;
+      padding: 8px 12px;
       font-size: 11px;
       font-weight: 600;
       color: var(--fg);

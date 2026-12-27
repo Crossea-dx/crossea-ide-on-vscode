@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0 - 2026-12-27
+- **Adaptive Improvement Consulting & Autonomous Missing-API Discovery (`adaptive-improvement-consult` Skill & Rule)**: Standardized IDE-ON's consultative improvement mindset — interviews improvement depth (Minimal / Hybrid 1+ with Approach 2 Bridge / Radical 2), grounds multi-plan cost/trade-off proposals in All-8-Domain Reference Hub, autonomously discovers beneficial unregistered official APIs and stores their verified references in Crossea Hub (`ide_register_discovered_api`), and iterates deterministic QA until zero defects before HITL-gated deployment.
+- **Suite-Wide Unified UI Foundation (`@crossea/platform-sdk` W3C DTCG SSOT + Approach 2 Bridge)**: Introduced canonical W3C DTCG design tokens (`tokens.json` -> CSS / TypeScript / Tailwind Preset), framework-agnostic resilience core (`extractApiError`, 5-state region contract, native `<dialog>` HITL safety, Zero-Secret chat preview, 3-layer data visibility taxonomy), and deterministic Anti-Slop audit gate across all Crossea Suite surfaces.
+- **Tri-Surface Visual & Ergonomics Harmonization (Web Control Panel / MCP App / VS Code Sidebar)**: Eliminated one-sided accent stripes (`SLOP-SIDE-STRIPE`), unified 4px spacing tokens and `tabular-nums`, and synced `v1.6.0` across VS Code Marketplace, Open VSX, Official MCP Registry (`server.json`), and Antigravity Plugin.
+
 ## 1.5.12 - 2026-12-27
 - **Thin-Client Antigravity Plugin Slimming (`anti-slop-ui-design` & `AGENTS.md`)**: Replaced bulky local plain-text design checklists and prompt excerpts with live Hub MCP SSOT pointers (`ide_search_references`, `cop_audit_web_site`, `cop_audit_ux_ergonomics`) so Antigravity always grounds UI design and audits against the live Crossea Hub SSOT.
 - **Commercial Free-Tier & Fair-Use Two-Tier Alignment (`15 cr/mo` & 5/mo Free Summary Cap)**: Synced marketplace descriptions, READMEs, and plugin metadata with the updated Crossea Hub v1.5.12 billing policy (Free `15 cr/mo` + up to 5 free summary/reference lookups per month; Paid plans keep unlimited `0 cr` summaries; per-step `billingOperationId` enforcement across multi-step pipelines).
