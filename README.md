@@ -1,4 +1,4 @@
-# Crossea IDE-ON (v1.5.11)
+# Crossea IDE-ON (v1.5.12)
 
 [![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/crossea.crossea-ide-on?label=VS%20Code%20Marketplace&color=0F5C4D)](https://marketplace.visualstudio.com/items?itemName=crossea.crossea-ide-on)
 [![Open VSX](https://img.shields.io/open-vsx/v/crossea/crossea-ide-on?label=Open%20VSX&color=1E4D5C)](https://open-vsx.org/extension/crossea/crossea-ide-on)
@@ -62,16 +62,16 @@
 
 ## Pricing & Credit Billing (Transparent & Fail-Closed)
 
-Start free with **50 credits/month (no credit card required)** and full access to all 15 products. Upgrade or top up anytime at [hub.crossea.info/pricing](https://hub.crossea.info/pricing) — resumes immediately without restarting your IDE.
+Start free with **15 credits/month (no credit card required)** and full access to all 15 products. Upgrade or top up anytime at [hub.crossea.info/pricing](https://hub.crossea.info/pricing) — resumes immediately without restarting your IDE.
 
 | Plan | Monthly Price (JPY Tax Incl. / Ex. Tax) | USD Guide | Monthly Credits | Unit Cost (Ex. Tax) | Key Highlights |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **Free** | **¥0** | **$0** | **50 cr / mo** | — | No card required · resets monthly · all 15 products unlocked · Fail-Closed at 0 cr |
+| **Free** | **¥0** | **$0** | **15 cr / mo** | — | No card required · resets monthly · 5 free summary/reference lookups/mo · all 15 products unlocked · Fail-Closed at 0 cr |
 | **Basic** *(Builder)* | **¥3,190** *(¥2,900 ex. tax)* | **$19** | **400 cr / mo** | ¥7.25 / cr | Solo & small teams · all 15 products · unlimited seats · Shared Credit Group |
 | **Business** *(Team)* | **¥16,280** *(¥14,800 ex. tax)* | **$99** | **2,500 cr / mo** | ¥5.92 / cr | Production teams · **BYOK + Base AI Gateway (1.5×)** · CI/PR automation · invoice billing |
 | **Enterprise** | **¥82,280** *(¥74,800 ex. tax)* | **$499** | **15,000 cr / mo** | ¥4.99 / cr | Dedicated governance · BYOK + Base AI · 365-day WORM audit logs · priority SLA |
 
-- **20 Always-Free Tools (`0 cr`)**: Control panel, balance checks, module toggles, rollback/restore, and all 34 verified API reference manuals.
+- **Fair-Use Two-Tier Billing**: Pure inspection/balance/toggle/restore tools are always `0 cr`; summary & Reference Hub lookups include **5 free calls/mo on Free** (`1 cr` thereafter) and **unlimited `0 cr` on Paid plans**.
 - **Per-Call Cap & 100% Auto-Refund**: Base 1–3 cr + token-proportional surcharge (capped at `20 cr/call` standard, `50 cr/call` video/heavy). Upstream failures automatically refund 100%; `Idempotency-Key` prevents double charges.
 - **Fail-Closed Default**: Paid actions stop automatically at `0 cr` unless an Owner explicitly enables Auto Top-Up or Metered Overage with a monthly cap.
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.12 - 2026-12-27
+- **Thin-Client Antigravity Plugin Slimming (`anti-slop-ui-design` & `AGENTS.md`)**: Replaced bulky local plain-text design checklists and prompt excerpts with live Hub MCP SSOT pointers (`ide_search_references`, `cop_audit_web_site`, `cop_audit_ux_ergonomics`) so Antigravity always grounds UI design and audits against the live Crossea Hub SSOT.
+- **Commercial Free-Tier & Fair-Use Two-Tier Alignment (`15 cr/mo` & 5/mo Free Summary Cap)**: Synced marketplace descriptions, READMEs, and plugin metadata with the updated Crossea Hub v1.5.12 billing policy (Free `15 cr/mo` + up to 5 free summary/reference lookups per month; Paid plans keep unlimited `0 cr` summaries; per-step `billingOperationId` enforcement across multi-step pipelines).
+
 ## 1.5.11 - 2026-12-27
 - **VS Code Marketplace Badge Compliance**: Replaced external `glama.ai` SVG badge with VS Code Marketplace-allowlisted `img.shields.io` badge while preserving the Glama MCP directory link, and synced all distribution channels (`v1.5.11`).
 

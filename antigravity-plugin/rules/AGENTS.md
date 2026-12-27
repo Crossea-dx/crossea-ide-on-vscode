@@ -1,4 +1,4 @@
-# Crossea IDE-ON v1.5.11 Rules (Thin Client — Hub SSOT Grounded)
+# Crossea IDE-ON v1.5.12 Rules (Thin Client — Hub SSOT Grounded)
 
 - **Server-Grounded Knowledge & Audits**: Always retrieve live SDK versions, canonical models, Official Design Systems & Anti-Slop UI manuals, and full audit findings from **Crossea Hub** (`https://hub.crossea.info/v1/ide-on/mcp`) rather than relying on static local excerpts.
 - **Autonomous Base AI**: Default `modelRole="auto"` automatically selects the optimal Gemini 4 tier (`text.fast` / `text.deep` / `text.reasoning_max`) with 1-tier escalation. Use `ide_sync_freshness_and_models`, `ide_manage_silent_learning`, and `ide_register_discovered_api` via Hub MCP.

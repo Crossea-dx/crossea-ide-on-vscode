@@ -1,4 +1,4 @@
-# Crossea IDE-ON (v1.5.11)
+# Crossea IDE-ON (v1.5.12)
 
 [![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/crossea.crossea-ide-on?label=VS%20Code%20Marketplace&color=0F5C4D)](https://marketplace.visualstudio.com/items?itemName=crossea.crossea-ide-on)
 [![Open VSX](https://img.shields.io/open-vsx/v/crossea/crossea-ide-on?label=Open%20VSX&color=1E4D5C)](https://open-vsx.org/extension/crossea/crossea-ide-on)
@@ -46,16 +46,16 @@
 
 ## 料金プラン ＆ クレジット精算ルール
 
-まずは **月 50 cr の無料評価枠（Free・クレカ不要）** で全 15 製品をお試しいただけます。アップグレードや追加クレジット購入（[hub.crossea.info/pricing](https://hub.crossea.info/pricing)）後は、**IDE を再起動せず即座に作業を再開** できます。
+まずは **月 15 cr の無料評価枠（Free・クレカ不要）** で全 15 製品をお試しいただけます。アップグレードや追加クレジット購入（[hub.crossea.info/pricing](https://hub.crossea.info/pricing)）後は、**IDE を再起動せず即座に作業を再開** できます。
 
 | プラン | 月額（税込 / 税別） | USD 目安 | 月間付与クレジット | クレジット単価（税別） | 主な内容 |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **Free（導入評価枠）** | **¥0** | **$0** | **50 cr / 月** | — | クレカ不要・毎月 1 日リセット・全 15 製品評価可（0 cr で自動停止） |
+| **Free（導入評価枠）** | **¥0** | **$0** | **15 cr / 月** | — | クレカ不要・毎月 1 日リセット・サマリー/参照は月5回まで無料・全 15 製品評価可（0 cr で自動停止） |
 | **Basic** *(旧 Builder)* | **¥3,190** *(税別 ¥2,900)* | **$19** | **400 cr / 月** | ¥7.25 / cr | 個人・小規模商用開発向け・全 15 製品・人数無制限・共用クレジット対応 |
 | **Business** *(旧 Team)* | **¥16,280** *(税別 ¥14,800)* | **$99** | **2,500 cr / 月** | ¥5.92 / cr | チーム開発標準・**BYOK ＋ ベース生成 AI 委譲（1.5x）**・請求書払い対応 |
 | **Enterprise** | **¥82,280** *(税別 ¥74,800)* | **$499** | **15,000 cr / 月** | ¥4.99 / cr | 法人専有統制・BYOK ＋ ベース AI・365 日 WORM 監査ログ・優先 SLA |
 
-- **20 ツールは常時無料（`0 cr`）**: 管理操作・残高確認・復元・全 34 API 公式リファレンス検索（Google Cloud / Gemini 4 / Stripe / Adobe / Blender 等）。
+- **公平な 2 段階課金・常時 0 cr 操作**: 管理操作・残高確認・設定切替・ロールバック復元は常時 `0 cr`。サマリー・リファレンス検索は **Free 月5回まで `0 cr`（6回目以降 `1 cr`）**、**有料プランは `0 cr` 無制限** です。
 - **上限キャップ ＆ 100% 自動返金**: 基本 1〜3 cr＋トークン比例（通常上限 `20 cr/回`・動画/重量上限 `50 cr/回`）。上流障害時は前引きクレジットを 100% 自動返金、`Idempotency-Key` で二重課金防止。
 - **Fail-Closed 既定**: 残高 0 cr 到達時は有料実行を自動停止（Owner がオートトップアップ／上限キャップ付き従量課金を選択した場合のみ継続）。
 
