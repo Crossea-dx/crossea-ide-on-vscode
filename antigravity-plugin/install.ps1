@@ -10,17 +10,33 @@ $DstDir = Join-Path $env:USERPROFILE ".gemini\config\plugins\crossea-ide-on"
 New-Item -ItemType Directory -Force -Path $DstDir | Out-Null
 New-Item -ItemType Directory -Force -Path "$DstDir\assets" | Out-Null
 New-Item -ItemType Directory -Force -Path "$DstDir\skills\crossea-ide-on" | Out-Null
+New-Item -ItemType Directory -Force -Path "$DstDir\skills\adaptive-improvement-consult" | Out-Null
 New-Item -ItemType Directory -Force -Path "$DstDir\skills\anti-slop-ui-design\references" | Out-Null
 New-Item -ItemType Directory -Force -Path "$DstDir\rules" | Out-Null
 
 Copy-Item "$SrcDir\plugin.json" "$DstDir\plugin.json" -Force
-Copy-Item "$SrcDir\mcp_config.json" "$DstDir\mcp_config.json" -Force
+$DstMcpConfig = Join-Path $DstDir "mcp_config.json"
+$PreserveAuthMcp = $false
+if (Test-Path $DstMcpConfig) {
+  try {
+    $existingMcp = Get-Content -Raw $DstMcpConfig | ConvertFrom-Json
+    if ($existingMcp.mcpServers.'crossea-ide-on'.headers.Authorization) {
+      $PreserveAuthMcp = $true
+    }
+  } catch {
+    $PreserveAuthMcp = $false
+  }
+}
+if (-not $PreserveAuthMcp) {
+  Copy-Item "$SrcDir\mcp_config.json" $DstMcpConfig -Force
+}
 Copy-Item "$SrcDir\README.md" "$DstDir\README.md" -Force
 Copy-Item "$SrcDir\assets\logo.svg" "$DstDir\assets\logo.svg" -Force
 Copy-Item "$SrcDir\skills\crossea-ide-on\SKILL.md" "$DstDir\skills\crossea-ide-on\SKILL.md" -Force
+Copy-Item "$SrcDir\skills\adaptive-improvement-consult\SKILL.md" "$DstDir\skills\adaptive-improvement-consult\SKILL.md" -Force
 Copy-Item "$SrcDir\skills\anti-slop-ui-design\SKILL.md" "$DstDir\skills\anti-slop-ui-design\SKILL.md" -Force
 Copy-Item "$SrcDir\skills\anti-slop-ui-design\references\*.md" "$DstDir\skills\anti-slop-ui-design\references\" -Force
 Copy-Item "$SrcDir\rules\AGENTS.md" "$DstDir\rules\AGENTS.md" -Force
 
-Write-Host "[crossea-ide-on] Installed Antigravity plugin v1.6.0 to $DstDir"
+Write-Host "[crossea-ide-on] Installed Antigravity plugin v1.6.1 to $DstDir"
 Write-Host "Open Customizations -> Plugins -> crossea-ide-on to enable and sign in via OAuth 2.1."

@@ -330,6 +330,10 @@ test('Stage 1 wiring: /apply-build-standards starter skill, extension command, V
     assert.match(doc, /anti-slop-ui-design/);
     assert.match(doc, /product-ux-growth/);
   }
+  assert.match(pluginAgents, /Plan First on Ambiguity & Wide Scope/);
+  assert.match(pluginAgents, /Minimal Diff & Invariants/);
+  assert.match(pluginAgents, /Evidence-Based Verification Loop/);
+  assert.match(pluginAgents, /Guided Clarification & 2-Strike Pivot/);
 
   // Offline web_app blueprint automatically embeds Official Design Systems & Anti-Slop UI Policy
   const webBp = buildOfflineBuildStandardsBlueprint({

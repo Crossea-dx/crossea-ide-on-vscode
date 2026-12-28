@@ -133,7 +133,7 @@ def main() -> int:
             "vsCodeMarketplaceId": "crossea.crossea-ide-on",
         },
         "bundledComponents": {
-            "skills": ["crossea-ide-on", "anti-slop-ui-design"],
+            "skills": ["crossea-ide-on", "adaptive-improvement-consult", "anti-slop-ui-design"],
             "rules": ["rules/AGENTS.md"],
             "mcpServers": ["crossea-ide-on"],
             "logo": logo,

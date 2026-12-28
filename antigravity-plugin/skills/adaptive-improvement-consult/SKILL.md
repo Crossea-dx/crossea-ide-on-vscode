@@ -3,7 +3,7 @@ name: adaptive-improvement-consult
 description: Structured consultative engineering workflow when a user asks to inspect, audit, modernize, or improve a website or application. Guides improvement-depth scoping (minimal maintenance vs hybrid modernization vs radical overhaul), leverages all 8 Crossea Reference Hub domains, autonomously identifies missing/uninstalled official APIs, fetches & registers their official specs into Crossea Hub's Shared API DB (`ide_register_discovered_api`), presents multi-plan cost/trade-off proposals, and iterates QA until zero defects before HITL-gated deployment.
 ---
 
-# Adaptive Improvement & Autonomous API Discovery Workflow (Crossea IDE-ON v1.6.0)
+# Adaptive Improvement & Autonomous API Discovery Workflow (Crossea IDE-ON v1.6.1)
 
 Activate whenever a user asks to **check, audit, modernize, redesign, or improve** an existing website, landing page, SaaS admin console, user portal, chatbot, API, or application.
 

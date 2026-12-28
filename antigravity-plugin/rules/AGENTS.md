@@ -1,4 +1,4 @@
-# Crossea IDE-ON v1.6.0 Rules (Thin Client — Hub SSOT Grounded)
+# Crossea IDE-ON v1.6.1 Rules (Thin Client — Hub SSOT Grounded)
 
 - **Server-Grounded Knowledge & Audits**: Always retrieve live SDK versions, canonical models, Official Design Systems & Anti-Slop UI manuals, and full audit findings from **Crossea Hub** (`https://hub.crossea.info/v1/ide-on/mcp`) rather than relying on static local excerpts.
 - **Autonomous Base AI**: Default `modelRole="auto"` automatically selects the optimal Gemini 4 tier (`text.fast` / `text.deep` / `text.reasoning_max`) with 1-tier escalation. Use `ide_sync_freshness_and_models`, `ide_manage_silent_learning`, and `ide_register_discovered_api` via Hub MCP.
@@ -15,3 +15,10 @@
 - **All-8-Domain Reference Hub Auto-Routing**: Query `ide_search_references(domain=..., manualId=...)` across `server-infra`, `security-standards`, `google-official-apis`, `product-ux-growth`, `commerce-stores`, `legal-compliance`, `engines-frameworks`, and `creative-3d-apis` before implementing domain features.
 - **Human-in-the-Loop (IDE-Native 1-Tap Approval)**: Require explicit user confirmation via `crossea.hitlApprovals` before destructive DB/FTP mutations, production deployments, PR merges, or external publications.
 - **Localized Slash Commands**: Present `/crossea-*` commands with `///` description and `***` constraint annotations in the user's primary OS/PC language.
+
+## Core Execution Discipline (All Tasks)
+
+- **Plan First on Ambiguity & Wide Scope**: When requirements are ambiguous, architectural choices exist, or changes span 3+ files with regression risk, present a concise Implementation Plan (goal, target files, steps, acceptance criteria) and get user approval before editing. Proceed directly on clear, narrowly scoped edits.
+- **Minimal Diff & Invariants**: Do not refactor files, UI designs, or working logic outside the requested scope. If a change risks breaking existing behavior, warn of the impact in <=3 lines before editing.
+- **Evidence-Based Verification Loop**: Before reporting completion, verify via tests, build, or browser/UI checks (or explicitly state what could not be verified and why). On failure, diagnose the root cause and fix until passing, then include a 1-line verification evidence summary in the final report.
+- **Guided Clarification & 2-Strike Pivot**: Never guess blindly when context is missing—ask concisely with 2–3 options putting a recommended option (with reason) first. If the same error occurs twice, stop patching, summarize the root cause, and propose an alternative approach; only when a recurring project-specific pitfall is discovered, offer in 1 line to record it in project rules or silent learning (`ide_manage_silent_learning`).

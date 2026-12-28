@@ -151,12 +151,34 @@ test('syncAntigravityBridge synthesizes fallback plugin assets when antigravity-
     assert.match(agentsMd, /Google API First Policy/);
     assert.match(agentsMd, /Chirp 3: HD/);
     assert.match(agentsMd, /Official Design Systems & Anti-Slop UI Policy/);
+    assert.match(agentsMd, /Plan First on Ambiguity & Wide Scope/);
+    assert.match(agentsMd, /Minimal Diff & Invariants/);
+    assert.match(agentsMd, /Evidence-Based Verification Loop/);
+    assert.match(agentsMd, /Guided Clarification & 2-Strike Pivot/);
     const antiSlopSkill = fs.readFileSync(
       path.join(paths.pluginDir, 'skills', 'anti-slop-ui-design', 'SKILL.md'),
       'utf8'
     );
     assert.match(antiSlopSkill, /name: anti-slop-ui-design/);
     assert.match(antiSlopSkill, /Expression Register/);
+
+    // Upgrading to a newer extension version refreshes plugin.json & rules/AGENTS.md even in fallback mode
+    fs.writeFileSync(path.join(paths.pluginDir, 'rules', 'AGENTS.md'), '# Stale v1.3.12 rules\n', 'utf8');
+    const upgraded = syncAntigravityBridge({
+      homeDir,
+      extensionRoot: emptyExtRoot,
+      endpointUrl: 'https://hub.crossea.info/v1/ide-on/mcp',
+      token: 'tdc_oat_fallbacktoken1234567890',
+      alwaysOn: true,
+      version: '1.6.1',
+      uriScheme: 'antigravity-ide',
+    });
+    assert.equal(upgraded.ok, true);
+    assert.equal(upgraded.changed, true);
+    const upgradedPlugin = JSON.parse(fs.readFileSync(path.join(paths.pluginDir, 'plugin.json'), 'utf8'));
+    assert.equal(upgradedPlugin.version, '1.6.1');
+    const upgradedAgents = fs.readFileSync(path.join(paths.pluginDir, 'rules', 'AGENTS.md'), 'utf8');
+    assert.match(upgradedAgents, /Plan First on Ambiguity & Wide Scope/);
   } finally {
     fs.rmSync(homeDir, { recursive: true, force: true });
     fs.rmSync(emptyExtRoot, { recursive: true, force: true });
