@@ -1,6 +1,6 @@
 ---
 name: crossea-ide-on
-description: Unified Streamable HTTP + OAuth 2.1 MCP gateway for the full post-code lifecycle (30s pre-release security/OWASP/MASVS/CVE/UI audits, HITL DB/FTP releases with rollback, code-to-docs/slides/Chirp 3 HD video export, GA4/GSC/Stripe growth, and 34 verified API references) with Progressive Tool Loading (83-95% context savings).
+description: Unified OAuth 2.1 MCP gateway for pre-release security/OWASP/UI audits, HITL DB/FTP deploys with rollback, docs/Chirp 3 HD video export, GA4/Stripe growth, and 8-domain API references with Progressive Tool Loading.
 ---
 
 # Crossea IDE-ON (Unified MCP Gateway)

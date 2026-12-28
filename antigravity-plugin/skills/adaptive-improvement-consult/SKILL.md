@@ -1,9 +1,9 @@
 ---
 name: adaptive-improvement-consult
-description: Structured consultative engineering workflow when a user asks to inspect, audit, modernize, or improve a website or application. Guides improvement-depth scoping (minimal maintenance vs hybrid modernization vs radical overhaul), leverages all 8 Crossea Reference Hub domains, autonomously identifies missing/uninstalled official APIs, fetches & registers their official specs into Crossea Hub's Shared API DB (`ide_register_discovered_api`), presents multi-plan cost/trade-off proposals, and iterates QA until zero defects before HITL-gated deployment.
+description: Consultative audit & modernization workflow for sites/apps: scope depth (minimal/hybrid/radical), ground in 8-domain Reference Hub, register missing official APIs, and run zero-defect QA + Chrome DevTools checks before HITL deploy.
 ---
 
-# Adaptive Improvement & Autonomous API Discovery Workflow (Crossea IDE-ON v1.6.1)
+# Adaptive Improvement & Autonomous API Discovery Workflow (Crossea IDE-ON v1.6.11)
 
 Activate whenever a user asks to **check, audit, modernize, redesign, or improve** an existing website, landing page, SaaS admin console, user portal, chatbot, API, or application.
 
@@ -28,7 +28,7 @@ If solving the user's goal can be significantly elevated by an official API, SDK
 1. **Ideate Candidate APIs**: Identify high-leverage official APIs/SDKs (e.g., WebAuthn/Passkey, Gemini Omni 1.2 Live, Blender glTF/GLB, OpenTelemetry, LINE LIFF, Stripe Billing Meters, Adobe Firefly/PDF Services, Radix/WAI-ARIA APG, W3C DTCG).
 2. **Fetch Authoritative Specs Safely**: Verify official package/documentation metadata exclusively from trusted HTTPS official registries/docs (strict SSRF defense, Zero-Secret, zero untrusted prompt injection).
 3. **Persist into Crossea Hub Core (`ide_register_discovered_api`)**: Register the verified package/API identifier, version, docs URL, and actionable integration rule into Crossea Hub's Shared API DB & Reference Hub so both this proposal and all future projects can immediately reuse it at **0 credits**.
-4. **Integrate into Proposal**: Explain *why* the newly discovered API was added, its cost/quota impact, and how it elevates the chosen plan.
+4. **Integrate into Proposal (Curated-Only Guardrail)**: Explain *why* the newly discovered API was added, its cost/quota impact, and how it elevates the chosen plan. **Never bulk-install uncurated third-party skill packs or MCP server bundles** (protects Antigravity skill context budget, Progressive Tool Loading, and SAIF against prompt injection/stale models); curate verified first-party rules into Hub Reference Hub only. Keep prototype design generators (`open-design`, `superdesign`) strictly in ideation/moodboard stages.
 
 ## Phase 4: Multi-Plan Comparison Proposal (Decision Matrix)
 Present 2–3 clear plans (e.g., Minimal / Hybrid 1+ / Radical 2) with a concise comparison table covering:
@@ -42,9 +42,9 @@ Obtain explicit user selection (and HITL confirmation for destructive/production
 
 ## Phase 5: Iterative Implementation & Zero-Defect QA Loop
 1. Implement in clean, verifiable phases.
-2. Run deterministic checks in a loop until **every check is clean (zero errors, zero regressions, zero Anti-Slop findings)**:
+2. Run deterministic checks in a loop (using `/run-workflow` for multi-repo batch QA when appropriate) until **every check is clean (zero errors, zero regressions, zero Anti-Slop findings)**:
    - Unit / integration / typecheck / build tests across all modified repositories
    - Static Anti-Slop & resilience lint (`audit-ui-slop` / `cop_audit_web_site` / `cop_audit_ux_ergonomics`)
-   - Multi-viewport WCAG 2.2 AA verification (`1440px` / `430px` / `360px`, zero horizontal overflow)
+   - **Live Chrome DevTools MCP verification** (`chrome-devtools` / `a11y-debugging` / `debug-optimize-lcp`): multi-viewport WCAG 2.2 AA (`1440px` / `430px` / `360px`), zero horizontal overflow, healthy LCP, and zero console/network errors
    - Manifest & version parity checks (for multi-channel packages/registries)
 3. Present final verification evidence and require **explicit HITL approval** before production deployment or external marketplace publication.

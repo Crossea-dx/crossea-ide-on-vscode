@@ -1,9 +1,9 @@
 ---
 name: crossea-ide-on
-description: Operate the complete Crossea Suite (15 multi-tenant products across Plan, Create, Ship, Protect, and Grow) through the Crossea IDE-ON v1.6.1 Unified MCP Gateway (`https://hub.crossea.info/v1/ide-on/mcp`), including Autonomous Base AI (auto model routing, launch freshness sync, silent background learning, shared API discovery DB), Google API-First engineering, Official Design Systems & Anti-Slop UI Engineering, Unified Two-Tier Summary/Detail Billing, Crossea Team collaboration, Crossea-Base runtime model/API manifest, All-8-Domain Reference Hub, Shared Credit Group admin, 42 localized slash commands, and Training Mode.
+description: Operate the Crossea Suite (15 products across Plan/Create/Ship/Protect/Grow) via Crossea IDE-ON MCP (`hub.crossea.info`) for Google API-First builds, security/UI audits, HITL releases, Team collab, Reference Hub, and Training Mode.
 ---
 
-# Crossea IDE-ON v1.6.1 (Antigravity Plugin)
+# Crossea IDE-ON v1.6.11 (Antigravity Plugin)
 
 Use this skill whenever the user invokes `/crossea*` commands or asks to plan, build, collaborate, audit, translate, design, ship, or grow software using the **Crossea Suite**.
 
@@ -19,6 +19,7 @@ Use this skill whenever the user invokes `/crossea*` commands or asks to plan, b
 - **Official Design Systems & Anti-Slop UI Engineering**: Whenever building or auditing UI, landing pages, or dashboards, load the bundled `anti-slop-ui-design` skill and query `ide_search_references` (`domain: "product-ux-growth"`, 0 cr summary / 1 cr `manualId: "ui-design-systems-anti-slop"`).
 - **Adaptive Improvement Consulting & Autonomous API Discovery (`adaptive-improvement-consult`)**: When asked to inspect or improve an existing site/app, interview improvement depth (minimal / hybrid 1+ with Approach 2 bridge / radical 2), ground multi-plan cost & trade-off proposals in All-8-Domain Reference Hub, autonomously discover missing official APIs and register their authoritative references into Crossea Hub via `ide_register_discovered_api`, and iterate QA until zero defects before HITL-gated deployment.
 - **All-8-Domain Reference Auto-Routing**: Before writing Server/Infra (`server-infra`), Security/Auth (`security-standards`), Stripe/Store (`commerce-stores`), Legal/OSS (`legal-compliance`), LINE/Instagram/BYOK LLM/12-Engine (`engines-frameworks`), UI/Slack/Notion (`product-ux-growth`), Adobe/Blender (`creative-3d-apis`), or Google (`google-official-apis`) code, query `ide_search_references(domain=..., query=...)` (**0 cr**) first and pull full markdown manuals via `manualId` (**fixed 1 cr**) only when detailed endpoints/tables are required.
+- **Interactions API, Official CLI & Curated-Skill Guardrail**: Prefer Gemini 4 Interactions API stateful mode (`store=true` + `previous_interaction_id`) and `background=true` / `continuation_token` for long decode; route Gemini 4+ CLI workflows to `agy` / `gemini-api` (keep `gemini-cli` for Enterprise Code Assist only); pair UI audits with Chrome DevTools MCP live browser verification; never bulk-install untrusted third-party skill collections (audit and curate into Hub Reference Hub to protect skill context budget and SAIF).
 - Promote verified reference findings back into self-evolution rules via HITL review.
 
 ## 3. Five Workflows & 15 Multi-Tenant Products
