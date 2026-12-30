@@ -33,7 +33,15 @@ test('Antigravity 3-channel manifests share identical version and valid schema',
     assert.ok(ALLOWED_PLUGIN_KEYS.has(key), `Unexpected top-level plugin.json key: ${key}`);
   }
   assert.ok(Array.isArray(plugin.suggestedPrompts) && plugin.suggestedPrompts.length <= 3);
-  assert.equal(mcpCfg.mcpServers['crossea-ide-on'].serverUrl, 'https://hub.crossea.info/v1/ide-on/mcp');
+  const mcpEntry = mcpCfg.mcpServers['crossea-ide-on'];
+  assert.equal(mcpEntry.url || mcpEntry.serverUrl, 'https://hub.crossea.info/v1/ide-on/mcp');
+  assert.ok(fs.existsSync(path.join(ROOT, 'antigravity-plugin', 'hooks.json')), 'Missing plugin root hooks.json');
+  assert.ok(fs.existsSync(path.join(ROOT, 'antigravity-plugin', 'scripts', 'crossea-hook.cjs')), 'Missing crossea-hook.cjs');
+  assert.ok(fs.existsSync(path.join(ROOT, 'antigravity-plugin', 'agents', 'crossea-reference-reviewer.md')), 'Missing crossea-reference-reviewer.md');
+  for (const shFile of ['install.sh', 'install-remote.sh']) {
+    const shBuf = fs.readFileSync(path.join(ROOT, 'antigravity-plugin', shFile));
+    assert.equal(shBuf.includes(0x0d), false, `${shFile} must use LF line endings (no CR/CRLF)`);
+  }
   assert.equal(server.name, 'info.crossea/ide-on');
   assert.equal(server.remotes[0].url, 'https://hub.crossea.info/v1/ide-on/mcp');
   assert.ok(server.description.length <= 100, 'MCP Registry description must be <= 100 chars');

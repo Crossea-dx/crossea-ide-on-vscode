@@ -30,10 +30,13 @@ ALLOWED_PLUGIN_KEYS = {
 BUNDLE_FILES = [
     "plugin.json",
     "mcp_config.json",
+    "hooks.json",
     "README.md",
     "install.ps1",
     "install.sh",
     "assets/logo.svg",
+    "scripts/crossea-hook.cjs",
+    "agents/crossea-reference-reviewer.md",
     "skills/crossea-ide-on/SKILL.md",
     "skills/adaptive-improvement-consult/SKILL.md",
     "skills/anti-slop-ui-design/SKILL.md",
@@ -88,12 +91,23 @@ def main() -> int:
     _check_skill_frontmatter(src / "skills/crossea-ide-on/SKILL.md")
     _check_skill_frontmatter(src / "skills/adaptive-improvement-consult/SKILL.md")
     _check_skill_frontmatter(src / "skills/anti-slop-ui-design/SKILL.md")
+    _check_skill_frontmatter(src / "agents/crossea-reference-reviewer.md")
     _check_version_parity(src, version)
 
     mc = json.loads((src / "mcp_config.json").read_text(encoding="utf-8"))
-    srv_url = mc["mcpServers"]["crossea-ide-on"]["serverUrl"]
+    srv_cfg = mc["mcpServers"]["crossea-ide-on"]
+    srv_url = srv_cfg.get("url") or srv_cfg.get("serverUrl")
     if srv_url != "https://hub.crossea.info/v1/ide-on/mcp":
-        raise SystemExit(f"Unexpected MCP serverUrl: {srv_url}")
+        raise SystemExit(f"Unexpected MCP endpoint URL: {srv_url}")
+
+    hooks_cfg = json.loads((src / "hooks.json").read_text(encoding="utf-8"))
+    if not isinstance(hooks_cfg, dict) or not hooks_cfg:
+        raise SystemExit("hooks.json must contain at least one named hook")
+
+    for sh_name in ("install.sh", "install-remote.sh"):
+        sh_path = src / sh_name
+        if sh_path.is_file() and b"\r" in sh_path.read_bytes():
+            raise SystemExit(f"{sh_name} must use LF line endings (found CR/CRLF)")
 
     zip_path = dist / f"crossea-ide-on-antigravity-{version}.zip"
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -134,6 +148,9 @@ def main() -> int:
         },
         "bundledComponents": {
             "skills": ["crossea-ide-on", "adaptive-improvement-consult", "anti-slop-ui-design"],
+            "agents": ["crossea-reference-reviewer"],
+            "hooks": ["hooks.json"],
+            "scripts": ["scripts/crossea-hook.cjs"],
             "rules": ["rules/AGENTS.md"],
             "mcpServers": ["crossea-ide-on"],
             "logo": logo,

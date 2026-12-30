@@ -3,7 +3,7 @@ name: crossea-ide-on
 description: Operate the Crossea Suite (15 products across Plan/Create/Ship/Protect/Grow) via Crossea IDE-ON MCP (`hub.crossea.info`) for Google API-First builds, security/UI audits, HITL releases, Team collab, Reference Hub, and Training Mode.
 ---
 
-# Crossea IDE-ON v1.6.11 (Antigravity Plugin)
+# Crossea IDE-ON v1.6.12 (Antigravity Plugin)
 
 Use this skill whenever the user invokes `/crossea*` commands or asks to plan, build, collaborate, audit, translate, design, ship, or grow software using the **Crossea Suite**.
 
@@ -35,3 +35,29 @@ Use this skill whenever the user invokes `/crossea*` commands or asks to plan, b
 - **Single Billing Authority & Two-Tier Delivery (`detailLevel`)**: Propagate `billingOwner` and idempotent `billingOperationId` across Hub and child tools to prevent duplicate credit charges. Start with `detailLevel="summary"` (**0 cr**) on Reference Hub, Team AI, Editor, Tube, Growth, PM, Blueprint/Freshness, and `cop_audit_*` pre-checks, and switch to `detailLevel="full"` (**fixed 1 cr** for detailed reports/manuals; standard credits for full `cop_audit_*`) when full reports, patches, or migration guides are required.
 - **Training Mode P0–P2 Suite (ZDR)**: `ide_toggle_training_mode` (0 cr), `ide_generate_training_pack` (supports `aiEnrich: true` Gemini 4 hybrid enrichment), `ide_coach_ideation_to_plan`, `ide_compile_session_training_report`, `ide_generate_db_training_pack`, `ide_generate_diff_training_pack` (Git Diff Learning Mode), `ide_generate_onboarding_guide` (Project-Wide Onboarding Textbook), `ide_generate_training_narration` (Google Cloud TTS Chirp 3: HD), and `ide_export_office_document` (10 formats, honest auto-refund on unrendered MP4).
 - **Crossea-Base SSOT**: Prefer Hub's signed runtime manifest (`GET https://hub.crossea.info/api/v1/base/manifest`) and role-based AI model resolution over hardcoded legacy model IDs.
+
+## 5. Antigravity Native Orchestration Matrix (Antigravity Only)
+When running inside Google Antigravity, combine Crossea IDE-ON MCP workflows with Antigravity's native autonomous tools and user-only slash commands:
+
+### A. Autonomous Native Tools & Built-in Skills (Agent-Invocable)
+| IDE-ON Stage | Native Antigravity Capability | Recommended Pairing |
+| :--- | :--- | :--- |
+| **Plan** | `ask_question`, `generative_ui` | Structured scoping (`adaptive-improvement-consult` Phase 1, `cmi_*`, `cpj_*`, `cpm_*`) and interactive multi-plan decision matrices |
+| **Create** | `invoke_subagent`, `run_workflow`, `image-generator` | Parallel multi-module generation, staged pipelines, and mockup prep alongside `cvi_*`, `cmo_*`, `ctr_*`, `ced_*` |
+| **Ship** | `run_workflow` | Deterministic pre-release test/lint/parity validation pipelines before HITL-gated `cdb_*` / `cft_*` deploys |
+| **Protect** | `browser` subagent, `invoke_subagent`, `run_workflow`, `schedule`, `automation` | Live multi-viewport (`1440px`/`430px`/`360px`) & WCAG/LCP verification for `cop_audit_*`, parallel multi-angle audits, and recurring `cop_monitor_site_health` checks |
+| **Grow** | `generative_ui`, `automation` | Interactive GA4/SEO comparison views (`cgr_*`, `ctb_*`, `ccm_*`) and scheduled weekly growth/release reports |
+| **Meta / Docs** | `antigravity-guide`, `agy-customizations`, `plugin` | Authoritative Antigravity live docs, rule/skill/hook customization, and plugin lifecycle while keeping skill context budget `< 100%` |
+
+### B. User-Only Slash Commands (Recommend with Copy-Ready 1-Liner; Never Self-Execute)
+- **`/plan /grill-me`**: Recommend before ambiguous, architectural, or multi-repo tasks to lock requirements 1 question at a time before coding.
+- **`/goal`**: Recommend for exhaustive zero-defect QA loops or long-running multi-step goals.
+- **`/boost` / `/swarm` / `/teamwork`**: Recommend for high-complexity architecture, multi-angle audits, or large parallel builds (note faster quota consumption; never call `swarm` unprompted unless the user invoked `/swarm` or an active skill explicitly mandates it).
+- **`/learn`**: Recommend after resolving recurring pitfalls or complex setups (pair with `ide_manage_silent_learning` and workspace/plugin rules).
+- **`/compact` / `/btw`**: Recommend `/compact` when long sessions approach context limits, and `/btw` for side questions without interrupting an active run.
+
+### C. Bundled Antigravity Hooks, Reviewer Subagent & MCP Resources
+- **MCP Resources (`list_resources` / `read_resource`)**: Inspect `crossea://references/index` (0 cr), `crossea://references/manuals/<id>/summary` (0 cr), `crossea://references/apis/<catalogId>` (0 cr), and `crossea://references/manuals/<id>` (fixed 1 cr `reference_manual_delivery`).
+- **Lifecycle Hooks (`hooks.json` + `scripts/crossea-hook.cjs`)**: Automatically scans workspace manifests (`package.json`, `requirements.txt`, `mcp_config.json`) locally on `SessionStart` (0 network I/O) and applies a `force_ask` Release Gate on production deploy/publish commands.
+- **Reviewer Subagent (`agents/crossea-reference-reviewer.md`)**: Delegate read-only pre-ship API/MCP checklist & security audits so the main conversation context stays clean.
+- **Team Skill Budget Control (`.agents/skills.json`)**: Use `inherits` + `include_only` / `exclude` in `.agents/skills.json` to share domain skills across teams while keeping Antigravity's skill context budget `< 100%` and `.crossea/build-standards.md` under the `24,000`-byte rule cap.

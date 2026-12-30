@@ -80,9 +80,20 @@ if ($pluginSrcDir -ne (Join-Path $vscodeDir "antigravity-plugin")) {
   Write-Host "[Sync] Mirroring antigravity-plugin/ and mcp-registry/ into vscode-extension/..." -ForegroundColor Cyan
   $mirrorPlugin = Join-Path $vscodeDir "antigravity-plugin"
   $mirrorMcp = Join-Path $vscodeDir "mcp-registry"
-  New-Item -ItemType Directory -Force -Path $mirrorPlugin, "$mirrorPlugin\assets", "$mirrorPlugin\rules", "$mirrorPlugin\skills\crossea-ide-on", $mirrorMcp | Out-Null
+  New-Item -ItemType Directory -Force -Path $mirrorPlugin, "$mirrorPlugin\assets", "$mirrorPlugin\agents", "$mirrorPlugin\scripts", "$mirrorPlugin\rules", "$mirrorPlugin\skills\crossea-ide-on", "$mirrorPlugin\skills\adaptive-improvement-consult", "$mirrorPlugin\skills\anti-slop-ui-design\references", $mirrorMcp | Out-Null
 
-  foreach ($rel in @("plugin.json", "mcp_config.json", "README.md", "install.ps1", "install.sh", "install-remote.ps1", "install-remote.sh", "package-plugin.py", "assets\logo.svg", "rules\AGENTS.md", "skills\crossea-ide-on\SKILL.md")) {
+  foreach ($rel in @(
+    "plugin.json", "mcp_config.json", "hooks.json", "README.md",
+    "install.ps1", "install.sh", "install-remote.ps1", "install-remote.sh", "package-plugin.py",
+    "assets\logo.svg", "scripts\crossea-hook.cjs", "agents\crossea-reference-reviewer.md",
+    "rules\AGENTS.md",
+    "skills\crossea-ide-on\SKILL.md",
+    "skills\adaptive-improvement-consult\SKILL.md",
+    "skills\anti-slop-ui-design\SKILL.md",
+    "skills\anti-slop-ui-design\references\anti-slop-checklist.md",
+    "skills\anti-slop-ui-design\references\design-systems-directory.md",
+    "skills\anti-slop-ui-design\references\prompt-templates.md"
+  )) {
     $srcFile = Join-Path $pluginSrcDir $rel
     if (Test-Path $srcFile) {
       Copy-Item $srcFile (Join-Path $mirrorPlugin $rel) -Force

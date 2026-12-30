@@ -1,4 +1,4 @@
-# Crossea IDE-ON (v1.6.11)
+# Crossea IDE-ON (v1.6.12)
 
 [![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/crossea.crossea-ide-on?label=VS%20Code%20Marketplace&color=0F5C4D)](https://marketplace.visualstudio.com/items?itemName=crossea.crossea-ide-on)
 [![Open VSX](https://img.shields.io/open-vsx/v/crossea/crossea-ide-on?label=Open%20VSX&color=1E4D5C)](https://open-vsx.org/extension/crossea/crossea-ide-on)
@@ -13,7 +13,7 @@
 
 ### 最初に試してほしい 3 つのキラー体験
 1. **バイブコーディング後の 30 秒・公開前セキュリティ＆UI 監査**: ソースファイルを右クリックするだけで、秘密鍵漏洩・OWASP/MASVS・Firestore/SQL Rules 欠陥・OSV CVE・AI Slop UI・WCAG・SEO/AIO/LLMO を一括診断。
-2. **Progressive Tool Loading で AI コンテキスト 83〜95% 節約**: 全 15 製品（181 ツール）を単一 OAuth 2.1 エンドポイント（`https://hub.crossea.info/v1/ide-on/mcp`）へ統合しつつ、必要な工程だけを読み込むため普段のコーディング AI を重くしません。
+2. **Progressive Tool Loading で AI コンテキスト 83〜95% 節約**: 全 15 製品（189 ツール）を単一 OAuth 2.1 エンドポイント（`https://hub.crossea.info/v1/ide-on/mcp`）へ統合しつつ、必要な工程だけを読み込むため普段のコーディング AI を重くしません。
 3. **コードから解説資料・スライド・ナレーション動画を 1 コマンド生成**: 解説 HTML・Motion 図解動画（Chirp 3: HD）・PowerPoint（`.pptx`）・Word（`.docx`）・PDF・Google Docs をコードベースから直接出力。
 
 ![Crossea IDE-ON デモ（日本語）：1クリック監査・DB/FTP 安全リリース・本番防御・解説資料/動画・GA4 改善](assets/demo-lifecycle-ja.gif)

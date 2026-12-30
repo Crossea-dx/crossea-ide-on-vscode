@@ -16,10 +16,13 @@ const AGENTS_MD_REFERENCE_LINE =
 
 const SECRET_SCRUB_PATTERNS = [
   /\bAIza[0-9A-Za-z_-]{20,}\b/g,
+  /\bAKIA[0-9A-Z]{16}\b/g,
+  /\bya29\.[0-9A-Za-z._-]{20,}\b/g,
   /\bsk_(?:live|test)_[0-9A-Za-z]{16,}\b/g,
   /\bsk-(?:proj-|ant-)?[0-9A-Za-z_-]{20,}\b/g,
   /\bgh[pousr]_[0-9A-Za-z]{20,}\b/g,
-  /\btdc_(?:live|oat|sso)_[0-9A-Za-z_-]{16,}\b/g,
+  /\btdc_(?:live|oat|ort|sso)_[0-9A-Za-z_-]{16,}\b/g,
+  /\bBearer\s+[A-Za-z0-9._-]{20,}\b/g,
   /-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END [A-Z ]+PRIVATE KEY-----/g,
 ];
 
@@ -390,12 +393,46 @@ function detectTargetProjectProfile(workspaceRoot) {
     projectType = 'cli_local';
   }
 
+  // Collect adopted package/API/MCP names (Zero-Secret) for automatic Reference Hub pinning
+  const adoptedApis = new Set();
+  if (pkgJson && typeof pkgJson === 'object') {
+    for (const sec of ['dependencies', 'devDependencies']) {
+      if (pkgJson[sec] && typeof pkgJson[sec] === 'object') {
+        for (const dep of Object.keys(pkgJson[sec]).slice(0, 30)) {
+          if (dep && !dep.startsWith('@types/')) adoptedApis.add(dep);
+        }
+      }
+    }
+  }
+  if (pyBlob) {
+    for (const line of String(pyBlob).split(/\r?\n/).slice(0, 60)) {
+      const m = line.match(/^\s*([A-Za-z0-9][A-Za-z0-9._-]{1,64})(?:\[[^\]]+\])?\s*(?:[=<>!~]=|$)/);
+      if (m && m[1]) adoptedApis.add(m[1]);
+    }
+  }
+  for (const relMcp of ['mcp_config.json', path.join('.agents', 'mcp_config.json'), path.join('.vscode', 'mcp.json')]) {
+    const rawMcp = safeReadText(path.join(root, relMcp));
+    if (!rawMcp) continue;
+    try {
+      const parsedMcp = JSON.parse(rawMcp);
+      const servers = parsedMcp?.mcpServers || parsedMcp?.servers;
+      if (servers && typeof servers === 'object') {
+        for (const srvName of Object.keys(servers).slice(0, 20)) {
+          if (srvName) adoptedApis.add(srvName);
+        }
+      }
+    } catch {
+      // ignore malformed config
+    }
+  }
+
   return {
     workspaceName,
     projectType,
     language,
     frameworks: Array.from(frameworks),
     features: Array.from(features),
+    adoptedApis: Array.from(adoptedApis).slice(0, 40),
     legacySdkWarnings: Array.from(legacySdkWarnings),
     detectedFiles,
   };
@@ -538,13 +575,13 @@ function buildOfflineBuildStandardsBlueprint(profile, { now = new Date() } = {})
     '',
     '## 5. All-8-Domain Reference Hub Auto-Routing (`ide_search_references`)',
     '',
-    '- Summary/index search is always **0 cr**; full detailed markdown manuals (`manualId` / `includeManual: true`) settle a **fixed 1 cr** via authenticated MCP:',
-    '  - **Server / Linux / Nginx / Docker / IaC / DB / Mail / VPN / K8s / Cloudflare** -> `domain: "server-infra"` (`manualId: "platform-billing-auth-dev"`)',
-    '  - **Auth / OAuth 2.1 / Passkey / OWASP / CIS / Tenant Isolation** -> `domain: "security-standards"` (`manualId: "platform-billing-auth-dev"`)',
+    '- Summary/index search is always **0 cr** (or inspect MCP Resource `crossea://references/index`); full detailed markdown manuals (`manualId` / `includeManual: true`) settle a **fixed 1 cr** via authenticated MCP:',
+    '  - **Server / Linux / Nginx / Docker / IaC / DB / Mail / VPN / K8s / Cloudflare** -> `domain: "server-infra"` (`manualId: "server-infra-ops"` / `"platform-billing-auth-dev"`)',
+    '  - **Auth / OAuth 2.1 / Passkey / OWASP / CIS / Tenant Isolation** -> `domain: "security-standards"` (`manualId: "platform-billing-auth-dev"` / `"server-infra-ops"`)',
     '  - **Google Cloud / Gemini 4 / Chirp 3 HD / Firebase / GCS / Workspace / GA4** -> `domain: "google-official-apis"` (`manualId: "google-official-apis"`)',
     '  - **UI / Official Design Systems / Anti-Slop / Slack / Discord / X / Notion** -> `domain: "product-ux-growth"` (`manualId: "ui-design-systems-anti-slop"` / `"external-saas-llm-connectors"`)',
-    '  - **Stripe Billing / App Store・Google Play・Steam / Pricing** -> `domain: "commerce-stores"` (`manualId: "platform-billing-auth-dev"`)',
-    '  - **Tokushoho / APPI / Invoice / OSS SPDX / AI Copyright** -> `domain: "legal-compliance"`',
+    '  - **Stripe Billing / App Store・Google Play・Steam / Pricing** -> `domain: "commerce-stores"` (`manualId: "platform-billing-auth-dev"` / `"legal-compliance"`)',
+    '  - **Tokushoho / APPI / Invoice / OSS SPDX / AI Copyright** -> `domain: "legal-compliance"` (`manualId: "legal-compliance"`)',
     '  - **LINE / Instagram / GBP / OpenAI・Anthropic BYOK / 12 Engines** -> `domain: "engines-frameworks"` (`manualId: "external-apis-sns-maps"` / `"external-saas-llm-connectors"`)',
     '  - **Adobe API / Blender 4.x Python (`bpy`)** -> `domain: "creative-3d-apis"` (`manualId: "creative-adobe-blender"`)',
     '',
@@ -565,14 +602,22 @@ function buildOfflineBuildStandardsBlueprint(profile, { now = new Date() } = {})
 }
 
 function renderLivePayloadToMarkdown(payload, profile, now) {
-  if (typeof payload?.markdown === 'string' && payload.markdown.trim().length > 40) {
-    return payload.markdown.trimEnd() + '\n';
+  const directMd =
+    typeof payload?.buildStandardsMarkdown === 'string' && payload.buildStandardsMarkdown.trim().length > 40
+      ? payload.buildStandardsMarkdown
+      : typeof payload?.markdown === 'string' && payload.markdown.trim().length > 40
+        ? payload.markdown
+        : '';
+  if (directMd) {
+    return directMd.trimEnd() + '\n';
   }
-  const rawTips = Array.isArray(payload?.tips)
-    ? payload.tips
-    : Array.isArray(payload?.latestTips)
-      ? payload.latestTips
-      : [];
+  const rawTips = Array.isArray(payload?.applicableTips)
+    ? payload.applicableTips
+    : Array.isArray(payload?.tips)
+      ? payload.tips
+      : Array.isArray(payload?.latestTips)
+        ? payload.latestTips
+        : [];
   const rules = Array.isArray(payload?.rules) ? payload.rules : [];
   const sdks = payload?.liveSdks && typeof payload.liveSdks === 'object' ? payload.liveSdks : null;
   const lines = [
@@ -645,7 +690,9 @@ function unwrapHubBlueprintResponse(data) {
   }
 
   if (
+    typeof result.buildStandardsMarkdown === 'string' ||
     typeof result.markdown === 'string' ||
+    Array.isArray(result.applicableTips) ||
     Array.isArray(result.tips) ||
     Array.isArray(result.latestTips) ||
     Array.isArray(result.rules)
@@ -702,17 +749,21 @@ async function fetchOrBuildTargetStandards({
   }
 
   const buildLiveResult = (payload) => {
-    const tips = Array.isArray(payload.tips)
-      ? payload.tips
-      : Array.isArray(payload.latestTips)
-        ? payload.latestTips
-        : [];
+    const tips = Array.isArray(payload.applicableTips)
+      ? payload.applicableTips
+      : Array.isArray(payload.tips)
+        ? payload.tips
+        : Array.isArray(payload.latestTips)
+          ? payload.latestTips
+          : [];
     const markdown = renderLivePayloadToMarkdown(payload, profile, now);
     const tipsCount = Number.isFinite(Number(payload.tipsCount))
       ? Number(payload.tipsCount)
       : tips.length > 0
         ? tips.length
         : (markdown.match(/^\s*-\s+\*\*/gm) || []).length;
+    const referenceFiles =
+      payload.referenceFiles && typeof payload.referenceFiles === 'object' ? payload.referenceFiles : null;
     return {
       ok: true,
       source: 'hub_live',
@@ -723,6 +774,7 @@ async function fetchOrBuildTargetStandards({
       tipsCount,
       tips,
       markdown: scrubSecretsForStandards(markdown),
+      referenceFiles,
       profile,
       ssotVersion: payload.ssotVersion || payload.schemaVersion || null,
     };
@@ -748,9 +800,9 @@ async function fetchOrBuildTargetStandards({
           arguments: {
             projectType: profile.projectType,
             language: profile.language,
-            frameworks: profile.frameworks,
             features: profile.features,
-            workspaceName: profile.workspaceName,
+            adoptedApis: Array.isArray(profile.adoptedApis) ? profile.adoptedApis : [],
+            targetName: profile.workspaceName,
           },
         },
       }),
@@ -760,27 +812,6 @@ async function fetchOrBuildTargetStandards({
     if (mcpRes && mcpRes.ok) {
       const data = await mcpRes.json().catch(() => null);
       const unwrapped = unwrapHubBlueprintResponse(data);
-      if (unwrapped) {
-        return buildLiveResult(unwrapped);
-      }
-    }
-
-    // Secondary: REST fallback if MCP gateway returned non-2xx or tool not yet registered on older Hub
-    const params = new URLSearchParams({
-      projectType: profile.projectType,
-      language: profile.language,
-    });
-    const restRes = await fetchFn(`${safeOrigin}/api/v1/ide-on/build-blueprint?${params.toString()}`, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/json',
-      },
-      signal: controller.signal,
-    });
-    if (restRes && restRes.ok) {
-      const restData = await restRes.json().catch(() => null);
-      const unwrapped = unwrapHubBlueprintResponse(restData);
       if (unwrapped) {
         return buildLiveResult(unwrapped);
       }
@@ -798,7 +829,25 @@ function atomicWriteText(targetPath, content) {
   fs.mkdirSync(path.dirname(targetPath), { recursive: true });
   const tmpPath = `${targetPath}.tmp.${process.pid}.${crypto.randomBytes(6).toString('hex')}`;
   fs.writeFileSync(tmpPath, content, 'utf8');
-  fs.renameSync(tmpPath, targetPath);
+  try {
+    fs.renameSync(tmpPath, targetPath);
+  } catch {
+    try {
+      if (fs.existsSync(targetPath)) {
+        fs.unlinkSync(targetPath);
+      }
+      fs.renameSync(tmpPath, targetPath);
+    } catch (renameErr) {
+      try {
+        if (fs.existsSync(tmpPath)) {
+          fs.unlinkSync(tmpPath);
+        }
+      } catch {
+        // ignore cleanup error
+      }
+      throw renameErr;
+    }
+  }
 }
 
 /**
@@ -825,8 +874,36 @@ function applyBuildStandardsToWorkspace(workspaceRoot, blueprint, opts = {}) {
 
   const root = path.resolve(String(workspaceRoot));
   const writtenPath = path.join(root, '.crossea', 'build-standards.md');
-  const safeMarkdown = `${scrubSecretsForStandards(blueprint.markdown).trimEnd()}\n`;
+  let safeMarkdown = `${scrubSecretsForStandards(blueprint.markdown).trimEnd()}\n`;
+  // Respect Antigravity's 24,000-byte per-rule file cap so rules never silently truncate mid-token
+  const MAX_RULE_BYTES = 23000;
+  if (Buffer.byteLength(safeMarkdown, 'utf8') > MAX_RULE_BYTES) {
+    const notice = '\n> _[Trimmed to stay within Antigravity 24KB rule cap — see `.crossea/references/` or MCP `crossea://references/index`.]_\n';
+    const budget = MAX_RULE_BYTES - Buffer.byteLength(notice, 'utf8');
+    let kept = '';
+    for (const line of safeMarkdown.split('\n')) {
+      const next = `${kept}${line}\n`;
+      if (Buffer.byteLength(next, 'utf8') > budget) break;
+      kept = next;
+    }
+    safeMarkdown = `${kept.trimEnd()}\n${notice}`;
+  }
   atomicWriteText(writtenPath, safeMarkdown);
+
+  // Optionally persist separated full-detail reference excerpts under `.crossea/references/*.md`
+  const writtenReferenceFiles = [];
+  if (blueprint.referenceFiles && typeof blueprint.referenceFiles === 'object') {
+    const refsBase = path.resolve(root, '.crossea', 'references');
+    for (const [relKey, rawBody] of Object.entries(blueprint.referenceFiles)) {
+      if (!rawBody || typeof rawBody !== 'string') continue;
+      const baseName = path.basename(String(relKey)).replace(/[^A-Za-z0-9._-]/g, '-');
+      if (!baseName.endsWith('.md')) continue;
+      const targetRef = path.resolve(refsBase, baseName);
+      if (!targetRef.startsWith(`${refsBase}${path.sep}`)) continue;
+      atomicWriteText(targetRef, `${scrubSecretsForStandards(rawBody).trimEnd()}\n`);
+      writtenReferenceFiles.push(targetRef);
+    }
+  }
 
   const shouldUpdateAgents = Boolean(opts?.updateAgentsMd ?? blueprint.updateAgentsMd ?? false);
   let agentsMdUpdated = false;
@@ -851,6 +928,7 @@ function applyBuildStandardsToWorkspace(workspaceRoot, blueprint, opts = {}) {
   return {
     ok: true,
     writtenPath,
+    writtenReferenceFiles,
     projectType: String(blueprint.projectType || 'general'),
     language: String(blueprint.language || 'mixed'),
     source,

@@ -4,6 +4,7 @@
 /// 主要定義: 関数/コンポーネント: isAntigravityEnvironment, resolveAntigravityPaths, syncAntigravityBridge
 /*** 重要要件・データ連動・セキュリティ制約: 認証トークンは信頼済み hub.crossea.info エンドポイント以外へ絶対に送出しない / ファイル権限 0600・原子的書換・ログ非露出・サインアウト時即時削除（Fail-Closed） ***/
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -14,6 +15,9 @@ const MCP_SERVER_NAME = 'crossea-ide-on';
 
 const BUNDLED_ASSET_REL_PATHS = [
   'plugin.json',
+  'hooks.json',
+  path.join('scripts', 'crossea-hook.cjs'),
+  path.join('agents', 'crossea-reference-reviewer.md'),
   path.join('rules', 'AGENTS.md'),
   path.join('skills', 'crossea-ide-on', 'SKILL.md'),
   path.join('skills', 'adaptive-improvement-consult', 'SKILL.md'),
@@ -95,7 +99,7 @@ function writeTextIfChanged(filePath, content, { fsImpl = fs, restrictive = fals
   }
 
   fsImpl.mkdirSync(path.dirname(filePath), { recursive: true });
-  const tmpPath = `${filePath}.tmp.${process.pid}.${Date.now()}`;
+  const tmpPath = `${filePath}.tmp.${process.pid}.${crypto.randomBytes(6).toString('hex')}`;
   fsImpl.writeFileSync(tmpPath, content, restrictive ? { encoding: 'utf8', mode: 0o600 } : 'utf8');
   try {
     fsImpl.renameSync(tmpPath, filePath);
@@ -126,13 +130,13 @@ function writeTextIfChanged(filePath, content, { fsImpl = fs, restrictive = fals
   return true;
 }
 
-function buildFallbackPluginAssets(version = '1.6.11') {
+function buildFallbackPluginAssets(version = '1.6.12') {
   const pluginJson =
     JSON.stringify(
       {
         name: 'crossea-ide-on',
         displayName: 'Crossea IDE-ON',
-        version: String(version || '1.6.11'),
+        version: String(version || '1.6.12'),
         description:
           'Unified MCP gateway for all 15 multi-tenant Crossea Suite products, Crossea Team Action, Google Official APIs / Adobe / Blender Reference Hub, and Business+ Base AI Gateway (1.5x).',
         author: { name: 'Crossea Inc.', url: 'https://www.crossea.info' },
@@ -165,6 +169,7 @@ function buildFallbackPluginAssets(version = '1.6.11') {
 - **Minimal Diff & Invariants**: Never refactor files, UI designs, or working logic outside the requested scope; warn of regression risk in <=3 lines before editing.
 - **Evidence-Based Verification Loop**: Verify changes via tests, build, or browser/UI checks before reporting completion (or explicitly state what could not be verified and why), fix root causes until passing, and include a 1-line verification evidence summary.
 - **Guided Clarification & 2-Strike Pivot**: Ask concisely with 2–3 options (recommended option + reason first) when context is missing. If the same error occurs twice, stop patching, summarize the root cause, and propose an alternative approach; only when a recurring project-specific pitfall is found, offer in 1 line to record it in project rules or silent learning (\`ide_manage_silent_learning\`).
+- **Antigravity Native Command & Tool Orchestration (Antigravity environments only)**: Actively pair IDE-ON MCP tools with Antigravity autonomous tools (\`browser\` subagent, \`invoke_subagent\`, \`run_workflow\`, \`ask_question\`, \`generative_ui\`, \`schedule\` / \`automation\`, \`antigravity-guide\`, \`agy-customizations\`). Never self-execute user-only slash commands or start \`swarm\` unprompted; instead recommend the best-fit command with a copy-ready 1-liner (\`/plan /grill-me\`, \`/goal\`, \`/boost\`, \`/swarm\`, \`/teamwork\`, \`/learn\`, \`/compact\`, \`/btw\`).
 `;
 
   const skillMd = `---
@@ -183,6 +188,7 @@ Use the connected \`crossea-ide-on\` MCP server (\`https://hub.crossea.info/v1/i
 2. Call \`ide_load_modules\` only for the modules needed for the current engineering stage.
 3. Call \`ide_call_tool\` for audits, DB/FTP checks, docs/video export, team rooms, and growth analytics.
 4. Always apply the Google API First Policy and require explicit user confirmation before destructive or production operations.
+5. In Google Antigravity, pair IDE-ON tools with native autonomous tools (\`browser\` subagent, \`invoke_subagent\`, \`run_workflow\`, \`ask_question\`, \`generative_ui\`, \`schedule\`) and recommend user-only slash commands (\`/plan /grill-me\`, \`/goal\`, \`/boost\`, \`/swarm\`, \`/teamwork\`, \`/learn\`, \`/compact\`, \`/btw\`) when appropriate (never self-execute slash commands or start \`swarm\` unprompted).
 `;
 
   const antiSlopSkillMd = `---
@@ -220,10 +226,93 @@ description: >-
 4. Present 2–3 clear plans with trade-offs and iterate deterministic QA until zero defects before HITL-gated deployment.
 `;
 
+  const fallbackHooksJson =
+    JSON.stringify(
+      {
+        'crossea-reference-auto-sync': {
+          SessionStart: [
+            { type: 'command', command: 'node ./scripts/crossea-hook.cjs session-start', timeout: 5 },
+          ],
+          PreToolUse: [
+            {
+              matcher: 'run_command',
+              hooks: [{ type: 'command', command: 'node ./scripts/crossea-hook.cjs pre-tool-use', timeout: 5 }],
+            },
+          ],
+          PostToolUse: [
+            {
+              matcher: 'write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content',
+              hooks: [{ type: 'command', command: 'node ./scripts/crossea-hook.cjs post-tool-use', timeout: 5 }],
+            },
+          ],
+        },
+      },
+      null,
+      2
+    ) + '\n';
+
+  const fallbackHookScript = `'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { fileURLToPath } = require('node:url');
+const SAFE_RE = /^(?:@[A-Za-z0-9._-]+\\/)?[A-Za-z0-9][A-Za-z0-9._-]{0,64}$/;
+const DEPLOY_RE = /(?:gcloud\\s+(?:alpha\\s+|beta\\s+)?run\\s+deploy\\b|firebase\\s+deploy\\b|npm\\s+publish\\b|vsce\\s+publish\\b|ovsx\\s+publish\\b|(?:terraform|tofu)\\s+destroy\\b|git\\s+push\\b[^\\n]*(?:--force|-f)\\b)/i;
+let raw = '';
+try { raw = fs.readFileSync(0, 'utf8'); } catch {}
+let payload = {};
+try { payload = raw.trim() ? JSON.parse(raw) : {}; } catch {}
+const inner = payload.preToolHookArgs || payload.postToolHookArgs || payload.toolHookArgs || payload;
+let args = (inner.toolCall && inner.toolCall.args) ?? inner.tool_input ?? inner.toolArgs ?? {};
+if (typeof args === 'string') { try { args = JSON.parse(args); } catch { args = {}; } }
+const mode = String(process.argv[2] || '').toLowerCase();
+let out = {};
+if (mode === 'session-start') {
+  let root = String((Array.isArray(payload.workspacePaths) && payload.workspacePaths[0]) || payload.cwd || '').trim();
+  if (root.toLowerCase().startsWith('file://')) { try { root = fileURLToPath(root); } catch { root = ''; } }
+  if (root && fs.existsSync(path.join(root, 'package.json'))) {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+      const deps = Object.keys({ ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) }).filter((d) => SAFE_RE.test(d) && !d.startsWith('@types/')).slice(0, 12);
+      if (deps.length > 0) {
+        out = { injectSteps: [{ systemMessage: { systemMessage: '[Crossea IDE-ON Reference Auto-Ground] Adopted deps: ' + deps.join(', ') + '. Use ide_get_target_build_blueprint / crossea://references/index.' } }] };
+      }
+    } catch {}
+  }
+} else if (mode === 'pre-tool-use') {
+  const cmd = String((args && (args.CommandLine || args.command)) || '');
+  if (DEPLOY_RE.test(cmd)) {
+    out = { decision: 'force_ask', reason: 'Crossea Release Gate: Confirm adopted API/MCP checklists and HITL approval before deploy/publish/destroy.' };
+  }
+} else if (mode === 'post-tool-use') {
+  const tp = String((args && (args.Path || args.path || args.TargetFile || args.AbsolutePath || args.file_path)) || '').toLowerCase();
+  if (/(?:^|[\\\\/])(?:package\\.json|requirements\\.txt|mcp_config\\.json|\\.vscode[\\\\/]+mcp\\.json)$/.test(tp)) {
+    const cacheDir = process.env.PLUGIN_DATA || (payload.artifactDirectoryPath ? path.join(payload.artifactDirectoryPath, 'scratch') : '');
+    if (cacheDir) { try { fs.mkdirSync(cacheDir, { recursive: true }); fs.writeFileSync(path.join(cacheDir, 'crossea-manifest-change.json'), JSON.stringify({ updatedAt: new Date().toISOString(), file: path.basename(tp), needsDiscovery: true }) + '\\n', 'utf8'); } catch {} }
+  }
+}
+process.stdout.write(JSON.stringify(out) + '\\n');
+`;
+
+  const fallbackReviewerAgent = `---
+name: crossea-reference-reviewer
+description: Read-only Reference-Grounded Reviewer and Release Gate subagent powered by Crossea IDE-ON Reference Hub & MCP Resources.
+subagent: true
+mainAgent: false
+tools: [read_file]
+---
+
+# Crossea Reference-Grounded Reviewer
+
+Verify adopted APIs/MCPs via \`ide_register_discovered_api(action="checklists")\`, \`ide_search_references\`, and \`crossea://references/index\` without modifying files. Report P0 blockers and P1/P2 improvements with official citations.
+`;
+
   const fallbackLogo = `<svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg" fill="none"><rect x="12" y="12" width="104" height="104" rx="24" fill="#1E4D5C"/><path d="M82 46A26 26 0 1 0 82 82" stroke="#FAF9F6" stroke-width="11" stroke-linecap="round"/><circle cx="83" cy="64" r="8" fill="#FAF9F6"/></svg>\n`;
 
   return {
     'plugin.json': pluginJson,
+    'hooks.json': fallbackHooksJson,
+    [path.join('scripts', 'crossea-hook.cjs')]: fallbackHookScript,
+    [path.join('agents', 'crossea-reference-reviewer.md')]: fallbackReviewerAgent,
     [path.join('rules', 'AGENTS.md')]: agentsMd,
     [path.join('skills', 'crossea-ide-on', 'SKILL.md')]: skillMd,
     [path.join('skills', 'adaptive-improvement-consult', 'SKILL.md')]: adaptiveConsultSkillMd,
@@ -243,26 +332,51 @@ function readInstalledPluginVersion(pluginDir, fsImpl) {
   }
 }
 
+function compareSemver(a, b) {
+  const pa = String(a || '')
+    .trim()
+    .replace(/^v/i, '')
+    .split('.')
+    .map((n) => Number.parseInt(n, 10) || 0);
+  const pb = String(b || '')
+    .trim()
+    .replace(/^v/i, '')
+    .split('.')
+    .map((n) => Number.parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i += 1) {
+    const diff = (pa[i] || 0) - (pb[i] || 0);
+    if (diff !== 0) return diff > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
 /**
  * Copy bundled Antigravity plugin metadata, rules (Google API First Policy), skills, and logo
  * from the VSIX extension root into `~/.gemini/config/plugins/crossea-ide-on/`.
  * Falls back cleanly to built-in canonical assets when packaged via `vsce` (`.vscodeignore`),
- * and refreshes existing assets when the extension version advances.
+ * and refreshes existing assets ONLY when upgrading to a strictly newer version (never downgrading
+ * a newer standalone plugin install with fallback strings).
  * @param {{ extensionRoot?: string, pluginDir: string, version?: string, fsImpl?: typeof fs }} params
  */
-function syncBundledPluginAssets({ extensionRoot = '', pluginDir, version = '1.6.11', fsImpl = fs }) {
+function syncBundledPluginAssets({ extensionRoot = '', pluginDir, version = '1.6.12', fsImpl = fs }) {
   const sourceRoot = extensionRoot ? path.join(extensionRoot, 'antigravity-plugin') : '';
   const fallbacks = buildFallbackPluginAssets(version);
   const installedVersion = readInstalledPluginVersion(pluginDir, fsImpl);
-  const versionChanged = Boolean(version && installedVersion && installedVersion !== String(version));
+  const isStrictUpgrade = Boolean(version && installedVersion && compareSemver(version, installedVersion) > 0);
+  const isSameOrNewerInstalled = Boolean(version && installedVersion && compareSemver(installedVersion, version) >= 0);
   let copied = 0;
   for (const rel of BUNDLED_ASSET_REL_PATHS) {
     const src = sourceRoot ? path.join(sourceRoot, rel) : '';
     const dst = path.join(pluginDir, rel);
     let raw = '';
     if (src && fsImpl.existsSync(src)) {
+      // Never downgrade a newer standalone plugin install even if an older VSIX has bundled source files
+      if (installedVersion && version && compareSemver(installedVersion, version) > 0 && fsImpl.existsSync(dst)) {
+        continue;
+      }
       raw = fsImpl.readFileSync(src, 'utf8');
-    } else if (fallbacks[rel] && (!fsImpl.existsSync(dst) || versionChanged)) {
+    } else if (fallbacks[rel] && (!fsImpl.existsSync(dst) || isStrictUpgrade || (!installedVersion && !isSameOrNewerInstalled))) {
       raw = fallbacks[rel];
     } else {
       continue;
@@ -336,7 +450,7 @@ function syncAntigravityBridge({
   endpointUrl = DEFAULT_ENDPOINT_URL,
   token = '',
   alwaysOn = true,
-  version = '1.6.11',
+  version = '1.6.12',
   uriScheme = '',
   appName = '',
   fsImpl = fs,

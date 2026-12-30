@@ -1,4 +1,4 @@
-# Crossea IDE-ON (v1.6.11)
+# Crossea IDE-ON (v1.6.12)
 
 [![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/crossea.crossea-ide-on?label=VS%20Code%20Marketplace&color=0F5C4D)](https://marketplace.visualstudio.com/items?itemName=crossea.crossea-ide-on)
 [![Open VSX](https://img.shields.io/open-vsx/v/crossea/crossea-ide-on?label=Open%20VSX&color=1E4D5C)](https://open-vsx.org/extension/crossea/crossea-ide-on)
@@ -13,7 +13,7 @@
 
 ### Why Developers Install Crossea IDE-ON First
 1. **30-Second Pre-Release Audit for Vibe-Coded Apps**: Right-click any file to catch leaked secrets, OWASP/MASVS flaws, Firestore/SQL rule bugs, OSV CVEs, AI-slop UI, WCAG issues, and SEO/LLMO gaps before shipping.
-2. **Progressive Tool Loading (83–95% AI Context Savings)**: Access **15 multi-tenant products (181 MCP tools)** through one Streamable HTTP OAuth 2.1 endpoint (`https://hub.crossea.info/v1/ide-on/mcp`) while loading only the active stage into your LLM's context window.
+2. **Progressive Tool Loading (83–95% AI Context Savings)**: Access **15 multi-tenant products (189 MCP tools)** through one Streamable HTTP OAuth 2.1 endpoint (`https://hub.crossea.info/v1/ide-on/mcp`) while loading only the active stage into your LLM's context window.
 3. **1-Click Docs, Slides & Narrated Video from Code**: Generate walkthrough HTML, Motion explainer videos (Chirp 3: HD narration), `.pptx`, `.docx`, PDF, and Google Docs directly from your codebase.
 
 ![Crossea IDE-ON Demo (EN): 1-Click Audit, Safe DB/FTP Release, Production Defense & GA4 Growth](assets/demo-lifecycle.gif)

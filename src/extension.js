@@ -126,11 +126,36 @@ const {
 const MCP_PROVIDER_ID = 'crossea.ide-on';
 const SIDEBAR_VIEW_ID = 'crosseaIdeOn.controlPanel';
 
+function sanitizeSafeFilename(rawName, fallback) {
+  const base = path.basename(String(rawName || '').trim()).replace(/[^A-Za-z0-9._-]/g, '-');
+  if (!base || base === '.' || base === '..') return fallback;
+  return base.slice(0, 120);
+}
+
+async function openSafeExternalUrl(rawUrl) {
+  const str = String(rawUrl || '').trim();
+  if (!str) return false;
+  let parsed;
+  try {
+    parsed = new URL(str);
+  } catch {
+    return false;
+  }
+  if (parsed.username || parsed.password) return false;
+  const host = (parsed.hostname || '').toLowerCase();
+  const isLocalHttp = parsed.protocol === 'http:' && (host === 'localhost' || host === '127.0.0.1');
+  if (parsed.protocol !== 'https:' && !isLocalHttp) {
+    return false;
+  }
+  await vscode.env.openExternal(vscode.Uri.parse(parsed.toString()));
+  return true;
+}
+
 /**
  * @param {import('vscode').ExtensionContext} context
  */
 function activate(context) {
-  const extensionVersion = String(context.extension?.packageJSON?.version || '1.5.0');
+  const extensionVersion = String(context.extension?.packageJSON?.version || '1.6.12');
   const teamProgressChannel = vscode.window.createOutputChannel('Crossea Team Progress');
   context.subscriptions.push(teamProgressChannel);
   let lastPolledTeamSeq = 0;
@@ -168,7 +193,7 @@ function activate(context) {
         : (await context.secrets.get(SECRET_STORAGE_KEY)) || '';
     const extVersion =
       (context.extension && context.extension.packageJSON && context.extension.packageJSON.version) ||
-      '1.5.0';
+      '1.6.12';
     antigravitySyncState = syncAntigravityBridge({
       extensionRoot: context.extensionPath || path.resolve(__dirname, '..'),
       endpointUrl,
@@ -1360,10 +1385,10 @@ function activate(context) {
                       }
                     }
                     if (op === 'launch_meet' && res.data.googleMeetUrl) {
-                      await vscode.env.openExternal(vscode.Uri.parse(String(res.data.googleMeetUrl)));
+                      await openSafeExternalUrl(res.data.googleMeetUrl);
                     }
                     if (op === 'schedule_calendar' && res.data.googleCalendarUrl) {
-                      await vscode.env.openExternal(vscode.Uri.parse(String(res.data.googleCalendarUrl)));
+                      await openSafeExternalUrl(res.data.googleCalendarUrl);
                     }
                     teamProgressChannel.show(true);
                   } else {
@@ -1726,7 +1751,7 @@ function activate(context) {
           ? await vscode.window.showErrorMessage(msg, actionLabel)
           : await vscode.window.showWarningMessage(msg, actionLabel);
       if (picked === actionLabel) {
-        await vscode.env.openExternal(vscode.Uri.parse(overview.pricingUrl));
+        await openSafeExternalUrl(overview.pricingUrl);
       }
     } else if (overview.ok && overview.billingState === 'ok') {
       lastNotifiedBillingState = 'ok';
@@ -1770,7 +1795,7 @@ function activate(context) {
         latestOverview && latestOverview.ok && latestOverview.pricingUrl
           ? latestOverview.pricingUrl
           : buildPortalUrls(hubOrigin).pricingUrl;
-      await vscode.env.openExternal(vscode.Uri.parse(targetUrl));
+      await openSafeExternalUrl(targetUrl);
     }),
 
     vscode.commands.registerCommand('crosseaIdeOn.openGuide', async () => {
@@ -1907,7 +1932,7 @@ function activate(context) {
       const targetUrl =
         (latestOverview && latestOverview.ok && latestOverview.sharedBillingAdminUrl) ||
         urls.sharedBillingAdminUrl;
-      await vscode.env.openExternal(vscode.Uri.parse(targetUrl));
+      await openSafeExternalUrl(targetUrl);
     }),
 
     vscode.commands.registerCommand('crosseaIdeOn.teamShowTerminal', async () => {
@@ -2180,14 +2205,16 @@ function activate(context) {
       }
 
       const outDirUri = vscode.Uri.joinPath(baseDirUri, '.crossea-training');
+      const safeDiffHtml = sanitizeSafeFilename(diffPack.htmlFilename, 'diff-learning.html');
+      const safeDiffMotion = sanitizeSafeFilename(diffPack.motionJsonFilename, 'diff-learning.motion.json');
       try {
         await vscode.workspace.fs.createDirectory(outDirUri);
         await vscode.workspace.fs.writeFile(
-          vscode.Uri.joinPath(outDirUri, diffPack.htmlFilename),
+          vscode.Uri.joinPath(outDirUri, safeDiffHtml),
           Buffer.from(diffPack.htmlContent, 'utf8')
         );
         await vscode.workspace.fs.writeFile(
-          vscode.Uri.joinPath(outDirUri, diffPack.motionJsonFilename),
+          vscode.Uri.joinPath(outDirUri, safeDiffMotion),
           Buffer.from(`${JSON.stringify(diffPack.motionJson, null, 2)}\n`, 'utf8')
         );
       } catch {
@@ -2285,14 +2312,16 @@ function activate(context) {
       }
 
       const outDirUri = vscode.Uri.joinPath(baseDirUri, '.crossea-training');
+      const safeGuideHtml = sanitizeSafeFilename(guide.htmlFilename, 'onboarding-guide.html');
+      const safeGuideMotion = sanitizeSafeFilename(guide.motionJsonFilename, 'onboarding-guide.motion.json');
       try {
         await vscode.workspace.fs.createDirectory(outDirUri);
         await vscode.workspace.fs.writeFile(
-          vscode.Uri.joinPath(outDirUri, guide.htmlFilename),
+          vscode.Uri.joinPath(outDirUri, safeGuideHtml),
           Buffer.from(guide.htmlContent, 'utf8')
         );
         await vscode.workspace.fs.writeFile(
-          vscode.Uri.joinPath(outDirUri, guide.motionJsonFilename),
+          vscode.Uri.joinPath(outDirUri, safeGuideMotion),
           Buffer.from(`${JSON.stringify(guide.motionJson, null, 2)}\n`, 'utf8')
         );
       } catch {
@@ -2349,8 +2378,8 @@ function activate(context) {
         return;
       }
       const outDirUri = vscode.Uri.joinPath(baseDirUri, '.crossea-training');
-      const slug = pack?.slug || 'study-guide';
-      const narrFile = `${slug}.narration.json`;
+      const slug = sanitizeSafeFilename(pack?.slug, 'study-guide');
+      const narrFile = sanitizeSafeFilename(`${slug}.narration.json`, 'study-guide.narration.json');
       try {
         await vscode.workspace.fs.createDirectory(outDirUri);
         await vscode.workspace.fs.writeFile(
@@ -2638,7 +2667,7 @@ function activate(context) {
         }
         if (apiRes.ok && (apiRes.webViewLink || apiRes.downloadUrl)) {
           const link = apiRes.webViewLink || apiRes.downloadUrl;
-          await vscode.env.openExternal(vscode.Uri.parse(link));
+          await openSafeExternalUrl(link);
           vscode.window.showInformationMessage(`${t.exportGoogleSuccessToast}${link}`);
           return;
         }
@@ -2649,7 +2678,7 @@ function activate(context) {
             t.exportOpenConnectorBtn
           );
           if (picked === t.exportOpenConnectorBtn) {
-            await vscode.env.openExternal(vscode.Uri.parse(target));
+            await openSafeExternalUrl(target);
           }
           return;
         }
@@ -2808,7 +2837,8 @@ function activate(context) {
           }
         });
 
-        if (foundRenderer) {
+        const isWorkspaceTrusted = vscode.workspace && vscode.workspace.isTrusted === true;
+        if (foundRenderer && isWorkspaceTrusted) {
           for (const pyBin of ['python3', 'python']) {
             const ok = await execSafe(pyBin, [foundRenderer, '--input', motionFsPath, '--output', mp4FsPath], 30000);
             if (ok && fs.existsSync(mp4FsPath)) {
@@ -2840,7 +2870,7 @@ function activate(context) {
           }
           if (apiRes.ok && (apiRes.downloadUrl || apiRes.webViewLink)) {
             const link = apiRes.downloadUrl || apiRes.webViewLink;
-            await vscode.env.openExternal(vscode.Uri.parse(link));
+            await openSafeExternalUrl(link);
             vscode.window.showInformationMessage(`${t.exportSavedToast}${link}`);
             return;
           }

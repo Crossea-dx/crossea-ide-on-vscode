@@ -3,7 +3,7 @@ name: adaptive-improvement-consult
 description: Consultative audit & modernization workflow for sites/apps: scope depth (minimal/hybrid/radical), ground in 8-domain Reference Hub, register missing official APIs, and run zero-defect QA + Chrome DevTools checks before HITL deploy.
 ---
 
-# Adaptive Improvement & Autonomous API Discovery Workflow (Crossea IDE-ON v1.6.11)
+# Adaptive Improvement & Autonomous API Discovery Workflow (Crossea IDE-ON v1.6.12)
 
 Activate whenever a user asks to **check, audit, modernize, redesign, or improve** an existing website, landing page, SaaS admin console, user portal, chatbot, API, or application.
 

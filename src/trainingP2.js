@@ -8,7 +8,7 @@ const { resolveLocale } = require('./i18n');
 const { isCrosseaBearerToken, resolveTrustedEndpoint } = require('./core');
 const { redactSecretsZdr } = require('./trainingGenerator');
 
-const TRAINING_P2_VERSION = '1.5.0';
+const TRAINING_P2_VERSION = '1.6.12';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -494,8 +494,16 @@ async function callHubTrainingP2Api({
   fetchImpl = globalThis.fetch,
   timeoutMs = 20000,
 } = {}) {
-  const trusted = resolveTrustedEndpoint(hubOrigin);
-  if (!trusted) return { ok: false, error: 'untrusted_origin' };
+  const rawOrigin = String(hubOrigin || '').trim();
+  const trusted = resolveTrustedEndpoint(rawOrigin);
+  if (!trusted || !trusted.hubOrigin) return { ok: false, error: 'untrusted_origin' };
+  try {
+    const reqHost = new URL(rawOrigin).hostname.toLowerCase();
+    const safeHost = new URL(trusted.hubOrigin).hostname.toLowerCase();
+    if (reqHost !== safeHost) return { ok: false, error: 'untrusted_origin' };
+  } catch {
+    return { ok: false, error: 'untrusted_origin' };
+  }
   if (!isCrosseaBearerToken(apiKey)) return { ok: false, error: 'invalid_token' };
   if (typeof fetchImpl !== 'function') return { ok: false, error: 'fetch_unavailable' };
   const cleanPath = String(endpointPath || '').startsWith('/api/v1/ide-on/training/')
@@ -506,7 +514,7 @@ async function callHubTrainingP2Api({
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetchImpl(`${trusted.origin}${cleanPath}`, {
+    const res = await fetchImpl(`${trusted.hubOrigin}${cleanPath}`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${String(apiKey).trim()}`,

@@ -8,7 +8,7 @@ description: Unified OAuth 2.1 MCP gateway for pre-release security/OWASP/UI aud
 Use this skill when auditing AI-built / vibe-coded apps before release, executing HITL-guarded DB/FTP deploys, generating walkthrough docs/slides/videos from code, or running GA4/Search Console/Stripe growth diagnostics via `https://hub.crossea.info/v1/ide-on/mcp`.
 
 ## 1. Progressive Tool Loading (Always Start Lean)
-- Always start with `ide_search_tools` (0 credits) to discover the exact domain tool needed across Plan, Create, Ship, Protect, and Grow (181 tools total), then invoke via `ide_call_tool` or enable only the required module via `ide_load_modules`.
+- Always start with `ide_search_tools` (0 credits) to discover the exact domain tool needed across Plan, Create, Ship, Protect, and Grow (189 tools total), then invoke via `ide_call_tool` or enable only the required module via `ide_load_modules`.
 - Keep unused modules disabled to save 83-95% of LLM tool-schema context tokens.
 
 ## 2. Core Workflows

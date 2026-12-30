@@ -585,7 +585,7 @@ test('package.json v1.2.97 declares all commands, editor context menu, preset & 
   const extSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'extension.js'), 'utf8');
 
   assert.equal(pkg.name, 'crossea-ide-on');
-  assert.equal(pkg.version, '1.6.11');
+  assert.equal(pkg.version, '1.6.12');
   assert.match(pkg.scripts.check, /src\/commandsCatalog\.js/);
   assert.match(pkg.scripts.check, /src\/trainingSessionCoach\.js/);
   assert.match(pkg.scripts.check, /src\/trainingGenerator\.js/);
@@ -811,7 +811,7 @@ test('detectSystemLocale prioritizes PC/OS Intl locale -> env (LC_ALL/LC_MESSAGE
   assert.equal(getLocaleLabel('pt-BR'), 'Português (BR)');
 });
 
-test('commandsCatalog exposes all 36 custom slash commands across 8 genres including /crossea-training and /crossea-export with 10-language /// and *** formatting', () => {
+test('commandsCatalog exposes all 42 custom slash commands across 8 genres including /crossea-training and /crossea-export with 10-language /// and *** formatting', () => {
   const expectedGenres = ['core', 'plan', 'web', 'mobile', 'native', 'security', 'ship', 'grow'];
   assert.deepEqual(
     COMMAND_GENRES.map((g) => g.id),
@@ -1750,7 +1750,7 @@ test('v1.2.97 renderSidebarHtml renders token-proportional activity ledger (-3 c
     },
   });
 
-  assert.match(htmlDefault, /v1\.6\.11/);
+  assert.match(htmlDefault, /v1\.6\.12/);
   assert.match(htmlDefault, /-3 cr \(9\.4k tok\)/);
   assert.match(htmlDefault, /-1 cr \(850 tok\)/);
   assert.match(htmlDefault, /\+500 cr/);
@@ -1776,7 +1776,7 @@ test('v1.2.97 renderSidebarHtml renders token-proportional activity ledger (-3 c
   }
 });
 
-test('v1.2.97 commandsCatalog aligns all 36 command credit hints (only 5 control/billing/coupon commands are 0 cr)', () => {
+test('commandsCatalog aligns all 42 command credit hints across control/billing/coupon and paid workflows', () => {
   const bySlash = new Map(CUSTOM_COMMANDS.map((c) => [c.slash, c]));
   assert.equal(CUSTOM_COMMANDS.length, 42);
 
