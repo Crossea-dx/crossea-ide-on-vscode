@@ -170,13 +170,13 @@ test('syncAntigravityBridge synthesizes fallback plugin assets when antigravity-
       endpointUrl: 'https://hub.crossea.info/v1/ide-on/mcp',
       token: 'tdc_oat_fallbacktoken1234567890',
       alwaysOn: true,
-      version: '1.6.12',
+      version: '1.6.13',
       uriScheme: 'antigravity-ide',
     });
     assert.equal(upgraded.ok, true);
     assert.equal(upgraded.changed, true);
     const upgradedPlugin = JSON.parse(fs.readFileSync(path.join(paths.pluginDir, 'plugin.json'), 'utf8'));
-    assert.equal(upgradedPlugin.version, '1.6.12');
+    assert.equal(upgradedPlugin.version, '1.6.13');
     const upgradedAgents = fs.readFileSync(path.join(paths.pluginDir, 'rules', 'AGENTS.md'), 'utf8');
     assert.match(upgradedAgents, /Plan First on Ambiguity & Wide Scope/);
     assert.match(upgradedAgents, /Antigravity Native Command & Tool Orchestration/);

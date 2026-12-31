@@ -8,7 +8,7 @@ const { resolveLocale } = require('./i18n');
 const { isCrosseaBearerToken, resolveTrustedEndpoint } = require('./core');
 const { redactSecretsZdr } = require('./trainingGenerator');
 
-const TRAINING_P2_VERSION = '1.6.12';
+const TRAINING_P2_VERSION = '1.6.13';
 
 function escapeHtml(value) {
   return String(value ?? '')

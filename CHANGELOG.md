@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.13 - 2026-12-31
+- **Substantive Reference Hub Grounding (No Index-Only Stops)**: Strengthened Antigravity plugin rules (`antigravity-plugin/rules/AGENTS.md`), skills (`SKILL.md`), lifecycle hooks (`scripts/crossea-hook.cjs`), reviewer subagent (`agents/crossea-reference-reviewer.md`), and VSIX fallback assets (`src/antigravityBridge.js`) so agents never stop at `crossea://references/index` alone—requiring substantive `ide_search_references` / `.../summary` (0 cr) or `manualId` (1 cr) reads and a 1-line `manualId`/`REF-*` citation for both architecture/design proposals and implementation.
+- **Full-File Audit Discipline (`cop_audit_*` & `cop_scan_security`)**: Prohibited reporting full-file audit passes from spot excerpts; requires submitting complete files or overlapping chunks covering 100% of lines (or explicitly labeling partial line ranges).
+- **Google Developer Knowledge 403 Fallback**: Standardized immediate fallback to Crossea Reference Hub (`google-official-apis`), `gemini-api-docs` MCP, and `gcloud help` with a 1-line auth disconnect notice whenever `google-cloud-developer_developer-knowledge` returns `403 Forbidden`.
+
 ## 1.6.12 - 2026-12-30
 - **Antigravity Native Command & Tool Orchestration (`antigravity-plugin/rules/AGENTS.md`, `antigravity-plugin/skills/crossea-ide-on/SKILL.md`, `src/antigravityBridge.js`)**: Added an Antigravity-scoped orchestration policy and workflow matrix that pairs Crossea IDE-ON MCP tools with Antigravity autonomous tools (`browser` subagent, `invoke_subagent`, `run_workflow`, `ask_question`, `generative_ui`, `schedule` / `automation`, `antigravity-guide`, `agy-customizations`) and recommends user-only slash commands (`/plan /grill-me`, `/goal`, `/boost`, `/swarm`, `/teamwork`, `/learn`, `/compact`, `/btw`) with copy-ready 1-line prompts without ever self-executing slash commands or starting `swarm` unprompted.
 

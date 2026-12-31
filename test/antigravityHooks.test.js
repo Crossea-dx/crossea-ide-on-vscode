@@ -47,6 +47,7 @@ test('crossea-hook.cjs scans adopted deps/MCPs, flags legacy SDK & SSE, and emit
     assert.ok(Array.isArray(out.injectSteps) && out.injectSteps.length === 1);
     assert.match(out.injectSteps[0].systemMessage.systemMessage, /Adopted deps/);
     assert.match(out.injectSteps[0].systemMessage.systemMessage, /modern-http\(streamable_http\)/);
+    assert.match(out.injectSteps[0].systemMessage.systemMessage, /never stop at `crossea:\/\/references\/index`/);
 
     // PreToolUse Release Gate (direct & Antigravity protojson wrapped envelope with JSON-string args)
     const blocked = handlePreToolUse({ toolCall: { args: { CommandLine: 'gcloud run deploy hub' } } });

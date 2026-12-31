@@ -1,4 +1,4 @@
-# Crossea IDE-ON — Official Antigravity Plugin (v1.6.12)
+# Crossea IDE-ON — Official Antigravity Plugin (v1.6.13)
 
 **AI writes your code. Crossea IDE-ON audits, ships, protects, and operates it inside Google Antigravity.**
 **Google Antigravity から全 15 製品（189 ツール）・Google 公式 API 最優先ルール・34 API 一次検証済みリファレンス（380 件）を 1 プラグインで統合運用。**
@@ -10,7 +10,7 @@
 ![Crossea IDE-ON ライフサイクル全体図（日本語）](https://raw.githubusercontent.com/Crossea-dx/crossea-ide-on-vscode/main/assets/lifecycle-overview-ja.png)
 
 ## 1-Click Setup for Antigravity IDE (Recommended)
-1. Install **`Crossea IDE-ON`** (`crossea.crossea-ide-on` v1.6.12) from Open VSX / VS Code Marketplace.
+1. Install **`Crossea IDE-ON`** (`crossea.crossea-ide-on` v1.6.13) from Open VSX / VS Code Marketplace.
 2. Click **「1クリックでサインイン」** in the Crossea sidebar.
 3. Approve in your browser — the extension automatically syncs this Antigravity plugin (`plugin.json`, `rules/AGENTS.md`, `skills/crossea-ide-on/SKILL.md`, and authenticated `mcp_config.json`) with **no code copy-paste and no IDE restart**.
 
@@ -42,7 +42,7 @@ Crossea IDE-ON is a **credit-based commercial SaaS** with a monthly evaluation a
 - **Pricing & Top-Up**: [hub.crossea.info/pricing](https://hub.crossea.info/pricing)
 
 ## What's Included
-- `plugin.json` — Antigravity Plugin Manifest (`v1.6.12`)
+- `plugin.json` — Antigravity Plugin Manifest (`v1.6.13`)
 - `mcp_config.json` — Streamable HTTP MCP connection to `https://hub.crossea.info/v1/ide-on/mcp` (OAuth 2.1 PKCE + DCR)
 - `hooks.json` & `scripts/crossea-hook.cjs` — Cross-platform local-only lifecycle hooks (`SessionStart` API/MCP auto-grounding, `PreToolUse` Release Gate, `PostToolUse` manifest tracker)
 - `agents/crossea-reference-reviewer.md` — Read-only Reference-Grounded Reviewer & Release Gate subagent
@@ -51,6 +51,6 @@ Crossea IDE-ON is a **credit-based commercial SaaS** with a monthly evaluation a
 - `assets/logo.svg` — High-contrast square Crossea brand icon
 
 ## Other IDEs (Universal Compatibility)
-- **VS Code**: VS Code Marketplace (`crossea.crossea-ide-on` v1.6.12)
-- **Cursor / Windsurf / VSCodium / Antigravity IDE**: Open VSX (`crossea.crossea-ide-on` v1.6.12) or `.vsix` direct install
-- **Claude Code / Claude Desktop / Gemini CLI / Codex / Zed / JetBrains / Cline / Roo Code**: Official MCP Registry (`info.crossea/ide-on` v1.6.12 → `https://hub.crossea.info/v1/ide-on/mcp`)
+- **VS Code**: VS Code Marketplace (`crossea.crossea-ide-on` v1.6.13)
+- **Cursor / Windsurf / VSCodium / Antigravity IDE**: Open VSX (`crossea.crossea-ide-on` v1.6.13) or `.vsix` direct install
+- **Claude Code / Claude Desktop / Gemini CLI / Codex / Zed / JetBrains / Cline / Roo Code**: Official MCP Registry (`info.crossea/ide-on` v1.6.13 → `https://hub.crossea.info/v1/ide-on/mcp`)

@@ -201,11 +201,11 @@ function handleSessionStart(payload) {
   }
   if (!scan.hasStandards) {
     parts.push(
-      'No `.crossea/build-standards.md` found — run `ide_get_target_build_blueprint` (0 cr) with `adoptedApis` or inspect `crossea://references/index` before major edits.'
+      'No `.crossea/build-standards.md` found — run `ide_get_target_build_blueprint` (0 cr) with `adoptedApis`, and read substantive `ide_search_references` / `.../summary` (0 cr) or `manualId` (1 cr) before design/edits (never stop at `crossea://references/index`).'
     );
   } else {
     parts.push(
-      `Active \`.crossea/build-standards.md\` (${scan.standardsBytes}B). Use \`ide_register_discovered_api(action="checklists")\` for test/release gates.`
+      `Active \`.crossea/build-standards.md\` (${scan.standardsBytes}B). Use \`ide_register_discovered_api(action="checklists")\` for test/release gates, read substantive Reference Hub entries (not \`index\` alone) before design/edits, and pass full files (or overlapping chunks) to \`cop_audit_*\`.`
     );
   }
   if (scan.warnings.length > 0) {
