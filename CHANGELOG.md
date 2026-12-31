@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.14 - 2026-12-31
+- **Reference Hub v4 SQLite FTS5 `sectionCards` & Universal All-User Auto-Store Policy**: Updated rules (`AGENTS.md`), skills (`SKILL.md`), hooks (`crossea-hook.cjs`), reviewer subagent (`crossea-reference-reviewer.md`), and VSIX fallback assets (`src/antigravityBridge.js`) to ground design and code in Crossea Hub's compiled SQLite FTS5 `sectionCards` (`mustRules` / `antiPatterns` / `checklist`) + `crossea://references/sections/<sectionId>` and autonomously store missing/stale APIs & MCP servers via `ide_register_discovered_api` (0 cr, Zero-Secret) across all users and all tasks.
+- **Full VSIX Fallback Parity & Release Gate Hardening (`src/antigravityBridge.js`, `crossea-hook.cjs`)**: Brought VSIX-embedded fallback hooks, rules, and reviewer subagent to full parity with the bundled Antigravity plugin (256KB file cap, `requirements.txt` & MCP config scanning, 24KB `.crossea/build-standards.md` guard, explicit `type:"sse"` detection, and `npx firebase-tools deploy` / `gcloud functions deploy` HITL Release Gate).
+- **Strict `ide_search_references` Schema Alignment**: Clarified in `SKILL.md` that `detailLevel` applies to Two-Tier tools while `ide_search_references` uses `sectionCards` (0 cr) vs `sectionIds` / `manualId` / `includeManual: true` (1 cr).
+
 ## 1.6.13 - 2026-12-31
 - **Substantive Reference Hub Grounding (No Index-Only Stops)**: Strengthened Antigravity plugin rules (`antigravity-plugin/rules/AGENTS.md`), skills (`SKILL.md`), lifecycle hooks (`scripts/crossea-hook.cjs`), reviewer subagent (`agents/crossea-reference-reviewer.md`), and VSIX fallback assets (`src/antigravityBridge.js`) so agents never stop at `crossea://references/index` alone—requiring substantive `ide_search_references` / `.../summary` (0 cr) or `manualId` (1 cr) reads and a 1-line `manualId`/`REF-*` citation for both architecture/design proposals and implementation.
 - **Full-File Audit Discipline (`cop_audit_*` & `cop_scan_security`)**: Prohibited reporting full-file audit passes from spot excerpts; requires submitting complete files or overlapping chunks covering 100% of lines (or explicitly labeling partial line ranges).

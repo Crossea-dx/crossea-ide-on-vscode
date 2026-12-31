@@ -20,7 +20,7 @@ const RULE_CAP_BYTES = 24000;
 const SAFE_IDENT_RE = /^(?:@[A-Za-z0-9._-]+\/)?[A-Za-z0-9][A-Za-z0-9._-]{0,64}$/;
 
 const DEPLOY_OR_DESTRUCTIVE_RE =
-  /(?:gcloud\s+(?:alpha\s+|beta\s+)?run\s+deploy\b|firebase\s+deploy\b|npm\s+publish\b|vsce\s+publish\b|ovsx\s+publish\b|(?:terraform|tofu)\s+destroy\b|git\s+push\b[^\n]*(?:--force|-f)\b)/i;
+  /(?:gcloud\s+(?:alpha\s+|beta\s+)?(?:run|functions)\s+deploy\b|(?:npx\s+(?:-y\s+)?firebase-tools(?:@[^\s]+)?|firebase)\s+deploy\b|npm\s+publish\b|vsce\s+publish\b|ovsx\s+publish\b|(?:terraform|tofu)\s+destroy\b|git\s+push\b[^\n]*(?:--force|-f)\b)/i;
 
 function readStdinSync() {
   try {
@@ -131,9 +131,10 @@ function scanWorkspace(workspaceRoot) {
           const url = String(spec.url || spec.serverUrl || '').trim();
           const cmd = String(spec.command || '').trim();
           const cleanUrl = url ? sanitizeEndpointForDisplay(url) : '';
+          const explicitType = String(spec.type || spec.transport || '').trim().toLowerCase();
           const transport = cmd
             ? 'stdio'
-            : cleanUrl && /\/sse\b/i.test(cleanUrl) && !/\/mcp\b/i.test(cleanUrl)
+            : explicitType === 'sse' || (cleanUrl && /\/sse\b/i.test(cleanUrl) && !/\/mcp\b/i.test(cleanUrl))
               ? 'sse_bridge_required'
               : 'streamable_http';
           mcpServers.push({ name, transport });
@@ -201,11 +202,11 @@ function handleSessionStart(payload) {
   }
   if (!scan.hasStandards) {
     parts.push(
-      'No `.crossea/build-standards.md` found — run `ide_get_target_build_blueprint` (0 cr) with `adoptedApis`, and read substantive `ide_search_references` / `.../summary` (0 cr) or `manualId` (1 cr) before design/edits (never stop at `crossea://references/index`).'
+      'No `.crossea/build-standards.md` found — run `ide_get_target_build_blueprint` (0 cr) with `adoptedApis`, read structured `ide_search_references(query, domain, phase)` `sectionCards` / `.../summary` (0 cr) or `sectionIds`/`manualId` (1 cr) before design/edits (never stop at `crossea://references/index`), and store any missing needed APIs/MCPs via `ide_register_discovered_api` (0 cr).'
     );
   } else {
     parts.push(
-      `Active \`.crossea/build-standards.md\` (${scan.standardsBytes}B). Use \`ide_register_discovered_api(action="checklists")\` for test/release gates, read substantive Reference Hub entries (not \`index\` alone) before design/edits, and pass full files (or overlapping chunks) to \`cop_audit_*\`.`
+      `Active \`.crossea/build-standards.md\` (${scan.standardsBytes}B). Read structured \`ide_search_references\` \`sectionCards\` (not \`index\` alone) + IDE docs before design/edits, auto-store any missing needed APIs/MCPs via \`ide_register_discovered_api\`, and pass full files (or overlapping chunks) to \`cop_audit_*\`.`
     );
   }
   if (scan.warnings.length > 0) {

@@ -58,6 +58,10 @@ test('crossea-hook.cjs scans adopted deps/MCPs, flags legacy SDK & SSE, and emit
       },
     });
     assert.equal(wrappedBlocked.decision, 'force_ask');
+    const fbBlocked = handlePreToolUse({ toolCall: { args: { CommandLine: 'npx -y firebase-tools@latest deploy --only hosting' } } });
+    assert.equal(fbBlocked.decision, 'force_ask');
+    const gcfBlocked = handlePreToolUse({ toolCall: { args: { CommandLine: 'gcloud functions deploy api-fn' } } });
+    assert.equal(gcfBlocked.decision, 'force_ask');
     const allowed = handlePreToolUse({ toolCall: { args: { CommandLine: 'npm test' } } });
     assert.deepEqual(allowed, {});
 
