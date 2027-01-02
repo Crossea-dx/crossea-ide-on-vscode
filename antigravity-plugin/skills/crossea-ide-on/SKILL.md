@@ -3,7 +3,7 @@ name: crossea-ide-on
 description: Operate the Crossea Suite (15 products across Plan/Create/Ship/Protect/Grow) via Crossea IDE-ON MCP (`hub.crossea.info`) for Google API-First builds, security/UI audits, HITL releases, Team collab, Reference Hub, and Training Mode.
 ---
 
-# Crossea IDE-ON v1.6.14 (Antigravity Plugin)
+# Crossea IDE-ON v1.6.15 (Antigravity Plugin)
 
 Use this skill whenever the user invokes `/crossea*` commands or asks to plan, build, collaborate, audit, translate, design, ship, or grow software using the **Crossea Suite**.
 

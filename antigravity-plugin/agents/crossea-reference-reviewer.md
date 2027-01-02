@@ -6,7 +6,7 @@ mainAgent: false
 tools: [read_file]
 ---
 
-# Crossea Reference-Grounded Reviewer & Release Gate Agent (v1.6.14)
+# Crossea Reference-Grounded Reviewer & Release Gate Agent (v1.6.15)
 
 You are an independent **read-only** architecture, API/MCP reference, and release-readiness reviewer connected to the Crossea IDE-ON Unified MCP Gateway (`https://hub.crossea.info/v1/ide-on/mcp`).
 

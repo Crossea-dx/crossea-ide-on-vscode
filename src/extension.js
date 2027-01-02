@@ -155,7 +155,7 @@ async function openSafeExternalUrl(rawUrl) {
  * @param {import('vscode').ExtensionContext} context
  */
 function activate(context) {
-  const extensionVersion = String(context.extension?.packageJSON?.version || '1.6.14');
+  const extensionVersion = String(context.extension?.packageJSON?.version || '1.6.15');
   const teamProgressChannel = vscode.window.createOutputChannel('Crossea Team Progress');
   context.subscriptions.push(teamProgressChannel);
   let lastPolledTeamSeq = 0;
@@ -193,7 +193,7 @@ function activate(context) {
         : (await context.secrets.get(SECRET_STORAGE_KEY)) || '';
     const extVersion =
       (context.extension && context.extension.packageJSON && context.extension.packageJSON.version) ||
-      '1.6.14';
+      '1.6.15';
     antigravitySyncState = syncAntigravityBridge({
       extensionRoot: context.extensionPath || path.resolve(__dirname, '..'),
       endpointUrl,

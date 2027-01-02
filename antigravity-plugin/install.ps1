@@ -43,5 +43,5 @@ Copy-Item "$SrcDir\skills\anti-slop-ui-design\SKILL.md" "$DstDir\skills\anti-slo
 Copy-Item "$SrcDir\skills\anti-slop-ui-design\references\*.md" "$DstDir\skills\anti-slop-ui-design\references\" -Force
 Copy-Item "$SrcDir\rules\AGENTS.md" "$DstDir\rules\AGENTS.md" -Force
 
-Write-Host "[crossea-ide-on] Installed Antigravity plugin v1.6.14 to $DstDir"
+Write-Host "[crossea-ide-on] Installed Antigravity plugin v1.6.15 to $DstDir"
 Write-Host "Open Customizations -> Plugins -> crossea-ide-on to enable and sign in via OAuth 2.1."

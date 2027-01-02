@@ -19,5 +19,5 @@ cp -f "${SRC_DIR}/skills/anti-slop-ui-design/SKILL.md" "${DST_DIR}/skills/anti-s
 cp -f "${SRC_DIR}/skills/anti-slop-ui-design/references/"*.md "${DST_DIR}/skills/anti-slop-ui-design/references/"
 cp -f "${SRC_DIR}/rules/AGENTS.md" "${DST_DIR}/rules/AGENTS.md"
 
-echo "[crossea-ide-on] Installed Antigravity plugin v1.6.14 to ${DST_DIR}"
+echo "[crossea-ide-on] Installed Antigravity plugin v1.6.15 to ${DST_DIR}"
 echo "Open Customizations -> Plugins -> crossea-ide-on to enable and sign in via OAuth 2.1."

@@ -130,13 +130,13 @@ function writeTextIfChanged(filePath, content, { fsImpl = fs, restrictive = fals
   return true;
 }
 
-function buildFallbackPluginAssets(version = '1.6.14') {
+function buildFallbackPluginAssets(version = '1.6.15') {
   const pluginJson =
     JSON.stringify(
       {
         name: 'crossea-ide-on',
         displayName: 'Crossea IDE-ON',
-        version: String(version || '1.6.14'),
+        version: String(version || '1.6.15'),
         description:
           'Unified MCP gateway for all 15 multi-tenant Crossea Suite products, Crossea Team Action, Google Official APIs / Adobe / Blender Reference Hub, and Business+ Base AI Gateway (1.5x).',
         author: { name: 'Crossea Inc.', url: 'https://www.crossea.info' },
@@ -405,7 +405,7 @@ function compareSemver(a, b) {
  * a newer standalone plugin install with fallback strings).
  * @param {{ extensionRoot?: string, pluginDir: string, version?: string, fsImpl?: typeof fs }} params
  */
-function syncBundledPluginAssets({ extensionRoot = '', pluginDir, version = '1.6.14', fsImpl = fs }) {
+function syncBundledPluginAssets({ extensionRoot = '', pluginDir, version = '1.6.15', fsImpl = fs }) {
   const sourceRoot = extensionRoot ? path.join(extensionRoot, 'antigravity-plugin') : '';
   const fallbacks = buildFallbackPluginAssets(version);
   const installedVersion = readInstalledPluginVersion(pluginDir, fsImpl);
@@ -496,7 +496,7 @@ function syncAntigravityBridge({
   endpointUrl = DEFAULT_ENDPOINT_URL,
   token = '',
   alwaysOn = true,
-  version = '1.6.14',
+  version = '1.6.15',
   uriScheme = '',
   appName = '',
   fsImpl = fs,
